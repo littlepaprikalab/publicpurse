@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import '../ui.dart';
 
 import '../models/notice.dart';
 
@@ -109,7 +109,7 @@ class NoticeCard extends StatelessWidget {
                   spacing: 6,
                   runSpacing: 4,
                   children: [
-                    if (n.needsClearance) _Tag('Clearance required', strong: true),
+                    if (n.needsClearance) const _Tag('Clearance required', strong: true),
                     for (final b in n.barriers.where((b) => !b.toLowerCase().contains('clearance'))) _Tag(b),
                   ],
                 ),

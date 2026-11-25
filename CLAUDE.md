@@ -31,19 +31,29 @@ The backend tests pass. **The Flutter code has never been compiled**; expect to 
 
 ## Commands
 
+Cloud sessions run `.claude/hooks/session-start.sh`, which installs Flutter 3.50.1 (pinned) in
+`/opt/flutter-sdk/flutter`, the app's Dart packages and the backend's Python packages, and skips any step
+that is already done. Locally, install Flutter 3.47 or newer yourself.
+
 ```bash
-# app, first time only: adds android/ios/web folders, keeps lib/ test/ pubspec.yaml
-cd app && flutter create . --project-name public_purse --platforms android,ios,web
-flutter pub get
-flutter analyze
-flutter test
+tool/check.sh            # analyze + flutter test + pytest; prints one line per step, details only on failure
+tool/check.sh test       # or: analyze | test | py
+
+# app
+cd app && flutter pub get
 flutter run                      # demo mode works with no keys
+flutter build web                # web: Ember works (CORS allowed); SAM.gov attachments don't
 
 # backend
 cd backend && pip install -r requirements.txt
-python -m pytest -q
 python pipeline.py build --csv PATH/ContractOpportunitiesFullCSV.csv --state TX --dry-run   # free cost estimate
+python probe_ember.py            # re-checks the API facts below, < $0.001
 ```
+
+**Keep test output short.** Use `tool/check.sh`, or `flutter test -r failures-only` and `pytest -q`. Tests
+must not print: no `print()` / `debugPrint()` in tests, and assert on values instead of dumping them.
+Material is imported through `app/lib/ui.dart` only (Flutter 3.47 deprecated `package:flutter/material.dart`;
+see the note in that file).
 
 ## Rules that matter
 
@@ -70,14 +80,19 @@ python pipeline.py build --csv PATH/ContractOpportunitiesFullCSV.csv --state TX 
 9. **Not advice.** The brief and answers end with "You decide, price and submit." No legal or pricing
    advice beyond what the notice says.
 
-## Unverified assumptions (check before relying on them)
+## Meta Model API: verified Nov 25, 2026 (`backend/probe_ember.py`)
 
-- Meta Model API: OpenAI-compatible `POST {base}/chat/completions`, base `https://api.meta.ai/v1`,
-  model `muse-ember-1.0`, JSON output, PDF file parts, prompt caching, pricing $0.10 / $0.004 cached /
-  $0.50 per million tokens. Keep every API detail inside `EmberClient` (Dart) and `ember.py` (Python)
-  so a correction is a one-file change.
+- OpenAI-compatible `POST {base}/chat/completions`, base `https://api.meta.ai/v1`, model `muse-ember-1.0`,
+  Bearer key. Errors are `{"error": {"code", "message", ...}}`; a bad key is 401 `invalid_api_key`.
+- **Ember is a reasoning model.** Reasoning tokens count against `max_tokens` and are billed as output.
+  Too small a budget returns empty content with `finish_reason: "length"`. Always send `reasoning_effort`
+  (`minimal | low | medium | high | xhigh | max`; `none` is rejected) and leave room in `max_tokens`.
+- `response_format: {"type": "json_object"}` works. PDF file parts work (~2,500 input tokens for a tiny PDF).
+- Prompt caching works with `prompt_cache_key` (2,164 of 2,271 tokens cached on a repeat).
+- CORS: `api.meta.ai` allows any origin, so web builds can call Ember. `api.sam.gov` does not.
+- Still assumed: prices $0.10 / $0.004 cached / $0.50 per million tokens, and rate limits.
+  Keep every API detail inside `EmberClient` (Dart) and `ember.py` (Python).
 - SAM.gov public API keys have a low daily request limit. Treat attachment fetches as scarce.
-- Web builds may be blocked by CORS on `api.meta.ai` and `api.sam.gov`. If so, web runs in demo mode only.
 
 ## Definition of done (every milestone)
 

@@ -1,3 +1,29 @@
+// Muse Ember through the Meta Model API: what was verified (Nov 25, 2026,
+// with backend/probe_ember.py) and what is still assumed.
+//
+// Verified
+// - Base https://api.meta.ai/v1, OpenAI-style POST /chat/completions with
+//   `Authorization: Bearer <key>`. GET /models lists `muse-ember-1.0`.
+// - Errors are OpenAI-shaped: {"error": {"code", "message", "type", "param"}};
+//   a bad key is 401 `invalid_api_key`.
+// - Ember is a reasoning model. Reasoning tokens count against `max_tokens`
+//   and are billed as output (`usage.completion_tokens` includes them;
+//   `completion_tokens_details.reasoning_tokens` breaks them out). With a small
+//   `max_tokens` the reply can be empty with finish_reason "length".
+// - `reasoning_effort`: minimal | low | medium | high | xhigh | max ("none" is
+//   rejected). "minimal" cut a trivial reply from ~200 to ~30 output tokens.
+// - `response_format: {"type": "json_object"}` is accepted.
+// - PDF file parts work: {"type": "file", "file": {"filename", "file_data":
+//   "data:application/pdf;base64,..."}}. A one-line PDF cost ~2,500 input tokens.
+// - Prompt caching works: with `prompt_cache_key`, a repeated 2,271-token
+//   prompt reported 2,164 `prompt_tokens_details.cached_tokens`.
+// - CORS: api.meta.ai answers preflight with `access-control-allow-origin: *`,
+//   so web builds can call it. api.sam.gov does not, so web skips SAM.gov.
+//
+// Still assumed: list prices ($0.10 / $0.004 cached / $0.50 per million
+// tokens) and rate limits. Keep every API detail in this file.
+
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -7,102 +33,180 @@ const double kPriceInput = 0.10 / 1000000;
 const double kPriceCachedInput = 0.004 / 1000000;
 const double kPriceOutput = 0.50 / 1000000;
 
+/// How hard Ember thinks before answering. Lower is cheaper and faster.
+enum EmberEffort { minimal, low, medium, high }
+
 class EmberUsage {
-  const EmberUsage({this.input = 0, this.cached = 0, this.output = 0});
+  const EmberUsage({this.input = 0, this.cached = 0, this.output = 0, this.reasoning = 0});
 
   final int input;
   final int cached;
 
   /// Includes reasoning tokens, which are billed as output.
   final int output;
+  final int reasoning;
+
+  bool get isEmpty => input == 0 && output == 0;
 
   double get usd {
     final uncached = input - cached < 0 ? 0 : input - cached;
     return uncached * kPriceInput + cached * kPriceCachedInput + output * kPriceOutput;
   }
 
+  EmberUsage operator +(EmberUsage o) => EmberUsage(
+        input: input + o.input,
+        cached: cached + o.cached,
+        output: output + o.output,
+        reasoning: reasoning + o.reasoning,
+      );
+
   factory EmberUsage.fromJson(Map<String, dynamic>? u) {
     if (u == null) return const EmberUsage();
     int n(Object? v) => v is num ? v.toInt() : 0;
-    final details = u['prompt_tokens_details'] ?? u['input_tokens_details'];
-    final cached = details is Map ? n(details['cached_tokens']) : 0;
+    final inDetails = u['prompt_tokens_details'] ?? u['input_tokens_details'];
+    final outDetails = u['completion_tokens_details'] ?? u['output_tokens_details'];
     return EmberUsage(
       input: n(u['prompt_tokens'] ?? u['input_tokens']),
-      cached: cached,
+      cached: inDetails is Map ? n(inDetails['cached_tokens']) : 0,
       output: n(u['completion_tokens'] ?? u['output_tokens']),
+      reasoning: outDetails is Map ? n(outDetails['reasoning_tokens']) : 0,
     );
   }
 }
 
 class EmberException implements Exception {
-  EmberException(this.message, {this.statusCode});
+  EmberException(this.message, {this.statusCode, this.usage = const EmberUsage(), this.canceled = false});
 
   final String message;
   final int? statusCode;
+
+  /// Tokens billed even though the call failed (e.g. it ran out of room).
+  final EmberUsage usage;
+  final bool canceled;
+
+  bool get isAuth => statusCode == 401 || statusCode == 403;
+  bool get isRateLimit => statusCode == 429;
+
+  /// A short, plain message for the screen. Amber, never red.
+  String get friendly {
+    if (canceled) return 'Canceled.';
+    if (isAuth) return 'Ember didn\'t accept your key. Check it in Settings → Keys.';
+    if (isRateLimit) return 'Ember is busy. Try again in a minute.';
+    return 'Ember couldn\'t answer. Try again.';
+  }
 
   @override
   String toString() => statusCode == null ? message : 'Ember error $statusCode: $message';
 }
 
 class EmberResult {
-  const EmberResult(this.data, this.usage);
+  const EmberResult(this.data, this.usage, {this.finishReason = ''});
 
   final Map<String, dynamic> data;
   final EmberUsage usage;
+  final String finishReason;
 }
 
-/// Calls Muse Ember through the Meta Model API's OpenAI-style
-/// chat completions endpoint and expects a JSON object back.
+/// Lets a screen stop a call that is taking too long.
+class EmberCancel {
+  final _c = Completer<void>();
+  bool get isCanceled => _c.isCompleted;
+  Future<void> get whenCanceled => _c.future;
+  void cancel() {
+    if (!_c.isCompleted) _c.complete();
+  }
+}
+
+/// Calls Muse Ember and expects a JSON object back.
 class EmberClient {
   EmberClient({
     required this.apiKey,
     this.baseUrl = 'https://api.meta.ai/v1',
     this.model = 'muse-ember-1.0',
+    this.onUsage,
     http.Client? client,
-  }) : _http = client ?? http.Client();
+  }) : _http = client;
 
   final String apiKey;
   final String baseUrl;
   final String model;
-  final http.Client _http;
+
+  /// Called with the billed usage of every reply that reported one, including
+  /// replies that then failed to parse. This is what feeds the spend meter.
+  final void Function(EmberUsage usage)? onUsage;
+  final http.Client? _http;
 
   /// [user] is a string, or a list of content parts (text and files).
+  /// [cacheKey] groups calls that share a long prefix (e.g. one notice), so
+  /// follow-ups read it from the cache.
   Future<EmberResult> json({
     required String system,
     required Object user,
     int maxTokens = 2000,
+    EmberEffort effort = EmberEffort.low,
+    String? cacheKey,
     Duration timeout = const Duration(seconds: 90),
+    EmberCancel? cancel,
   }) async {
     final body = jsonEncode({
       'model': model,
       'max_tokens': maxTokens,
+      'reasoning_effort': effort.name,
+      'response_format': {'type': 'json_object'},
+      'prompt_cache_key': ?cacheKey,
       'messages': [
         {'role': 'system', 'content': system},
         {'role': 'user', 'content': user},
       ],
     });
 
-    late final http.Response resp;
+    // One retry for "busy" answers (429, 5xx). Never retry a bad key.
+    for (var attempt = 0;; attempt++) {
+      final resp = await _post(body, timeout, cancel);
+      final text = utf8.decode(resp.bodyBytes, allowMalformed: true);
+      final code = resp.statusCode;
+      if (code >= 200 && code < 300) return _parse(text);
+      final retryable = code == 429 || code >= 500;
+      if (retryable && attempt == 0 && !(cancel?.isCanceled ?? false)) {
+        await Future<void>.delayed(const Duration(milliseconds: 1500));
+        continue;
+      }
+      throw EmberException(_errorMessage(text), statusCode: code);
+    }
+  }
+
+  Future<http.Response> _post(String body, Duration timeout, EmberCancel? cancel) async {
+    // A private client per call, so Cancel can close it without touching others.
+    final client = _http ?? http.Client();
+    final ownsClient = _http == null;
+    final request = client
+        .post(
+          Uri.parse('$baseUrl/chat/completions'),
+          headers: {
+            'Authorization': 'Bearer $apiKey',
+            'Content-Type': 'application/json',
+          },
+          body: body,
+        )
+        .timeout(timeout);
     try {
-      resp = await _http
-          .post(
-            Uri.parse('$baseUrl/chat/completions'),
-            headers: {
-              'Authorization': 'Bearer $apiKey',
-              'Content-Type': 'application/json',
-            },
-            body: body,
-          )
-          .timeout(timeout);
+      if (cancel == null) return await request;
+      final winner = await Future.any<Object?>([request, cancel.whenCanceled.then((_) => null)]);
+      if (winner is http.Response) return winner;
+      if (ownsClient) client.close();
+      throw EmberException('Canceled', canceled: true);
+    } on EmberException {
+      rethrow;
+    } on TimeoutException {
+      throw EmberException('Ember took too long to answer');
     } catch (e) {
       throw EmberException('Could not reach Ember: $e');
+    } finally {
+      if (ownsClient && !(cancel?.isCanceled ?? false)) client.close();
     }
+  }
 
-    final text = utf8.decode(resp.bodyBytes, allowMalformed: true);
-    if (resp.statusCode < 200 || resp.statusCode >= 300) {
-      throw EmberException(_short(text), statusCode: resp.statusCode);
-    }
-
+  EmberResult _parse(String text) {
     Object? decoded;
     try {
       decoded = jsonDecode(text);
@@ -111,17 +215,29 @@ class EmberClient {
     }
     if (decoded is! Map) throw EmberException('Unexpected reply from Ember');
 
+    final usageRaw = decoded['usage'];
+    final usage = EmberUsage.fromJson(usageRaw is Map ? Map<String, dynamic>.from(usageRaw) : null);
+    if (!usage.isEmpty) onUsage?.call(usage);
+
     final choices = decoded['choices'];
     if (choices is! List || choices.isEmpty || choices.first is! Map) {
-      throw EmberException('Ember returned no answer');
+      throw EmberException('Ember returned no answer', usage: usage);
     }
-    final message = (choices.first as Map)['message'];
-    final content = message is Map ? message['content'] : null;
-    final usageRaw = decoded['usage'];
-    final usage = EmberUsage.fromJson(
-      usageRaw is Map ? Map<String, dynamic>.from(usageRaw) : null,
-    );
-    return EmberResult(extractJson(_contentText(content)), usage);
+    final choice = choices.first as Map;
+    final finish = (choice['finish_reason'] ?? '').toString();
+    final message = choice['message'];
+    final content = _contentText(message is Map ? message['content'] : null);
+    if (content.trim().isEmpty) {
+      throw EmberException(
+        finish == 'length' ? 'Ember ran out of room before answering' : 'Ember returned an empty answer',
+        usage: usage,
+      );
+    }
+    try {
+      return EmberResult(extractJson(content), usage, finishReason: finish);
+    } on EmberException catch (e) {
+      throw EmberException(e.message, usage: usage);
+    }
   }
 
   static String _contentText(Object? content) {
@@ -130,6 +246,19 @@ class EmberClient {
       return content.map((p) => p is Map ? (p['text'] ?? '').toString() : p.toString()).join();
     }
     return '';
+  }
+
+  static String _errorMessage(String body) {
+    try {
+      final j = jsonDecode(body);
+      if (j is Map && j['error'] is Map) {
+        final m = (j['error'] as Map)['message'];
+        if (m != null) return _short(m.toString());
+      }
+    } on FormatException {
+      // Fall through to the raw text.
+    }
+    return _short(body);
   }
 
   static String _short(String s) => s.length > 300 ? '${s.substring(0, 300)}…' : s;

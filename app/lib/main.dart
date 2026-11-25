@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'ui.dart';
 
 import 'screens/explore_screen.dart';
 import 'screens/settings_screen.dart';

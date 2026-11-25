@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import '../ui.dart';
 
 import '../models/filters.dart';
 import '../models/notice.dart';
@@ -191,7 +191,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: items.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
               itemBuilder: (context, i) => SizedBox(
                 width: 240,
                 child: NoticeCard(notice: items[i], compact: true, onTap: () => _open(items[i])),

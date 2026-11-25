@@ -4,7 +4,7 @@ Each one has a default, so building isn't blocked. Replace the default when the 
 
 | # | Question | Why it matters | Default until answered |
 |---|---|---|---|
-| 1 | What exactly does the Meta Model API support: base URL, model id, JSON mode, PDF file parts, prompt caching, rate limits? | Ask Ember's cost and the brief's attachment reading depend on it | Assume OpenAI-compatible chat completions; verify in M0 with one call; fall back to text-only if file parts fail |
+| 1 | ~~What exactly does the Meta Model API support?~~ **Answered in M0** (see `CLAUDE.md`): OpenAI-compatible, `muse-ember-1.0`, JSON mode, PDF file parts and `prompt_cache_key` caching all work; it's a reasoning model. Rate limits still unknown | Ask Ember's cost and the brief's attachment reading depend on it | Text-only fallback stays in case file parts fail for a given PDF |
 | 2 | What does the hackathon submission need: a demo video, a public repo, a hosted build? | This repo is **private**; judges may not be able to see it | Plan for a demo video plus a public repo or a public mirror made on Dec 2; confirm on the event page |
 | 3 | How do judges try it without a key? | They may not have one or want to paste one | Full demo mode with bundled data and saved Ember answers; a key unlocks live calls |
 | 4 | Which platform do judges get? | Web may hit CORS; iOS needs signing | Android APK + a web build in demo mode + the video |

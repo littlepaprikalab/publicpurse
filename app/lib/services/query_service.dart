@@ -52,6 +52,7 @@ class QueryService {
         system: system,
         user: text,
         maxTokens: 1500,
+        effort: EmberEffort.minimal,
         timeout: const Duration(seconds: 30),
       );
       return QueryResult(

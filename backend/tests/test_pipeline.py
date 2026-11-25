@@ -49,7 +49,7 @@ class FakeEmber:
         self.calls = []
         self.bad_quote = bad_quote
 
-    def json(self, system, user, max_tokens=2000):
+    def json(self, system, user, max_tokens=2000, **kw):
         self.calls.append((system, user))
         self.ledger.add(1000, 0, 100)
         if "sort U.S. federal contract notices" in system:
@@ -215,6 +215,31 @@ def test_ember_client_request_and_usage(monkeypatch):
         )
 
     monkeypatch.setattr(c.client.chat.completions, "create", fake_create)
-    assert c.json("sys", "user") == {"ok": True}
-    assert seen["model"] == "muse-ember-1.0" and seen["reasoning_effort"] == "low"
+    assert c.json("sys", "user", effort="minimal", cache_key="n1") == {"ok": True}
+    assert seen["model"] == "muse-ember-1.0" and seen["reasoning_effort"] == "low"  # env overrides
+    assert seen["response_format"] == {"type": "json_object"} and seen["prompt_cache_key"] == "n1"
     assert c.ledger.usd == pytest.approx(1000 * 0.10e-6 + 1000 * 0.004e-6 + 300 * 0.50e-6)
+
+
+def test_ember_client_retries_when_reasoning_eats_the_budget(monkeypatch):
+    from types import SimpleNamespace
+
+    from ember import EmberClient
+
+    monkeypatch.delenv("EMBER_REASONING_EFFORT", raising=False)
+    c = EmberClient(api_key="test")
+    budgets = []
+
+    def fake_create(**kw):
+        budgets.append(kw["max_tokens"])
+        empty = len(budgets) == 1
+        return SimpleNamespace(
+            choices=[SimpleNamespace(finish_reason="length" if empty else "stop",
+                                     message=SimpleNamespace(content="" if empty else '{"ok": 1}'))],
+            usage=SimpleNamespace(prompt_tokens=100, completion_tokens=500, prompt_tokens_details=None),
+        )
+
+    monkeypatch.setattr(c.client.chat.completions, "create", fake_create)
+    assert c.json("sys", "user", max_tokens=500) == {"ok": 1}
+    assert budgets == [500, 1000]
+    assert c.ledger.calls == 2 and c.ledger.output == 1000  # both attempts were billed

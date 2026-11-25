@@ -81,7 +81,7 @@ class BriefService {
 
     late EmberResult result;
     if (pdfs.isEmpty) {
-      result = await e.json(system: kBriefSystem, user: userText, maxTokens: 3000);
+      result = await e.json(system: kBriefSystem, user: userText, maxTokens: 6000, cacheKey: 'notice-${n.id}');
     } else {
       final parts = <Map<String, dynamic>>[
         {'type': 'text', 'text': userText},
@@ -95,13 +95,13 @@ class BriefService {
           },
       ];
       try {
-        result = await e.json(system: kBriefSystem, user: parts, maxTokens: 3000);
+        result = await e.json(system: kBriefSystem, user: parts, maxTokens: 6000, cacheKey: 'notice-${n.id}');
         notes.add('Read ${pdfs.length} PDF attachment(s). Quotes from PDFs can\'t be checked on the phone, so they show as "check this".');
       } on EmberException catch (err) {
         final code = err.statusCode ?? 0;
         if (code < 400 || code >= 500) rethrow;
         notes.add('Ember would not take the PDF files ($code), so this brief uses the description only.');
-        result = await e.json(system: kBriefSystem, user: userText, maxTokens: 3000);
+        result = await e.json(system: kBriefSystem, user: userText, maxTokens: 6000, cacheKey: 'notice-${n.id}');
       }
     }
 

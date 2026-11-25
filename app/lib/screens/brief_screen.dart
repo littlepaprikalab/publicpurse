@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import '../ui.dart';
 
 import '../models/brief.dart';
 import '../models/notice.dart';

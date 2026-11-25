@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -36,7 +37,11 @@ class AppState extends ChangeNotifier {
   /// True when the user is browsing (no search, no filters).
   bool get browsing => filters.isEmpty && lastQuery == null;
 
-  EmberClient? get _ember => hasEmberKey ? EmberClient(apiKey: settings.emberKey.trim()) : null;
+  // Every reply that reports usage goes to the spend meter, including replies
+  // that then fail to parse: those tokens were billed too.
+  EmberClient? get _ember => hasEmberKey
+      ? EmberClient(apiKey: settings.emberKey.trim(), onUsage: (u) => unawaited(_addCost(u.usd)))
+      : null;
   SamClient? get _sam => settings.samKey.trim().isEmpty ? null : SamClient(settings.samKey.trim());
 
   List<String> get categories {
@@ -104,7 +109,6 @@ class AppState extends ChangeNotifier {
     lastQuery = text;
     querySource = r.source;
     parsing = false;
-    await _addCost(r.costUsd);
     notifyListeners();
   }
 
@@ -130,9 +134,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<Brief> brief(Notice n) async {
-    final b = await BriefService(ember: _ember, sam: _sam).run(n, profile: settings.profile);
-    await _addCost(b.costUsd);
-    return b;
+    return BriefService(ember: _ember, sam: _sam).run(n, profile: settings.profile);
   }
 
   Future<void> saveSettings(Settings s) async {
