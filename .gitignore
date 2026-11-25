@@ -1,0 +1,29 @@
+# secrets
+.env
+.env.*
+*.key
+*.pem
+
+# python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+backend/data/
+
+# flutter / dart
+app/.dart_tool/
+app/build/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+app/.packages
+app/pubspec.lock.bak
+app/**/ephemeral/
+app/ios/Pods/
+app/android/.gradle/
+app/android/local.properties
+*.iml
+.idea/
+
+# os
+.DS_Store

@@ -1,0 +1,18 @@
+# Open questions
+
+Each one has a default, so building isn't blocked. Replace the default when the owner decides.
+
+| # | Question | Why it matters | Default until answered |
+|---|---|---|---|
+| 1 | What exactly does the Meta Model API support: base URL, model id, JSON mode, PDF file parts, prompt caching, rate limits? | Ask Ember's cost and the brief's attachment reading depend on it | Assume OpenAI-compatible chat completions; verify in M0 with one call; fall back to text-only if file parts fail |
+| 2 | What does the hackathon submission need: a demo video, a public repo, a hosted build? | This repo is **private**; judges may not be able to see it | Plan for a demo video plus a public repo or a public mirror made on Dec 2; confirm on the event page |
+| 3 | How do judges try it without a key? | They may not have one or want to paste one | Full demo mode with bundled data and saved Ember answers; a key unlocks live calls |
+| 4 | Which platform do judges get? | Web may hit CORS; iOS needs signing | Android APK + a web build in demo mode + the video |
+| 5 | How much real data: Texas only, which categories? | Each enriched notice costs Ember credits | Texas, all categories sorted, 300–500 notices enriched across Custodial, Grounds, HVAC repair |
+| 6 | Where does `notices.json` live after the demo? | The repo is private, so raw GitHub links won't work for others | Bundle a snapshot in the app; a Settings URL is optional |
+| 7 | Read attachments by default? | SAM.gov public keys have a low daily limit; PDFs cost more tokens | Only when the user taps Get bid brief or asks, and only with their own SAM.gov key |
+| 8 | Ask Ember limits | Long chats add cost | No hard limit; show the cost per answer; history kept per notice on the device |
+| 9 | "Draft my reply" for Sources sought: in v1? | High value, but it's writing, which we said is out of scope | In v1 as a short draft Maria edits; the app never sends it |
+| 10 | Brand: is "Public Purse" clear to use? | "Public Purchase" is an existing government e-procurement site; there's a podcast "Winning the Public Purse" | Use it for the hackathon; run a USPTO trademark search and a domain check before going further |
+| 11 | Persona details for the demo (Maria's Clean Co., largest job $300K a year) | The fit logic uses the profile | Keep the demo persona; it's editable in Set up |
+| 12 | Default skin | Sets the first impression | Pro by default, Fun in Settings → Look |

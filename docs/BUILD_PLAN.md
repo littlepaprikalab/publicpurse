@@ -1,0 +1,85 @@
+# Build plan
+
+Deadline: **Wed Dec 2, 2026, 9 PM ET**. Budget: **$10** of Ember credits; aim to finish under $5 and keep
+the rest for the live demo. Do the milestones in order; each ends with the Definition of done in `CLAUDE.md`.
+
+## M0 · Get it compiling (Thu Nov 26)
+
+- `flutter create . --project-name public_purse --platforms android,ios,web` in `app/`, then fix every
+  `flutter analyze` error in the prototype. Run `flutter test` (logic tests for filters, quote check,
+  keyword parser, brief parsing).
+- `pytest` in `backend/` (11 tests should pass as is).
+- Add Android `INTERNET` permission for release builds.
+- **Verify the Meta Model API** with one tiny call: base URL, model id, JSON output, usage fields,
+  whether PDF file parts and prompt caching work. Write what you found at the top of `ember_client.dart`
+  and `ember.py`, and update `CLAUDE.md` "Unverified assumptions".
+
+Check: the app runs in demo mode on a device or emulator; one real Ember call succeeds and its cost shows in Settings.
+
+## M1 · Real data (Thu Nov 26 to Fri Nov 27)
+
+- Download SAM.gov's `ContractOpportunitiesFullCSV.csv`. Run `pipeline.py build --state TX --dry-run`, then a
+  small run (`--enrich-limit 20`), check the ledger, then grow the enriched slice (Custodial, Grounds, HVAC
+  repair first; about 300 to 500 notices).
+- Add `description` to each enriched notice (needed for Ember's markup and quote checks).
+- Add the **category summary** step: one Ember call per category with its enriched summaries, returning
+  `{"one_liner", "themes":[name]}`. Code fills in the counts. Write `categories[]` into `notices.json`.
+- Add the offline **city → lat/long** table (Census gazetteer places for the states in the data).
+- Bundle the snapshot as `app/assets/notices.json`. Keep `sample_notices.json` for pure demo mode.
+
+Check: `notices.json` loads in the app; spend so far under $3; 10 random quotes all appear in their notices.
+
+## M2 · Skins and shell (Fri Nov 27)
+
+- `SkinTokens` theme extension for Pro and Fun from `design/tokens.json`; bundle the fonts.
+- App shell: 4 tabs (Explore, Where, Saved, Settings), the skin switch in Settings → Look, saved on the device.
+- Set up screen and profile storage (work types, city and radius, certifications, largest job).
+- Shared widgets: cards, buttons, stickers, `PencilCircle`, `PencilUnderline`, `HandNote`.
+
+Check: switching skins changes the whole app instantly; Set up → Explore works in both skins.
+
+## M3 · Browse (Sat Nov 28)
+
+- Explore: lead count, Ember's take, three shelves, lines of work with weekly change, search (existing `QueryService`).
+- Browse all: groups → categories with one-liners.
+- Category hub with four views: Best bets (sweet spot + top 3), Near you, Due when, Across US.
+- Where tab: tile map with work-type picker; link to Near me.
+
+Check: every number on these screens comes from code over `notices.json`; charts have Semantics labels; screens match the mocks.
+
+## M4 · Notice and Brief (Sun Nov 29)
+
+- Notice: case file layout, form fields, **Ember's markup** (highlight `evidence[]` spans in `description`
+  with pencil underlines and circles; margin note from barriers).
+- Brief: existing `BriefService` + memo or stamp layout; action items as a checklist saved per notice;
+  PDF export (`printing` package) and share.
+- Optional SAM.gov key: fetch the description and up to 4 attachments at brief time, as the prototype does.
+
+Check: a brief with a fabricated quote in the reply shows "Check this"; the cost appears on the button and in Settings.
+
+## M5 · Ask Ember (Mon Nov 30)
+
+- Follow `docs/ASK_EMBER.md`: bottom sheet from Notice and Brief, suggested questions (from barriers first, then by
+  notice type), grounded answers with verified quotes, `not_stated` → draft a question for the contracting
+  officer, per-notice history on the device, cost under each answer.
+- Saved answers for the demo notices so Ask works with no key.
+
+Check: the four test cases in `ASK_EMBER.md` pass.
+
+## M6 · Saved and alerts (Mon Nov 30 to Tue Dec 1)
+
+- Save and unsave from Notice; watchlist with days left.
+- Alerts: on refresh, diff against the last snapshot (new matches, amended notices). The demo snapshot
+  includes one amended notice so the alert shows.
+
+## M7 · Polish, demo, submit (Tue Dec 1 to Wed Dec 2)
+
+- Accessibility pass (touch targets, contrast, Semantics), empty and error states, airplane-mode demo.
+- Record the 3-minute demo (script in `docs/PRODUCT.md`).
+- README: what it is, how to run, how Ember is used, total spend.
+- Submit before 9 PM ET on Dec 2 (see the open question about repo visibility).
+
+## If time runs short, cut in this order
+
+Across US view → Where tab map (keep the list) → Fun skin polish (keep Explore, Notice, Brief) → PDF export → alerts.
+Never cut: quote checks, demo mode, Ember's markup on Notice, Ask Ember, the spend meter.
