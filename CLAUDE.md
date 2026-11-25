@@ -11,7 +11,8 @@ Total Ember budget is **$10** of credits, so cost control is a feature, not an a
 
 1. `docs/PRODUCT.md`: who it's for, the core loop, every screen, what's out of scope
 2. `docs/ARCHITECTURE.md`: data flow, schemas, what Ember does vs. what code does
-3. `docs/DESIGN.md` + `design/tokens.json` + `design/mocks/`: the two skins, screen by screen
+3. `docs/DESIGN.md` + `design/tokens.json` + `design/screens/*.png` (look at these) + `design/mocks/` (exact values):
+   the two skins, screen by screen, plus the states the mocks don't show
 4. `docs/ASK_EMBER.md`: follow-up questions about a notice
 5. `docs/BUILD_PLAN.md`: milestones in order, with acceptance checks. **Work in this order.**
 6. `docs/OPEN_QUESTIONS.md`: unresolved decisions. Use the stated default unless the owner answered.
@@ -21,7 +22,7 @@ Total Ember budget is **$10** of credits, so cost control is a feature, not an a
 ```
 app/        Flutter app (lib/, test/, pubspec.yaml; platform folders are generated, see below)
 backend/    Python pipeline: SAM.gov bulk CSV -> Ember -> notices.json (runs on a laptop, not a server)
-design/     tokens.json and mocks/*.dc.html (open a mock in a browser to see the screen)
+design/     tokens.json, screens/*.png (what each screen should look like), mocks/*.dc.html (exact sizes, colors, copy)
 docs/       specs
 ```
 
@@ -81,5 +82,5 @@ python pipeline.py build --csv PATH/ContractOpportunitiesFullCSV.csv --state TX 
 ## Definition of done (every milestone)
 
 `flutter analyze` is clean, `flutter test` and `pytest` pass, demo mode runs end to end, and the
-screen matches its mock in `design/mocks/` in both skins. Commit small, on a branch, with a message
+screen matches its picture in `design/screens/` in both skins (compare a screenshot side by side). Commit small, on a branch, with a message
 saying what changed and why.
