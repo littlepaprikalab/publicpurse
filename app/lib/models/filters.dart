@@ -1,0 +1,171 @@
+import 'notice.dart';
+
+const Object _keep = Object();
+
+enum SortMode { bestFit, dueSoon, newest }
+
+extension SortModeLabel on SortMode {
+  String get label => switch (this) {
+        SortMode.bestFit => 'Best fit',
+        SortMode.dueSoon => 'Due soonest',
+        SortMode.newest => 'Newest',
+      };
+}
+
+/// What the user (or Ember, from their words) wants to see.
+class Filters {
+  const Filters({
+    this.category,
+    this.state,
+    this.stage,
+    this.noClearance = false,
+    this.newcomerMin = 0,
+    this.dueWithinDays = 0,
+    this.near,
+  });
+
+  final String? category;
+  final String? state;
+
+  /// Notice type, e.g. "Sources sought".
+  final String? stage;
+  final bool noClearance;
+
+  /// 0 means any score.
+  final int newcomerMin;
+
+  /// 0 means any deadline.
+  final int dueWithinDays;
+
+  /// Lowercase city name to rank first.
+  final String? near;
+
+  static const Filters none = Filters();
+
+  bool get isEmpty =>
+      category == null &&
+      state == null &&
+      stage == null &&
+      !noClearance &&
+      newcomerMin == 0 &&
+      dueWithinDays == 0 &&
+      (near ?? '').isEmpty;
+
+  Filters copyWith({
+    Object? category = _keep,
+    Object? state = _keep,
+    Object? stage = _keep,
+    bool? noClearance,
+    int? newcomerMin,
+    int? dueWithinDays,
+    Object? near = _keep,
+  }) {
+    return Filters(
+      category: identical(category, _keep) ? this.category : category as String?,
+      state: identical(state, _keep) ? this.state : state as String?,
+      stage: identical(stage, _keep) ? this.stage : stage as String?,
+      noClearance: noClearance ?? this.noClearance,
+      newcomerMin: newcomerMin ?? this.newcomerMin,
+      dueWithinDays: dueWithinDays ?? this.dueWithinDays,
+      near: identical(near, _keep) ? this.near : near as String?,
+    );
+  }
+
+  /// [ignorePlace] skips category and state, for counting where work is.
+  bool matches(Notice n, {bool ignorePlace = false, DateTime? now}) {
+    if (!ignorePlace) {
+      if (category != null && n.category != category) return false;
+      if (state != null && n.state != state) return false;
+    }
+    if (stage != null && n.noticeType.toLowerCase() != stage!.toLowerCase()) return false;
+    if (noClearance && n.needsClearance) return false;
+    if (newcomerMin > 0 && n.newcomerFriendly < newcomerMin) return false;
+    if (dueWithinDays > 0) {
+      final due = n.due;
+      if (due == null) return false;
+      final today = now ?? DateTime.now();
+      final days = due.difference(DateTime(today.year, today.month, today.day)).inDays;
+      if (days < 0 || days > dueWithinDays) return false;
+    }
+    return true;
+  }
+
+  /// Builds filters from Ember's JSON, keeping only values the data has.
+  factory Filters.fromJson(
+    Map<String, dynamic> j, {
+    List<String> categories = const [],
+    List<String> states = const [],
+  }) {
+    String? pick(Object? v, List<String> allowed) {
+      if (v is! String || v.trim().isEmpty) return null;
+      final t = v.trim();
+      if (allowed.isEmpty) return t;
+      for (final a in allowed) {
+        if (a.toLowerCase() == t.toLowerCase()) return a;
+      }
+      return null;
+    }
+
+    int n(Object? v, int max) => v is num ? v.toInt().clamp(0, max).toInt() : 0;
+    final near = j['near'];
+    return Filters(
+      category: pick(j['category'], categories),
+      state: pick(j['state'], states),
+      stage: pick(j['stage'], const []),
+      noClearance: j['needs_clearance'] == false,
+      newcomerMin: n(j['newcomer_min'], 5),
+      dueWithinDays: n(j['due_within_days'], 365),
+      near: near is String && near.trim().isNotEmpty ? near.trim().toLowerCase() : null,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        if (category != null) 'category': category,
+        if (state != null) 'state': state,
+        if (stage != null) 'stage': stage,
+        if ((near ?? '').isNotEmpty) 'near': near,
+        if (noClearance) 'needs_clearance': false,
+        if (newcomerMin > 0) 'newcomer_min': newcomerMin,
+        if (dueWithinDays > 0) 'due_within_days': dueWithinDays,
+      };
+}
+
+/// Sorts a copy of [list].
+List<Notice> sortNotices(List<Notice> list, Filters f, SortMode mode) {
+  final out = List<Notice>.of(list);
+  final near = (f.near ?? '').toLowerCase();
+  int nearScore(Notice n) => near.isNotEmpty && n.city.toLowerCase().contains(near) ? 1 : 0;
+  int byDue(Notice a, Notice b) {
+    final da = a.due, db = b.due;
+    if (da == null && db == null) return 0;
+    if (da == null) return 1;
+    if (db == null) return -1;
+    return da.compareTo(db);
+  }
+
+  int byPosted(Notice a, Notice b) {
+    final pa = a.posted, pb = b.posted;
+    if (pa == null && pb == null) return 0;
+    if (pa == null) return 1;
+    if (pb == null) return -1;
+    return pb.compareTo(pa);
+  }
+
+  out.sort((a, b) {
+    if (mode == SortMode.dueSoon) {
+      final d = byDue(a, b);
+      return d != 0 ? d : b.newcomerFriendly - a.newcomerFriendly;
+    }
+    if (mode == SortMode.newest) {
+      final p = byPosted(a, b);
+      return p != 0 ? p : byDue(a, b);
+    }
+    final na = nearScore(a), nb = nearScore(b);
+    if (na != nb) return nb - na;
+    if (a.newcomerFriendly != b.newcomerFriendly) {
+      return b.newcomerFriendly - a.newcomerFriendly;
+    }
+    return byDue(a, b);
+  });
+  return out;
+}

@@ -1,0 +1,362 @@
+{
+ "generated_at": "2026-11-25T00:00:00Z",
+ "source": "made-up demo data",
+ "cost_usd": 0,
+ "notices": [
+  {
+   "id": "demo-01",
+   "title": "S--JANITORIAL SVCS FED OFC BLDG SAN ANTONIO",
+   "summary": "Nightly cleaning of a 42,000 sq ft federal office",
+   "category": "Custodial",
+   "agency": "Federal office building",
+   "notice_type": "Solicitation",
+   "set_aside": "Women-owned small business (WOSB)",
+   "naics": "561720",
+   "city": "San Antonio",
+   "state": "TX",
+   "due": "2026-12-12",
+   "posted": "2026-11-18",
+   "scale": "42,000 sq ft, 1 site, 12 months",
+   "needs_clearance": false,
+   "newcomer_friendly": 4,
+   "barriers": [
+    "Mandatory site visit"
+   ],
+   "description": "The contractor shall provide custodial services five nights per week for a federal office building of approximately 42,000 square feet in San Antonio, Texas. A site visit will be held on December 3, 2026; attendance is mandatory. Offerors shall provide three past performance references from the last three years and proof of $1,000,000 general liability insurance. Award will be made to the lowest priced technically acceptable offer.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 42,000 square feet"
+    },
+    {
+     "field": "barriers",
+     "quote": "attendance is mandatory"
+    }
+   ],
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-02",
+   "title": "S--DAY PORTER SVCS CBOC NEW BRAUNFELS",
+   "summary": "Day porter and restroom service at a VA clinic",
+   "category": "Custodial",
+   "agency": "VA clinic",
+   "notice_type": "Combined synopsis/solicitation",
+   "set_aside": "Service-disabled veteran-owned (SDVOSB)",
+   "naics": "561720",
+   "city": "New Braunfels",
+   "state": "TX",
+   "due": "2026-12-18",
+   "posted": "2026-11-21",
+   "scale": "1 porter, weekdays, 12 months",
+   "needs_clearance": false,
+   "newcomer_friendly": 5,
+   "barriers": [],
+   "description": "Provide one (1) day porter, Monday through Friday, 8:00 a.m. to 4:30 p.m., to restock and clean restrooms and common areas at the outpatient clinic. Quotes are due December 18, 2026.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "one (1) day porter, Monday through Friday"
+    }
+   ],
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-03",
+   "title": "S--CUSTODIAL SVCS 3 RESERVE CTRS KILLEEN",
+   "summary": "Cleaning for three Army reserve centers",
+   "category": "Custodial",
+   "agency": "Army reserve",
+   "notice_type": "Solicitation",
+   "set_aside": "Small business",
+   "naics": "561720",
+   "city": "Killeen",
+   "state": "TX",
+   "due": "2026-12-09",
+   "posted": "2026-11-10",
+   "scale": "3 sites, 12 months",
+   "needs_clearance": true,
+   "newcomer_friendly": 2,
+   "barriers": [
+    "3 sites",
+    "Clearance required"
+   ],
+   "description": "Custodial services are required at three (3) reserve centers. The site supervisor shall possess a SECRET clearance. All contractor employees must complete base access screening.",
+   "evidence": [
+    {
+     "field": "needs_clearance",
+     "quote": "The site supervisor shall possess a SECRET clearance"
+    },
+    {
+     "field": "scale",
+     "quote": "three (3) reserve centers"
+    }
+   ],
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-04",
+   "title": "SOURCES SOUGHT - FLOOR MAINT SSA SAN ANTONIO",
+   "summary": "Quarterly floor strip and wax at a Social Security office",
+   "category": "Custodial",
+   "agency": "Social Security office",
+   "notice_type": "Sources sought",
+   "set_aside": "",
+   "naics": "561720",
+   "city": "San Antonio",
+   "state": "TX",
+   "due": "2026-12-20",
+   "posted": "2026-11-23",
+   "scale": "8,000 sq ft, 4 visits a year",
+   "needs_clearance": false,
+   "newcomer_friendly": 5,
+   "barriers": [],
+   "description": "This is a sources sought notice for market research only. The agency seeks capable small businesses for quarterly strip and wax of VCT flooring, approximately 8,000 square feet. Interested firms should send a capability statement of no more than two pages.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "quarterly strip and wax of VCT flooring"
+    }
+   ],
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-05",
+   "title": "S--JANITORIAL SVCS US COURTHOUSE FT WORTH",
+   "summary": "Janitorial service for a federal courthouse",
+   "category": "Custodial",
+   "agency": "Federal courthouse",
+   "notice_type": "Presolicitation",
+   "set_aside": "Small business",
+   "naics": "561720",
+   "city": "Fort Worth",
+   "state": "TX",
+   "due": "2027-01-08",
+   "posted": "2026-11-12",
+   "scale": "95,000 sq ft, up to 5 years",
+   "needs_clearance": false,
+   "newcomer_friendly": 3,
+   "barriers": [
+    "Bonding required"
+   ],
+   "description": "The government intends to issue a solicitation for janitorial services at a courthouse of about 95,000 square feet. The successful offeror must furnish a performance bond in the amount of 20 percent of the first-year price.",
+   "evidence": [
+    {
+     "field": "barriers",
+     "quote": "a performance bond in the amount of 20 percent"
+    }
+   ],
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-06",
+   "title": "S--GROUNDS MAINT NATL CEMETERY SA TX",
+   "summary": "Mowing and landscaping across 18 acres",
+   "category": "Grounds",
+   "agency": "National cemetery",
+   "notice_type": "Solicitation",
+   "set_aside": "Small business",
+   "naics": "561730",
+   "city": "San Antonio",
+   "state": "TX",
+   "due": "2026-12-15",
+   "posted": "2026-11-14",
+   "scale": "18 acres, seasonal",
+   "needs_clearance": false,
+   "newcomer_friendly": 4,
+   "barriers": [
+    "Seasonal schedule"
+   ],
+   "description": "Mow, trim and edge approximately 18 acres of turf on a seasonal schedule from March through November, with leaf removal in the fall.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 18 acres of turf"
+    }
+   ],
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-07",
+   "title": "S--SNOW REMOVAL FED BLDG OKC",
+   "summary": "Snow removal for two federal parking lots",
+   "category": "Grounds",
+   "agency": "Federal building",
+   "notice_type": "Combined synopsis/solicitation",
+   "set_aside": "Small business",
+   "naics": "561730",
+   "city": "Oklahoma City",
+   "state": "OK",
+   "due": "2026-12-05",
+   "posted": "2026-11-19",
+   "scale": "2 lots, winter season",
+   "needs_clearance": false,
+   "newcomer_friendly": 3,
+   "barriers": [
+    "2-hour response"
+   ],
+   "description": "Clear snow and ice from two parking lots and walkways within two (2) hours of snowfall ending, 24 hours a day, December through March.",
+   "evidence": [
+    {
+     "field": "barriers",
+     "quote": "within two (2) hours of snowfall"
+    }
+   ],
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-08",
+   "title": "F--TREE TRIMMING PARK RD",
+   "summary": "Tree trimming along six miles of park road",
+   "category": "Grounds",
+   "agency": "National park",
+   "notice_type": "Solicitation",
+   "set_aside": "",
+   "naics": "561730",
+   "city": "Big Bend",
+   "state": "TX",
+   "due": "2026-12-29",
+   "posted": "2026-11-17",
+   "scale": "6 miles, one-time",
+   "needs_clearance": false,
+   "newcomer_friendly": 3,
+   "barriers": [
+    "Remote site"
+   ],
+   "description": "Trim trees and brush along six (6) miles of park road to restore clearance for vehicles. The site is remote; the nearest town is 70 miles away.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "six (6) miles of park road"
+    }
+   ],
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-09",
+   "title": "J--CHILLER MAINT FED LAB AUSTIN",
+   "summary": "Maintenance for two chillers at a federal lab",
+   "category": "HVAC repair",
+   "agency": "Federal lab",
+   "notice_type": "Solicitation",
+   "set_aside": "Small business",
+   "naics": "238220",
+   "city": "Austin",
+   "state": "TX",
+   "due": "2026-12-22",
+   "posted": "2026-11-16",
+   "scale": "2 chillers, 3 years",
+   "needs_clearance": false,
+   "newcomer_friendly": 2,
+   "barriers": [
+    "Licensed technicians",
+    "Mandatory site visit"
+   ],
+   "description": "Preventive maintenance and repair for two centrifugal chillers. Work must be performed by a state-licensed HVAC technician. A mandatory site visit is scheduled for December 8, 2026.",
+   "evidence": [
+    {
+     "field": "barriers",
+     "quote": "a state-licensed HVAC technician"
+    }
+   ],
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-10",
+   "title": "SOURCES SOUGHT - BOILER INSP/REPAIR VAMC TULSA",
+   "summary": "Boiler inspection and repair at a VA hospital",
+   "category": "HVAC repair",
+   "agency": "VA hospital",
+   "notice_type": "Sources sought",
+   "set_aside": "",
+   "naics": "238220",
+   "city": "Tulsa",
+   "state": "OK",
+   "due": "2027-01-12",
+   "posted": "2026-11-24",
+   "scale": "4 boilers, 1 year",
+   "needs_clearance": false,
+   "newcomer_friendly": 3,
+   "barriers": [
+    "Licensed technicians"
+   ],
+   "description": "Market research: the medical center seeks firms able to inspect and repair four (4) low-pressure boilers. Work requires a licensed boiler inspector.",
+   "evidence": [
+    {
+     "field": "barriers",
+     "quote": "a licensed boiler inspector"
+    }
+   ],
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-11",
+   "title": "D--TIER 1 HELP DESK SPT",
+   "summary": "Tier 1 IT help desk for 40 users",
+   "category": "IT help desk",
+   "agency": "Air Force unit",
+   "notice_type": "Solicitation",
+   "set_aside": "8(a)",
+   "naics": "541513",
+   "city": "San Antonio",
+   "state": "TX",
+   "due": "2026-12-11",
+   "posted": "2026-11-13",
+   "scale": "40 users, 2 years",
+   "needs_clearance": true,
+   "newcomer_friendly": 1,
+   "barriers": [
+    "Clearance required",
+    "Cybersecurity certification"
+   ],
+   "description": "Provide Tier 1 help desk support for approximately 40 users. All personnel must hold a SECRET clearance at time of proposal and the contractor must hold a current cybersecurity certification.",
+   "evidence": [
+    {
+     "field": "needs_clearance",
+     "quote": "SECRET clearance at time of proposal"
+    }
+   ],
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-12",
+   "title": "65--EXAM GLOVES AND GOWNS VAMC HOUSTON",
+   "summary": "Exam gloves and gowns for 12 months",
+   "category": "Medical supplies",
+   "agency": "VA medical center",
+   "notice_type": "Combined synopsis/solicitation",
+   "set_aside": "Small business",
+   "naics": "339113",
+   "city": "Houston",
+   "state": "TX",
+   "due": "2026-12-08",
+   "posted": "2026-11-20",
+   "scale": "Monthly deliveries, 12 months",
+   "needs_clearance": false,
+   "newcomer_friendly": 4,
+   "barriers": [
+    "Brand name or equal"
+   ],
+   "description": "Supply nitrile exam gloves and isolation gowns with monthly deliveries for 12 months. Items are brand name or equal; quotes must list the manufacturer and part number.",
+   "evidence": [
+    {
+     "field": "barriers",
+     "quote": "brand name or equal"
+    }
+   ],
+   "demo": true,
+   "sam_url": ""
+  }
+ ]
+}

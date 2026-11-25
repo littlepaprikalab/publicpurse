@@ -1,0 +1,220 @@
+import json
+import sys
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import pipeline  # noqa: E402
+from ember import CostLedger, extract_json  # noqa: E402
+from samdata import detect_columns, filter_open, parse_date, read_notices  # noqa: E402
+
+HEADER = [
+    "NoticeId", "Title", "Sol#", "Department/Ind.Agency", "Office", "PostedDate", "Type", "SetASide",
+    "ResponseDeadLine", "NaicsCode", "PopCity", "PopState", "Active", "Link", "Description",
+]
+
+
+def write_csv(path: Path, rows: list[list[str]]) -> Path:
+    import csv
+
+    with path.open("w", newline="", encoding="cp1252") as f:
+        w = csv.writer(f)
+        w.writerow(HEADER)
+        w.writerows(rows)
+    return path
+
+
+ROWS = [
+    ["n1", "S--JANITORIAL SVCS FED BLDG", "S1", "GSA", "Region 7", "2026-11-18", "Solicitation", "WOSB",
+     "2026-12-12T14:00:00-06:00", "561720", "San Antonio", "TX", "Yes", "https://sam.gov/x/n1",
+     "<p>Custodial services for approximately 42,000 square feet.</p><p>Site visit is mandatory.</p>"],
+    ["n2", "Z--ROOF REPAIR", "S2", "VA", "", "2026-11-10", "Solicitation", "", "2026-11-01", "238160",
+     "Austin", "TX", "Yes", "", "Old notice, already closed."],
+    ["n3", "S--MOWING", "S3", "NPS", "", "2026-11-12", "Sources Sought", "", "", "561730", "Tulsa", "OK", "Yes", "", ""],
+    ["n1", "S--JANITORIAL SVCS FED BLDG (OLD)", "S1", "GSA", "", "2026-11-01", "Presolicitation", "", "2026-12-12",
+     "561720", "San Antonio", "TX", "Yes", "", "older version"],
+    ["n4", "D--HELP DESK café", "S4", "USAF", "", "11/20/2026", "Solicitation", "8(a)", "12/11/2026", "541513",
+     "", "", "No", "", "inactive"],
+]
+
+
+class FakeEmber:
+    """Stands in for Ember: answers by prompt type and counts calls."""
+
+    def __init__(self, ledger=None, bad_quote=False):
+        self.ledger = ledger or CostLedger()
+        self.calls = []
+        self.bad_quote = bad_quote
+
+    def json(self, system, user, max_tokens=2000):
+        self.calls.append((system, user))
+        self.ledger.add(1000, 0, 100)
+        if "sort U.S. federal contract notices" in system:
+            labels = []
+            for line in user.splitlines():
+                i, title = line.split(": ", 1)
+                cat = "Custodial" if "JANITORIAL" in title else "Grounds" if "MOWING" in title else "Not a real category"
+                labels.append({"i": int(i), "category": cat})
+            return {"labels": labels}
+        if "fill in fields" in system:
+            quote = "a bond of one million dollars" if self.bad_quote else "approximately 42,000 square feet"
+            return {
+                "summary": "Nightly cleaning of a 42,000 sq ft federal building",
+                "category": "Custodial",
+                "work_type": "service",
+                "scale": "42,000 sq ft",
+                "city": None,
+                "state": "TX",
+                "needs_clearance": False,
+                "barriers": ["Mandatory site visit"],
+                "newcomer_friendly": 9,
+                "evidence": [{"field": "scale", "quote": quote}],
+            }
+        if "design a category list" in system:
+            return {"categories": ["Custodial", "Grounds", " "]}
+        raise AssertionError("unexpected prompt")
+
+
+def test_detect_columns_and_missing():
+    cols = detect_columns(HEADER)
+    assert cols["notice_id"] == "NoticeId" and cols["deadline"] == "ResponseDeadLine"
+    with pytest.raises(ValueError):
+        detect_columns(["Foo", "Bar"])
+
+
+def test_parse_date_formats():
+    assert parse_date("2026-12-12T14:00:00-06:00") == date(2026, 12, 12)
+    assert parse_date("12/11/2026") == date(2026, 12, 11)
+    assert parse_date("") is None
+
+
+def test_read_and_filter(tmp_path):
+    rows = read_notices(write_csv(tmp_path / "f.csv", ROWS))
+    assert len(rows) == 5
+    assert "42,000 square feet" in rows[0]["description"] and "<p>" not in rows[0]["description"]
+    open_rows = filter_open(rows, date(2026, 11, 25))
+    ids = sorted(r["notice_id"] for r in open_rows)
+    assert ids == ["n1", "n3"]  # n2 closed, n4 inactive, n1 deduped
+    n1 = next(r for r in open_rows if r["notice_id"] == "n1")
+    assert n1["type"] == "Solicitation"  # newest version kept
+    assert [r["notice_id"] for r in filter_open(rows, date(2026, 11, 25), state="ok")] == ["n3"]
+
+
+def test_verify_evidence():
+    kept, unverified = pipeline.verify_evidence(
+        [{"field": "scale", "quote": "Approximately  42,000 square feet"}, {"field": "barriers", "quote": "made up"}, "junk"],
+        "Custodial services for approximately 42,000 square feet.",
+    )
+    assert kept == [{"field": "scale", "quote": "Approximately  42,000 square feet"}]
+    assert unverified == ["barriers"]
+
+
+def test_extract_json():
+    assert extract_json('```json\n{"a": 1}\n```') == {"a": 1}
+    assert extract_json('Sure! {"a": 2} done') == {"a": 2}
+    with pytest.raises(ValueError):
+        extract_json("no json here")
+
+
+def test_ledger_math(tmp_path):
+    led = CostLedger(tmp_path / "l.json")
+    led.add(1_000_000, 500_000, 100_000)
+    assert led.usd == pytest.approx(0.05 + 0.002 + 0.05)
+    led.save()
+    assert CostLedger(tmp_path / "l.json").usd == pytest.approx(led.usd)
+
+
+def _build_args(tmp_path, csv, **kw):
+    ns = dict(csv=str(csv), out=str(tmp_path / "notices.json"), categories=str(pipeline.HERE / "categories.json"),
+              state=None, naics=None, enrich_limit=10, enrich_category=None, workers=2, today="2026-11-25", dry_run=False)
+    ns.update(kw)
+    return type("Args", (), ns)()
+
+
+def test_build_end_to_end(tmp_path, monkeypatch):
+    monkeypatch.setattr(pipeline, "DATA", tmp_path / "data")
+    csv = write_csv(tmp_path / "f.csv", ROWS)
+    made = []
+
+    def factory(ledger):
+        made.append(FakeEmber(ledger))
+        return made[-1]
+
+    out = pipeline.cmd_build(_build_args(tmp_path, csv), ember_factory=factory)
+    notices = {n["id"]: n for n in out["notices"]}
+    assert set(notices) == {"n1", "n3"}
+    n1 = notices["n1"]
+    assert n1["enriched"] and n1["category"] == "Custodial"
+    assert n1["newcomer_friendly"] == 5  # clamped
+    assert n1["evidence"] == [{"field": "scale", "quote": "approximately 42,000 square feet"}]
+    assert n1["due"] == "2026-12-12" and n1["state"] == "TX"
+    assert notices["n3"]["category"] == "Grounds" and not notices["n3"]["enriched"]  # no description
+    assert out["cost_usd"] > 0
+
+    # The app's format: the file loads and has what the Flutter model reads.
+    saved = json.loads((tmp_path / "notices.json").read_text())
+    assert {"id", "title", "summary", "category", "due", "newcomer_friendly", "evidence"} <= set(saved["notices"][0])
+
+    # A second run is served from the caches: no new Ember calls.
+    calls_before = len(made[0].calls)
+    pipeline.cmd_build(_build_args(tmp_path, csv), ember_factory=factory)
+    assert len(made[1].calls) == 0 and calls_before > 0
+
+
+def test_unknown_category_becomes_unclear_and_bad_quotes_flagged(tmp_path, monkeypatch):
+    monkeypatch.setattr(pipeline, "DATA", tmp_path / "data")
+    rows = ROWS + [["n5", "WEIRD THING", "S5", "X", "", "2026-11-20", "Solicitation", "", "2026-12-30", "999999",
+                    "Dallas", "TX", "Yes", "", ""]]
+    csv = write_csv(tmp_path / "f.csv", rows)
+    out = pipeline.cmd_build(_build_args(tmp_path, csv), ember_factory=lambda ledger: FakeEmber(ledger, bad_quote=True))
+    notices = {n["id"]: n for n in out["notices"]}
+    assert notices["n5"]["category"] == "Unclear"
+    assert notices["n1"]["evidence"] == [] and notices["n1"]["unverified_fields"] == ["scale"]
+
+
+def test_dry_run_spends_nothing(tmp_path, monkeypatch):
+    monkeypatch.setattr(pipeline, "DATA", tmp_path / "data")
+    csv = write_csv(tmp_path / "f.csv", ROWS)
+
+    def boom(ledger):
+        raise AssertionError("dry run must not create a client")
+
+    est = pipeline.cmd_build(_build_args(tmp_path, csv, dry_run=True), ember_factory=boom)
+    assert est["enrich_calls"] == 1 and est["usd_before_reasoning"] < 0.01
+
+
+def test_discover_writes_categories(tmp_path, monkeypatch):
+    monkeypatch.setattr(pipeline, "DATA", tmp_path / "data")
+    csv = write_csv(tmp_path / "f.csv", ROWS)
+    args = type("Args", (), dict(csv=str(csv), sample=50, categories=str(tmp_path / "cats.json")))()
+    monkeypatch.setattr(pipeline, "date", type("D", (), {"today": staticmethod(lambda: date(2026, 11, 25)), "min": date.min, "fromisoformat": date.fromisoformat}))
+    cats = pipeline.cmd_discover(args, ember_factory=lambda ledger: FakeEmber(ledger))
+    assert cats == ["Custodial", "Grounds"]
+    assert json.loads((tmp_path / "cats.json").read_text()) == cats
+
+
+def test_ember_client_request_and_usage(monkeypatch):
+    from types import SimpleNamespace
+
+    from ember import EmberClient
+
+    monkeypatch.setenv("EMBER_REASONING_EFFORT", "low")
+    c = EmberClient(api_key="test")
+    assert str(c.client.base_url).rstrip("/") == "https://api.meta.ai/v1" and c.model == "muse-ember-1.0"
+    seen = {}
+
+    def fake_create(**kw):
+        seen.update(kw)
+        return SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(content='{"ok": true}'))],
+            usage=SimpleNamespace(prompt_tokens=2000, completion_tokens=300,
+                                  prompt_tokens_details=SimpleNamespace(cached_tokens=1000)),
+        )
+
+    monkeypatch.setattr(c.client.chat.completions, "create", fake_create)
+    assert c.json("sys", "user") == {"ok": True}
+    assert seen["model"] == "muse-ember-1.0" and seen["reasoning_effort"] == "low"
+    assert c.ledger.usd == pytest.approx(1000 * 0.10e-6 + 1000 * 0.004e-6 + 300 * 0.50e-6)
