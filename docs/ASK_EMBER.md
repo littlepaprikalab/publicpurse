@@ -90,7 +90,9 @@ Return only the JSON object described.
 
 ## Design
 
-No mock yet. Follow each skin's language:
+Mocks: `design/mocks/Pro-Ask`, `Pro-AskOfficer`, `Fun-Ask`, `Fun-AskOfficer` (state 1: an answer with
+quotes; state 2: not in the notice, with the officer draft). The Notice screen's bottom bar has an "Ask" button.
+In each skin:
 
 - **Pro:** the sheet looks like the memo. The question is set in serif and the answer in body text.
   Quotes are italic serif, with "Found in notice text" checks. A short red-pencil margin note goes on

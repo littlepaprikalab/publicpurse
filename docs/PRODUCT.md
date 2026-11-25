@@ -27,7 +27,7 @@ no search term in mind. The product is the *decision*. The loop is:
 
 ## Screens
 
-Both skins have the same 12 screens. Mocks are in `design/mocks/` (`Pro-*` and `Fun-*`).
+Both skins have the same 14 screens. Mocks are in `design/mocks/` (`Pro-*` and `Fun-*`).
 
 | # | Screen | Mock | What it does |
 |---|---|---|---|
@@ -43,7 +43,8 @@ Both skins have the same 12 screens. Mocks are in `design/mocks/` (`Pro-*` and `
 | 6 | Where | `*-Where` | Nationwide tile map for a chosen line of work; link to Near me |
 | 7 | Saved | `*-Saved` | Overnight alerts (amended, new matches) and the watchlist with days left |
 | 8 | Settings | `*-Settings` | Business profile, Look (Pro or Fun), spend meter, keys, the not-affiliated line |
-| + | Ask Ember | none yet | Bottom sheet from Notice and Brief. See `docs/ASK_EMBER.md` |
+| 4a | Ask Ember | `*-Ask` | Bottom sheet from Notice ("Ask" button) and Brief: suggested questions, grounded answers with checked quotes. See `docs/ASK_EMBER.md` |
+| 4b | Ask: not in the notice | `*-AskOfficer` | "The notice doesn't say" plus a drafted question for the contracting officer to copy |
 
 ## Ember's jobs
 

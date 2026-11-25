@@ -1,6 +1,6 @@
 # Design
 
-Source of truth, in order: `design/mocks/*.dc.html` (24 screens), `design/tokens.json`, this file.
+Source of truth, in order: `design/mocks/*.dc.html` (28 screens), `design/tokens.json`, this file.
 The live canvas with every exploration (skins A to E2) is at
 https://claude.ai/artifact/MQctesriRrLxAagZv2uMYg#page-app (owner access).
 
