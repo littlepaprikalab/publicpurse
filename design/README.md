@@ -1,11 +1,15 @@
 # Design files
 
 - `tokens.json`: colors, fonts, radii, shadows and rules for both skins, plus the map color bins.
+- `screens/*.png`: a picture of every mock at 2x (780 × 1688). **This is the visual target.**
 - `mocks/Pro-*.dc.html` and `mocks/Fun-*.dc.html`: the 14 screens in each skin (12 plus two Ask Ember states), exported from the design canvas.
 
 Open a mock in a browser. It references `./support.js` from the design tool, which isn't included and
 isn't needed: the screen is plain HTML with inline styles, so sizes, colors and copy can be read directly.
-Every screen is 390 × 844.
+Every screen is 390 × 844. Use the PNG to see it and the HTML to read exact values. (Opened offline, the HTML
+falls back to system fonts; the PNGs were rendered with the real fonts.)
+
+States the mocks don't show (loading, empty, errors, demo mode, motion) are specified in `docs/DESIGN.md`.
 
 | Screen | File |
 |---|---|

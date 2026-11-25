@@ -70,3 +70,53 @@ Every chart needs a `Semantics` label that states the numbers ("Deadlines by wee
 - Pro: plain, calm, newspaper or memo. "7 notices worth your evening." "Pursue: bid."
 - Fun: playful but clear. "7 look winnable for you." "Show me what I can win."
 - Both: short sentences, no jargon without a plain gloss (e.g. "Sources sought: reply, no bid").
+
+## Fonts to bundle (TTF from Google Fonts, all OFL)
+
+| Skin | Family | Weights |
+|---|---|---|
+| Pro | Source Serif 4 | 400 italic, 600, 600 italic, 700 |
+| Pro | Public Sans | 400, 500, 600, 700 |
+| Pro | IBM Plex Mono | 400, 500, 600 |
+| Pro | Caveat | 600, 700 |
+| Fun | Bricolage Grotesque | 500, 700, 800 |
+| Fun | DM Sans | 400, 500, 700 |
+
+## States the mocks don't show
+
+The mocks are the happy path. Build these states in each skin's own style (Pro: hairlines, amber tags,
+an occasional pencil note; Fun: stickers and chunky cards).
+
+**Loading**
+- First load of Explore: skeleton rows in the layout's shape (Pro: pale hairline bars; Fun: cream blocks with outlines). No spinners on whole screens.
+- Ember actions (Get bid brief, Ask): say what Ember is doing and what it will cost: "Reading the notice and 2 attachments · about 5¢".
+  Briefs take 5–20 seconds; show progress and allow Cancel (a canceled call isn't added to the spend if no usage came back).
+
+**Empty**
+- No good fits today: "Nothing fits today" plus the one change that would help most, computed in code
+  ("12 more within 100 mi", "Add Grounds: 74 open").
+- A category with nothing in the radius: show the nearest ones and their distance.
+- Saved is empty: one line on how to save (the bookmark on a notice) and a link to Best bets.
+
+**Errors**
+- Ember call failed or timed out: keep the user where they were, show an amber message ("Ember couldn't answer. Try again."), and don't charge the spend meter.
+- Invalid or missing key: the action explains and links to Settings → Keys. Demo answers stay available.
+- A quote that fails the check: the item stays, labeled "Check this" in amber, without the quote.
+- SAM.gov limit reached: the brief continues from the description and says "Attachments not read today".
+- Search Ember failure: falls back to keywords and says so under the filter chips (the prototype already does this).
+
+**Demo mode and data age**
+- Demo mode is labeled where it matters: Pro shows a mono "DEMO DATA" tag in the masthead's date line; Fun shows a sticker.
+  Saved answers are labeled "saved answer". Free-text questions without a key ask the user to add one.
+- The Explore date line shows the data date ("Texas edition · data from Nov 25"). Older than 2 days: an amber note.
+
+**Motion** (all of it off when `MediaQuery.disableAnimations` is true)
+- Ask sheet: slides up in 250 ms (ease-out) while the scrim fades in; drag down to close.
+- Pencil marks draw themselves (stroke reveal, ~400 ms) the first time a notice opens, then stay still.
+- Brief stamp: lands once (scale 1.15 → 1, slight rotate) when the brief finishes.
+- Skin switch: 200 ms crossfade.
+- Fun cards and buttons press down on tap (shadow shrinks, card shifts 2 px).
+
+**Sizes**
+- The mocks are 390 wide. On wider phones keep content at most 480 wide and centered. Tablets are out of scope.
+- Text scaling up to 130% must wrap, never clip. Touch targets stay at least 44 px.
