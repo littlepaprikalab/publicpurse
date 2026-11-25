@@ -12,7 +12,9 @@ import 'package:public_purse/services/keyword_parser.dart';
 import 'package:public_purse/services/quote_check.dart';
 
 void main() {
-  final notices = parseNoticesFile(File('assets/sample_notices.json').readAsStringSync());
+  // The 12 hand-written demo notices; make_demo.py adds generated ones after them.
+  final hand = {for (var i = 1; i <= 12; i++) 'demo-${i.toString().padLeft(2, '0')}'};
+  final notices = parseNoticesFile(File('assets/sample_notices.json').readAsStringSync()).where((n) => hand.contains(n.id)).toList();
   final categories = notices.map((n) => n.category).toSet().toList();
   final states = notices.map((n) => n.state).toSet().toList();
 

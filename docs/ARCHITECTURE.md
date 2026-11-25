@@ -12,7 +12,7 @@ backend/pipeline.py  (runs on a laptop)
   2. Ember: sort titles into ~40 plain-English categories (batches of 100, cached by hash)
   3. Ember: enrich a chosen slice (summary, scale, city, barriers, clearance, newcomer score, quotes)
   4. code:  verify every quote against the notice text; drop the ones that aren't there
-  5. Ember: one summary per category (one-liner, themes)          ← to build (M1)
+  5. Ember: one summary per category (one-liner, themes; code counts)
   6. write data/notices.json (+ ledger with the exact spend)
         │
         ▼  bundled into the app as assets/notices.json for the demo; optionally a URL set in Settings
@@ -28,32 +28,55 @@ Flutter app (no server)
 
 ```json
 {
-  "generated_at": "2026-11-25T08:00:00+00:00",
-  "source": "SAM.gov Contract Opportunities, 2,271 open notices",
-  "cost_usd": 0.84,
-  "counts": {"rows": 70000, "open": 2271, "enriched": 400},
-  "categories": [{"name": "Custodial", "group": "Building services", "one_liner": "Mostly nightly office cleaning; 14 close this week", "themes": [["Office and building cleaning", 52]]}],
+  "generated_at": "2026-11-25T23:30:00+00:00",
+  "data_date": "2026-11-25",
+  "edition": {"state": "TX", "name": "Texas"},
+  "source": "SAM.gov Contract Opportunities, 10,226 open solicitations",
+  "cost_usd": 0.23,
+  "counts": {"rows": 73086, "open": 10226, "home": 163, "enriched": 160, "placed": 161},
+  "week_ago_date": "2026-11-18",
+  "national": {"total": 10226, "place_stated": 2853},
+  "categories": [{"name": "Custodial", "group": "Building services", "open": 9, "week_ago": 8, "naics": "561720",
+                  "one_liner": "Cleaning and facilities support for government sites",
+                  "themes": [["Janitorial services", 5]], "national": 63, "states": {"TX": 9, "VT": 2}}],
   "notices": [{
-    "id": "SAM notice id",
+    "id": "s-1a2b3c4d5e6f (stable across amendments)",
+    "notice_id": "latest SAM.gov NoticeId", "sol_number": "W9126G27Q0011",
     "title": "S--JANITORIAL SVCS FED OFC BLDG SAN ANTONIO",
     "summary": "Nightly cleaning of a 42,000 sq ft federal office",
     "category": "Custodial",
     "agency": "…", "notice_type": "Solicitation", "set_aside": "Women-owned small business (WOSB)",
-    "naics": "561720", "city": "San Antonio", "state": "TX",
-    "posted": "2026-11-18", "due": "2026-12-12", "sam_url": "https://sam.gov/opp/…/view",
-    "enriched": true,
-    "work_type": "service", "scale": "42,000 sq ft, 1 site, 12 months",
+    "naics": "561720", "city": "San Antonio", "state": "TX", "lat": 29.46, "lon": -98.52,
+    "place_note": "office (only when the notice named no place and this is the contracting office)",
+    "posted": "2026-11-18 (latest version)", "first_posted": "2026-11-10", "amended": true,
+    "due": "2026-12-12", "sam_url": "https://sam.gov/opp/…/view",
+    "contact_name": "…", "contact_email": "…",
+    "enriched": true, "work_type": "service",
+    "scale": "42,000 sq ft, 1 site, 12 months", "value": "$250,000 per year", "value_usd": 250000,
     "needs_clearance": false, "barriers": ["Mandatory site visit"], "newcomer_friendly": 4,
-    "description": "full text when available (needed for quote checks and Ember's markup)",
+    "site_visit": "2026-12-03", "questions_due": "2026-12-01",
+    "description": "the first 6,000 characters: exactly the text Ember read, so the app can re-check quotes",
     "evidence": [{"field": "scale", "quote": "approximately 42,000 square feet"}],
     "unverified": ["city"]
   }]
 }
 ```
 
-The prototype writes everything except `categories[]` and `description`. Adding them is part of M1.
-`assets/sample_notices.json` (12 made-up notices, `"demo": true`) uses the same shape; demo dates shift
-forward so they never go stale.
+What the real file taught us (Nov 25 CSV, 73,086 rows):
+- **Amendments are new rows** with a new NoticeId under the same Sol#, and old versions stay Active. The
+  pipeline groups by agency + Sol#, keeps the latest version, drops the group if the latest is an award,
+  and gives it a stable `id`. Without this, counts were inflated about 2x.
+- Only biddable types count as open (no Award Notice, Justification, surplus sales). A notice with no deadline
+  counts only if posted in the last 60 days.
+- Two thirds of open notices name no place of performance. Across US counts only those that do
+  (`national.place_stated`); home-state notices placed only by their office are marked `place_note: "office"`.
+- `value`, `site_visit` and `questions_due` are kept only when their quote checks out.
+- `categories[].one_liner` is Ember's words with no numbers; theme counts and every other number are code.
+- `week_ago` comes from `data/history/` when a snapshot from 7 days earlier exists, else it's rebuilt
+  from the CSV (rows posted by then and still open then).
+
+`assets/sample_notices.json` is made-up demo data from `backend/make_demo.py` (every notice `"demo": true`),
+in the same shape; demo dates shift forward so they never go stale.
 
 ## What code computes
 
@@ -77,7 +100,7 @@ forward so they never go stale.
 |---|---|---|---|
 | Sort titles | `pipeline.py sort_titles` | `SORT_SYSTEM` | `{"labels":[{"i":0,"category":"…"}]}` |
 | Enrich | `pipeline.py enrich` | `ENRICH_SYSTEM` | fields + `evidence[]` |
-| Category summary | to build | see BUILD_PLAN M1 | `{"one_liner","themes":[[name,count]]}`; counts filled in by code |
+| Category summary | `pipeline.py summarize_categories` | `SUMMARY_SYSTEM` | `{"one_liner","themes":[{name, items:[i]}]}`; code counts the items |
 | Search → filters | `query_service.dart` | `kQuerySystem` | filter JSON; keyword fallback if Ember fails |
 | Bid brief | `brief_service.dart` | `kBriefSystem` | verdict, items with quotes, risks, next steps |
 | Ask Ember | to build | `docs/ASK_EMBER.md` | status, answer, quotes, follow-ups |

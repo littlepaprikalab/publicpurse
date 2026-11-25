@@ -22,4 +22,6 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
+    - assets/notices.json
     - assets/sample_notices.json
+    - assets/places.json

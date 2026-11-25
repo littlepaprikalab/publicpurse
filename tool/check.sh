@@ -14,7 +14,8 @@ run() {  # run <name> <command...>: show output only when the step fails
     echo "ok    $name"
   else
     echo "FAIL  $name"
-    echo "$out" | grep -vE '^\s*$' | tail -60
+    # Drop blank lines and Flutter's running-as-root banner; keep the last 60 lines.
+    echo "$out" | grep -vE '^\s*$|Woah! You appear|superuser privileges|^\s*/\s*$|📎' | tail -60
     status=1
   fi
 }

@@ -15,6 +15,14 @@ class Evidence {
   Map<String, dynamic> toJson() => {'field': field, 'quote': quote};
 }
 
+/// Plain day (no time), so day math never drifts across time zones.
+DateTime? _day(Object? v) {
+  final d = DateTime.tryParse((v ?? '').toString().trim());
+  return d == null ? null : DateTime(d.year, d.month, d.day);
+}
+
+DateTime dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
+
 /// A contract notice after the pipeline (or the demo file) organized it.
 class Notice {
   const Notice({
@@ -22,26 +30,46 @@ class Notice {
     required this.title,
     required this.summary,
     required this.category,
+    this.noticeId = '',
+    this.solNumber = '',
     this.agency = '',
     this.noticeType = '',
     this.setAside = '',
     this.naics = '',
     this.city = '',
     this.state = '',
+    this.lat,
+    this.lon,
+    this.placeNote = '',
     this.due,
     this.posted,
+    this.firstPosted,
+    this.amended = false,
+    this.samUrl = '',
+    this.contactName = '',
+    this.contactEmail = '',
+    this.enriched = false,
+    this.workType = '',
     this.scale = '',
+    this.value = '',
+    this.valueUsd,
     this.needsClearance = false,
     this.newcomerFriendly = 0,
     this.barriers = const [],
+    this.siteVisit,
+    this.questionsDue,
     this.evidence = const [],
+    this.unverified = const [],
     this.description = '',
-    this.samUrl = '',
     this.demo = false,
   });
 
-  /// SAM.gov notice ID (or a demo ID).
+  /// Stable across amendments (the pipeline groups versions by solicitation).
   final String id;
+
+  /// The latest SAM.gov notice id, for API lookups. Falls back to [id].
+  final String noticeId;
+  final String solNumber;
 
   /// The title exactly as posted, often cryptic.
   final String title;
@@ -55,24 +83,95 @@ class Notice {
   final String naics;
   final String city;
   final String state;
+  final double? lat;
+  final double? lon;
+
+  /// "office" when the notice named no place and the contracting office's city is shown.
+  final String placeNote;
   final DateTime? due;
+
+  /// Date of the latest version (the "modified" date for alerts).
   final DateTime? posted;
+  final DateTime? firstPosted;
+  final bool amended;
+  final String samUrl;
+  final String contactName;
+  final String contactEmail;
+
+  /// True when Ember read the full description.
+  final bool enriched;
+  final String workType;
   final String scale;
+
+  /// The dollar value as the notice states it, and code's reading of it.
+  final String value;
+  final double? valueUsd;
   final bool needsClearance;
 
   /// 1 (hard for a first-time bidder) to 5 (very doable). 0 means not scored.
   final int newcomerFriendly;
   final List<String> barriers;
+  final DateTime? siteVisit;
+  final DateTime? questionsDue;
   final List<Evidence> evidence;
+
+  /// Fields Ember filled whose quote didn't check out.
+  final List<String> unverified;
   final String description;
-  final String samUrl;
   final bool demo;
 
   bool get scored => newcomerFriendly > 0;
+  bool get hasPlace => lat != null && lon != null;
+  String get place => [city, state].where((e) => e.isNotEmpty).join(', ');
+  String get samId => noticeId.isNotEmpty ? noticeId : id;
 
-  /// Moves the dates, so the demo data never goes stale.
-  Notice shiftedBy(Duration d) => Notice(
+  String get _type => noticeType.toLowerCase();
+  bool get isSourcesSought => _type.contains('sources sought') || _type.contains('rfi') || _type.contains('request for information');
+  bool get isPresolicitation => _type.contains('presolicitation');
+  bool get isSolicitation => _type.contains('solicitation') && !isPresolicitation;
+
+  /// Short label for the stage, with a plain gloss where the term is jargon.
+  String get stageLabel {
+    if (isSourcesSought) return 'Sources sought';
+    if (isPresolicitation) return 'Presolicitation';
+    if (_type.contains('combined')) return 'Combined';
+    if (_type.contains('special')) return 'Special notice';
+    if (isSolicitation) return 'Solicitation';
+    return noticeType;
+  }
+
+  /// Whole days from [today] to the deadline; null when there's no deadline.
+  int? daysLeft(DateTime today) => due?.difference(dayOf(today)).inDays;
+
+  String? quoteFor(String field) {
+    for (final e in evidence) {
+      if (e.field == field) return e.quote;
+    }
+    return null;
+  }
+
+  /// Moves every date, so the demo data never goes stale.
+  Notice shiftedBy(Duration d) => copyWith(
+        due: due?.add(d),
+        posted: posted?.add(d),
+        firstPosted: firstPosted?.add(d),
+        siteVisit: siteVisit?.add(d),
+        questionsDue: questionsDue?.add(d),
+      );
+
+  Notice copyWith({
+    DateTime? due,
+    DateTime? posted,
+    DateTime? firstPosted,
+    DateTime? siteVisit,
+    DateTime? questionsDue,
+    String? description,
+    bool? amended,
+  }) =>
+      Notice(
         id: id,
+        noticeId: noticeId,
+        solNumber: solNumber,
         title: title,
         summary: summary,
         category: category,
@@ -82,25 +181,41 @@ class Notice {
         naics: naics,
         city: city,
         state: state,
-        due: due?.add(d),
-        posted: posted?.add(d),
+        lat: lat,
+        lon: lon,
+        placeNote: placeNote,
+        due: due ?? this.due,
+        posted: posted ?? this.posted,
+        firstPosted: firstPosted ?? this.firstPosted,
+        amended: amended ?? this.amended,
+        samUrl: samUrl,
+        contactName: contactName,
+        contactEmail: contactEmail,
+        enriched: enriched,
+        workType: workType,
         scale: scale,
+        value: value,
+        valueUsd: valueUsd,
         needsClearance: needsClearance,
         newcomerFriendly: newcomerFriendly,
         barriers: barriers,
+        siteVisit: siteVisit ?? this.siteVisit,
+        questionsDue: questionsDue ?? this.questionsDue,
         evidence: evidence,
-        description: description,
-        samUrl: samUrl,
+        unverified: unverified,
+        description: description ?? this.description,
         demo: demo,
       );
-  bool get isSourcesSought => noticeType.toLowerCase().contains('sources sought');
 
   factory Notice.fromJson(Map<String, dynamic> j) {
     String s(String k) => (j[k] ?? '').toString().trim();
     List<dynamic> list(String k) => j[k] is List ? j[k] as List<dynamic> : const [];
+    double? num_(String k) => j[k] is num ? (j[k] as num).toDouble() : null;
     final score = j['newcomer_friendly'];
     return Notice(
       id: s('id'),
+      noticeId: s('notice_id'),
+      solNumber: s('sol_number'),
       title: s('title'),
       summary: s('summary').isEmpty ? s('title') : s('summary'),
       category: s('category').isEmpty ? 'Unclear' : s('category'),
@@ -110,50 +225,233 @@ class Notice {
       naics: s('naics'),
       city: s('city'),
       state: s('state').toUpperCase(),
-      due: DateTime.tryParse(s('due')),
-      posted: DateTime.tryParse(s('posted')),
+      lat: num_('lat'),
+      lon: num_('lon'),
+      placeNote: s('place_note'),
+      due: _day(j['due']),
+      posted: _day(j['posted']),
+      firstPosted: _day(j['first_posted']),
+      amended: j['amended'] == true,
+      samUrl: s('sam_url'),
+      contactName: s('contact_name'),
+      contactEmail: s('contact_email'),
+      enriched: j['enriched'] == true,
+      workType: s('work_type'),
       scale: s('scale'),
+      value: s('value'),
+      valueUsd: num_('value_usd'),
       needsClearance: j['needs_clearance'] == true,
-      newcomerFriendly: score is num ? score.toInt().clamp(0, 5).toInt() : 0,
+      newcomerFriendly: score is num ? score.toInt().clamp(0, 5) : 0,
       barriers: list('barriers').map((e) => e.toString()).where((e) => e.isNotEmpty).toList(),
+      siteVisit: _day(j['site_visit']),
+      questionsDue: _day(j['questions_due']),
       evidence: list('evidence')
           .whereType<Map>()
           .map((e) => Evidence.fromJson(Map<String, dynamic>.from(e)))
           .where((e) => e.quote.isNotEmpty)
           .toList(),
+      unverified: list('unverified').map((e) => e.toString()).toList(),
       description: s('description'),
-      samUrl: s('sam_url'),
       demo: j['demo'] == true,
     );
   }
 
-  /// The fields sent to Ember when writing a brief.
+  /// The fields sent to Ember when writing a brief or answering a question.
   Map<String, dynamic> toPromptJson() => {
         'title_as_posted': title,
         'summary': summary,
         'category': category,
         'agency': agency,
         'notice_type': noticeType,
+        'solicitation_number': solNumber,
         'set_aside': setAside,
         'naics': naics,
-        'place': [city, state].where((e) => e.isNotEmpty).join(', '),
-        'response_due': due?.toIso8601String(),
+        'place': place,
+        'response_due': due?.toIso8601String().substring(0, 10),
+        'site_visit': siteVisit?.toIso8601String().substring(0, 10),
+        'questions_due': questionsDue?.toIso8601String().substring(0, 10),
         'scale': scale,
+        'value': value,
         'needs_clearance': needsClearance,
         'barriers': barriers,
       };
 }
 
-/// Reads the pipeline's output: `{"notices": [...]}` or a bare list.
-List<Notice> parseNoticesFile(String raw) {
+/// One line of work, with Ember's one-liner and code's counts.
+class CategoryInfo {
+  const CategoryInfo({
+    required this.name,
+    this.group = 'Other',
+    this.open = 0,
+    this.weekAgo,
+    this.naics = '',
+    this.oneLiner = '',
+    this.themes = const [],
+    this.national,
+    this.states = const {},
+  });
+
+  final String name;
+  final String group;
+
+  /// Open in the edition (home state).
+  final int open;
+
+  /// Open in the edition 7 days before the data date, if known.
+  final int? weekAgo;
+  final String naics;
+
+  /// Ember's words; never contains a number. Counts are added by code.
+  final String oneLiner;
+  final List<(String, int)> themes;
+
+  /// Open nationwide, and by state where the notice names one.
+  final int? national;
+  final Map<String, int> states;
+
+  /// Weekly change in percent, or null when there's nothing to compare.
+  double? get weekChangePct {
+    final w = weekAgo;
+    if (w == null || w == 0) return null;
+    return (open - w) * 100 / w;
+  }
+
+  factory CategoryInfo.fromJson(Map<String, dynamic> j) {
+    final themes = <(String, int)>[];
+    for (final t in (j['themes'] is List ? j['themes'] as List : const [])) {
+      if (t is List && t.length == 2 && t[1] is num) themes.add((t[0].toString(), (t[1] as num).toInt()));
+    }
+    final states = <String, int>{};
+    if (j['states'] is Map) {
+      (j['states'] as Map).forEach((k, v) {
+        if (v is num) states[k.toString()] = v.toInt();
+      });
+    }
+    return CategoryInfo(
+      name: (j['name'] ?? '').toString(),
+      group: (j['group'] ?? 'Other').toString(),
+      open: j['open'] is num ? (j['open'] as num).toInt() : 0,
+      weekAgo: j['week_ago'] is num ? (j['week_ago'] as num).toInt() : null,
+      naics: (j['naics'] ?? '').toString(),
+      oneLiner: (j['one_liner'] ?? '').toString(),
+      themes: themes,
+      national: j['national'] is num ? (j['national'] as num).toInt() : null,
+      states: states,
+    );
+  }
+}
+
+/// Everything in one notices.json.
+class Snapshot {
+  const Snapshot({
+    required this.notices,
+    this.categories = const [],
+    this.dataDate,
+    this.generatedAt,
+    this.editionState = '',
+    this.editionName = '',
+    this.source = '',
+    this.costUsd = 0,
+    this.readCount = 0,
+    this.nationalTotal,
+    this.nationalPlaced,
+    this.demo = false,
+  });
+
+  final List<Notice> notices;
+  final List<CategoryInfo> categories;
+
+  /// The day the data describes ("data from Nov 25").
+  final DateTime? dataDate;
+  final DateTime? generatedAt;
+  final String editionState;
+  final String editionName;
+  final String source;
+  final double costUsd;
+
+  /// How many open notices Ember sorted ("read 10,226 notices").
+  final int readCount;
+  final int? nationalTotal;
+  final int? nationalPlaced;
+  final bool demo;
+
+  bool get hasNational => nationalTotal != null;
+
+  CategoryInfo? category(String name) {
+    for (final c in categories) {
+      if (c.name == name) return c;
+    }
+    return null;
+  }
+
+  Snapshot shiftedBy(Duration d) => Snapshot(
+        notices: [for (final n in notices) n.shiftedBy(d)],
+        categories: categories,
+        dataDate: dataDate?.add(d),
+        generatedAt: generatedAt?.add(d),
+        editionState: editionState,
+        editionName: editionName,
+        source: source,
+        costUsd: costUsd,
+        readCount: readCount,
+        nationalTotal: nationalTotal,
+        nationalPlaced: nationalPlaced,
+        demo: demo,
+      );
+}
+
+/// Reads the pipeline's output (`{"notices": [...], ...}`) or a bare list.
+/// Top-level so it can run in a background isolate with `compute`.
+Snapshot parseSnapshot(String raw) {
   final decoded = jsonDecode(raw);
   final list = decoded is Map ? decoded['notices'] : decoded;
   if (list is! List) {
     throw const FormatException('Expected a "notices" list');
   }
-  return list
-      .whereType<Map>()
-      .map((e) => Notice.fromJson(Map<String, dynamic>.from(e)))
-      .where((n) => n.id.isNotEmpty)
-      .toList();
+  final meta = decoded is Map ? Map<String, dynamic>.from(decoded) : <String, dynamic>{};
+  final seen = <String>{};
+  final notices = <Notice>[];
+  for (final e in list.whereType<Map>()) {
+    try {
+      final n = Notice.fromJson(Map<String, dynamic>.from(e));
+      // Skip rows with no id or a repeated id rather than failing the whole file.
+      if (n.id.isNotEmpty && seen.add(n.id)) notices.add(n);
+    } catch (_) {
+      // One malformed row shouldn't hide every other notice.
+    }
+  }
+  final cats = <CategoryInfo>[
+    for (final c in (meta['categories'] is List ? meta['categories'] as List : const []).whereType<Map>())
+      CategoryInfo.fromJson(Map<String, dynamic>.from(c)),
+  ];
+  final edition = meta['edition'] is Map ? meta['edition'] as Map : const {};
+  final national = meta['national'] is Map ? meta['national'] as Map : null;
+  final counts = meta['counts'] is Map ? meta['counts'] as Map : const {};
+  final demo = notices.isNotEmpty && notices.every((n) => n.demo);
+  return Snapshot(
+    notices: notices,
+    categories: cats.isEmpty ? _categoriesFrom(notices) : cats,
+    dataDate: _day(meta['data_date']) ?? _day(meta['generated_at']),
+    generatedAt: DateTime.tryParse((meta['generated_at'] ?? '').toString()),
+    editionState: (edition['state'] ?? '').toString(),
+    editionName: (edition['name'] ?? '').toString(),
+    source: (meta['source'] ?? '').toString(),
+    costUsd: meta['cost_usd'] is num ? (meta['cost_usd'] as num).toDouble() : 0,
+    readCount: counts['open'] is num ? (counts['open'] as num).toInt() : notices.length,
+    nationalTotal: national?['total'] is num ? (national!['total'] as num).toInt() : null,
+    nationalPlaced: national?['place_stated'] is num ? (national!['place_stated'] as num).toInt() : null,
+    demo: demo,
+  );
 }
+
+/// An older file without categories[]: count them from the notices.
+List<CategoryInfo> _categoriesFrom(List<Notice> notices) {
+  final counts = <String, int>{};
+  for (final n in notices) {
+    counts[n.category] = (counts[n.category] ?? 0) + 1;
+  }
+  return [for (final e in counts.entries) CategoryInfo(name: e.key, open: e.value)];
+}
+
+/// Kept for callers that only need the list.
+List<Notice> parseNoticesFile(String raw) => parseSnapshot(raw).notices;
