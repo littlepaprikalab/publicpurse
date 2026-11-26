@@ -402,7 +402,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
             const SizedBox(height: 14),
             TileMap(counts: info.states, home: home, title: widget.category),
             const SizedBox(height: 8),
-            Text('${commas(placed)} of ${commas(info.national ?? placed)} name a state; the rest give no place of work.', style: t.body(13, color: t.muted)),
+            Text('${commas(placed)} of ${commas(info.national ?? placed)} have a state (the office\'s when the notice gives no place); the rest have none.', style: t.body(13, color: t.muted)),
           ]),
         ),
         const SizedBox(height: 24),

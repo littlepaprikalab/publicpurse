@@ -245,7 +245,9 @@ def summarize(records: list[dict], count: int, recent: int = RECENT) -> dict:
     """Ranges (code, not Ember) and the most recent awards for one trade in one place."""
     rates = [x for x in (per_year(r) for r in records) if x]
     lengths = [m for m in (months(r) for r in records) if m]
-    newest = sorted(records, key=lambda r: str(r.get("start") or ""), reverse=True)
+    # A record that ends before it starts is a data-entry slip: counted, never listed.
+    sane = [r for r in records if not (_d(r.get("start")) and _d(r.get("end")) and _d(r.get("end")) < _d(r.get("start")))]
+    newest = sorted(sane, key=lambda r: str(r.get("start") or ""), reverse=True)
     with_amount = [r for r in newest if r.get("amount") or r.get("value")]
     out = {
         "count": max(count, len(records)),

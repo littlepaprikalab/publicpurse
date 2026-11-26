@@ -415,6 +415,59 @@ class Snapshot {
     return null;
   }
 
+  /// The file's counts are as of its data date; lists count from [today]. Takes out
+  /// the notices that have closed since, so a category's count, its state tiles and
+  /// its list agree. Every notice a count includes is in the file (the home state's
+  /// in a state edition, all of them in an all-states one), so this is exact.
+  Snapshot recountAsOf(DateTime today) {
+    final d = dataDate;
+    if (d == null || !today.isAfter(d)) return this;
+    final closed = <String, int>{};
+    final closedIn = <String, Map<String, int>>{};
+    var total = 0;
+    for (final n in notices) {
+      if ((n.daysLeft(today) ?? 0) >= 0) continue;
+      total++;
+      closed[n.category] = (closed[n.category] ?? 0) + 1;
+      final byState = closedIn.putIfAbsent(n.category, () => {});
+      byState[n.state] = (byState[n.state] ?? 0) + 1;
+    }
+    if (total == 0) return this;
+    int less(int a, int b) => a - b < 0 ? 0 : a - b;
+    final cats = [
+      for (final c in categories)
+        CategoryInfo(
+          name: c.name,
+          group: c.group,
+          open: less(c.open, closed[c.name] ?? 0),
+          weekAgo: c.weekAgo,
+          naics: c.naics,
+          oneLiner: c.oneLiner,
+          themes: c.themes,
+          national: c.national == null ? null : less(c.national!, closed[c.name] ?? 0),
+          states: {
+            for (final e in c.states.entries)
+              if (less(e.value, closedIn[c.name]?[e.key] ?? 0) > 0) e.key: less(e.value, closedIn[c.name]?[e.key] ?? 0),
+          },
+        ),
+    ];
+    return Snapshot(
+      notices: notices,
+      categories: cats,
+      dataDate: dataDate,
+      generatedAt: generatedAt,
+      editionState: editionState,
+      editionName: editionName,
+      source: source,
+      costUsd: costUsd,
+      readCount: readCount,
+      nationalTotal: nationalTotal == null ? null : less(nationalTotal!, total),
+      nationalPlaced: nationalPlaced == null ? null : cats.fold<int>(0, (a, c) => a + c.states.values.fold<int>(0, (x, y) => x + y)),
+      demo: demo,
+      awards: awards,
+    );
+  }
+
   Snapshot shiftedBy(Duration d) => Snapshot(
         notices: [for (final n in notices) n.shiftedBy(d)],
         categories: categories,

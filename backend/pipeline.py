@@ -416,19 +416,20 @@ def to_app_notice(r: dict, category: str, fields: dict | None, place: tuple | No
         "contact_email": r.get("contact_email", ""),
         "enriched": False,
     }
+    # SAM.gov gave no place of work: a place Ember read counts only with a verified city quote.
+    unstated = not r["state"]
     if r.get("place_from_office"):
         n["city"], n["state"], n["place_note"] = nice_city(r["office_city"]), r["office_state"], "office"
     if fields:
-        office = r.get("place_from_office")
         named = ember_named_place(fields)
-        skip = {"work_type"} | ({"city", "state"} if office and not named else set())
+        skip = {"work_type"} | ({"city", "state"} if unstated and not named else set())
         n.update({k: v for k, v in fields.items() if k not in skip})
         n["work_type"] = fields.get("work_type", "other")
         n["description"] = r["description"][:DESC_LIMIT]
         n["enriched"] = True
-        if office and named:
+        if r.get("place_from_office") and named:
             n.pop("place_note", None)  # the notice itself named the place (quote verified)
-    n["place_source"] = "office" if n.get("place_note") == "office" else ("ember" if r.get("place_from_office") else "sam")
+    n["place_source"] = "office" if n.get("place_note") == "office" else ("ember" if unstated and n["state"] else "sam")
     if place:
         n["lat"], n["lon"] = place[0], place[1]
     return n
@@ -459,16 +460,18 @@ def estimate(n_sort: int, enrich_rows: list[dict], n_summaries: int = 0) -> dict
 
 def home_slice(open_rows: list[dict], state: str | None) -> list[dict]:
     """The edition's notices: place of work in the state, or no place given and the
-    contracting office in the state (marked, since the work may be elsewhere)."""
-    if not state:
-        return list(open_rows)
-    st = state.upper()
+    contracting office in the state (marked, since the work may be elsewhere).
+    The all-states edition keeps every notice and marks office places the same way."""
+    st = (state or "").upper()
     out = []
     for r in open_rows:
-        if r["state"] == st:
-            out.append(r)
-        elif not r["state"] and r.get("office_state") == st:
+        if r["state"]:
+            if not st or r["state"] == st:
+                out.append(r)
+        elif r.get("office_state") in STATE_NAMES and (not st or r["office_state"] == st):
             out.append({**r, "place_from_office": True})
+        elif not st:
+            out.append(r)
     return out
 
 
@@ -585,22 +588,27 @@ def _build(args, categories, groups, state, national, cap, rows, today, open_all
     print(f"Filled fields for {len(fields):,} notices ({unverified} had a quote that didn't check out). "
           f"Spend this run ${ledger.usd - spent_before:.4f}")
 
-    states = {state} if state else {r["state"] for r in home if r["state"]}
+    # An all-states edition can place a notice anywhere (Ember may name a place SAM.gov left blank).
+    states = {state} if state else set(STATE_NAMES)
     locator = make_locator(Path(getattr(args, "gaz_dir", DATA / "raw" / "gaz")), states)
 
     notices = []
     for r in home:
         f = fields.get(r["id"])
-        if r.get("place_from_office") and ember_named_place(f) and state and f["state"] != state:
+        named = ember_named_place(f)
+        if r.get("place_from_office") and named and state and f["state"] != state:
             continue  # the notice says the work is in another state: not part of this edition
         place = None
         if locator:
-            if r.get("place_from_office"):
-                named = ember_named_place(f)
-                city, st = (f["city"], f["state"]) if named else (r["office_city"], r["office_state"])
-            else:
+            if r["state"]:
                 city, st = r["city"] or (f or {}).get("city", ""), r["state"]
-            place = locator.locate(city, st, r.get("zip", ""))
+            elif named:
+                city, st = f["city"], f["state"]
+            elif r.get("place_from_office"):
+                city, st = r["office_city"], r["office_state"]
+            else:
+                city, st = "", ""
+            place = locator.locate(city, st, r.get("zip", "")) if st else None
         notices.append(to_app_notice(r, (f or {}).get("category") or cats[r["id"]], f, place))
     notices.sort(key=lambda n: (not n["enriched"], n["due"] or "9999"))
 
@@ -615,14 +623,15 @@ def _build(args, categories, groups, state, national, cap, rows, today, open_all
     nat_states: dict[str, Counter] = {}
     if national:
         # One category per notice everywhere: the full read wins over the title sort,
-        # and home notices placed by their office count in the home state, so the
-        # map's home tile always equals the edition's own count.
+        # and an edition's notices count in the state they're shown in (the office's
+        # when the notice gives no place), so each state's tile matches its list.
         final = {n["id"]: n["category"] for n in notices}
-        home_ids = set(final)
+        shown_in = {n["id"]: n["state"] for n in notices}
         for r in open_all:
             c = final.get(r["id"]) or cats.get(r["id"], "Unclear")
             nat_counts[c] += 1
-            st = r["state"] if r["state"] in STATE_NAMES else (state if r["id"] in home_ids else "")
+            st = r["state"] if r["state"] in STATE_NAMES else shown_in.get(r["id"], "")
+            st = st if st in STATE_NAMES else ""
             if st:
                 nat_states.setdefault(c, Counter())[st] += 1
     # One folder per edition, so a national run never overwrites a state's snapshot for the same day.

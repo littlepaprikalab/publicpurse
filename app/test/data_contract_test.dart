@@ -50,6 +50,32 @@ void main() {
         }
       });
 
+      test('a day later, counts, state tiles and lists still agree', () {
+        final day = snap.dataDate!.add(const Duration(days: 1));
+        final later = snap.recountAsOf(day);
+        final open = snap.notices.where((n) => (n.daysLeft(day) ?? 0) >= 0).toList();
+        final byCat = <String, int>{};
+        final byCatState = <String, Map<String, int>>{};
+        for (final n in open) {
+          byCat[n.category] = (byCat[n.category] ?? 0) + 1;
+          final m = byCatState.putIfAbsent(n.category, () => {});
+          m[n.state] = (m[n.state] ?? 0) + 1;
+        }
+        for (final c in later.categories) {
+          expect(c.open, byCat[c.name] ?? 0, reason: 'list count: ${c.name}');
+          if (later.allStates) {
+            if (c.national != null) expect(c.national, c.open, reason: c.name);
+            for (final e in c.states.entries) {
+              expect(e.value, byCatState[c.name]?[e.key] ?? 0, reason: '${c.name} in ${e.key}');
+            }
+          } else if (c.states.isNotEmpty) {
+            expect(c.states[later.editionState] ?? 0, c.open, reason: 'home tile: ${c.name}');
+          }
+        }
+        if (later.allStates && later.nationalTotal != null) expect(later.nationalTotal, open.length);
+        expect(snap.recountAsOf(snap.dataDate!), same(snap), reason: 'on the data date nothing changes');
+      });
+
       test('places are real coordinates (states and territories: Guam is at 13 N, 145 E)', () {
         for (final n in snap.notices.where((n) => n.hasPlace)) {
           expect(n.lat!, inInclusiveRange(-15, 72), reason: n.id);

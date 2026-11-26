@@ -63,6 +63,13 @@ def test_summary_ranges_are_computed_by_code():
     assert awards.summarize(rs[:2], count=2)["per_year"] is None, "too few for a range"
 
 
+def test_an_award_that_ends_before_it_starts_is_counted_but_not_listed():
+    rs = [rec("ok", "Fine Co", "2026-01-01", "2026-12-31", value=50_000),
+          rec("bad", "Slip Co", "2027-07-01", "2027-05-31", amount=487_000)]
+    s = awards.summarize(rs, count=2)
+    assert s["count"] == 2 and [r["who"] for r in s["recent"]] == ["Fine Co"]
+
+
 def test_sam_award_notices_fill_the_lag_without_double_counting():
     usa = {"count": 10, "complete": False, "records": [rec("W91-25-C-0001", "OLD CO", "2025-06-01", "2026-05-31", value=1)]}
     sam = [

@@ -195,6 +195,7 @@ class AppState extends ChangeNotifier {
         if (seq != _loadSeq) return; // a newer load (another source) started; drop this one
         if (snap.notices.isEmpty) throw const FormatException('the file has no notices');
         snapshot = snap;
+        snapshot = snap.recountAsOf(today); // `today` depends on the snapshot (the demo is frozen on its date)
         _index = {for (final n in snap.notices) n.id: n};
         if (s != source) loadError = 'Couldn\'t load ${source.label.toLowerCase()}, so this is the ${s.label.toLowerCase()}.';
         _updateAlerts(s);

@@ -65,7 +65,7 @@ class _WhereScreenState extends State<WhereScreen> {
                     onChanged: (v) => setState(() => _near = v),
                   ),
                   Text(
-                    snap.demo ? 'sample counts' : '${commas(snap.nationalPlaced ?? 0)} of ${commas(snap.nationalTotal ?? 0)} name a state',
+                    snap.demo ? 'sample counts' : '${commas(snap.nationalPlaced ?? 0)} of ${commas(snap.nationalTotal ?? 0)} have a state',
                     style: t.body(13, color: t.muted),
                   ),
                 ]),

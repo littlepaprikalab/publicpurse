@@ -49,6 +49,7 @@ flutter build web                # web: Ember works (CORS allowed); SAM.gov atta
 # backend
 cd backend && pip install -r requirements.txt
 python pipeline.py build --csv PATH/ContractOpportunitiesFullCSV.csv --state TX --dry-run   # free cost estimate
+python pipeline.py build --csv PATH/ContractOpportunitiesFullCSV.csv --national --dry-run    # all states (~$6.60 to read all)
 python probe_ember.py            # re-checks the API facts below, < $0.001
 python pipeline.py awards --csv PATH/ContractOpportunitiesFullCSV.csv   # past awards into data/notices.json (free, ~4 min for TX)
 python pipeline.py places        # every U.S. place -> app/assets/places.json (the business's city, offline)
