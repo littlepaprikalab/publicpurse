@@ -84,8 +84,9 @@ Future<AttachmentBundle?> untilCanceled(Future<AttachmentBundle> f, EmberCancel 
 /// Gets a notice's attachments: SAM.gov's public listing first (no key, and it
 /// doesn't use the key's small daily quota), then the official API with the
 /// user's key, then the description alone. Never throws; notes say what happened.
-/// [listing] is the public listing when the Notice screen already has it.
-Future<AttachmentBundle> fetchAttachments(Notice n, {SamPublic? pub, SamClient? sam, List<PublicAttachment>? listing, void Function(String)? progress}) async {
+/// [listing] is the Notice screen's request for the public listing (done or
+/// still running), so it isn't asked for twice; if it fails, the key route is next.
+Future<AttachmentBundle> fetchAttachments(Notice n, {SamPublic? pub, SamClient? sam, Future<List<PublicAttachment>>? listing, void Function(String)? progress}) async {
   final notes = <String>[];
   var text = n.description;
   var files = <SamAttachment>[];
@@ -93,9 +94,9 @@ Future<AttachmentBundle> fetchAttachments(Notice n, {SamPublic? pub, SamClient? 
   if (!n.demo) {
     var done = false;
     if (pub != null) {
-      if (listing == null) progress?.call('Checking SAM.gov for attachments');
+      progress?.call('Checking SAM.gov for attachments');
       try {
-        final listed = listing ?? await pub.list(n.samId);
+        final listed = await (listing ?? pub.list(n.samId));
         if (listed.isEmpty) {
           notes.add('SAM.gov lists no public attachments for this notice, so the description was read.');
         } else {

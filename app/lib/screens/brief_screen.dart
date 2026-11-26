@@ -374,7 +374,7 @@ class _BriefScreenState extends State<BriefScreen> {
   /// The price for this notice now: an estimate once its files are known, else the most it could be.
   String _price() {
     final s = AppScope.read(context);
-    return briefPriceLabel(n, knownTokens: s.attachmentTokens(n.id), canFetch: s.samPublic != null || s.sam != null);
+    return briefPriceLabel(n, knownTokens: s.attachmentTokens(n.id), canFetch: s.canFetchFiles);
   }
 
   /// Ember's risks plus ones code computes from the dates and past awards.

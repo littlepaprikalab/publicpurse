@@ -187,8 +187,12 @@ class ListedFile {
 }
 
 class SamPublicException implements Exception {
-  const SamPublicException(this.message);
+  const SamPublicException(this.message, {this.status});
   final String message;
+
+  /// The HTTP status, when SAM.gov answered. 400 or 404: it doesn't know the notice.
+  final int? status;
+  bool get notFound => status == 400 || status == 404;
   @override
   String toString() => message;
 }
@@ -223,7 +227,7 @@ class SamPublic {
   /// The notice's public, downloadable files, newest first.
   Future<List<PublicAttachment>> list(String noticeId) async {
     final r = await _http.get(Uri.parse('$base/${Uri.encodeComponent(noticeId)}/resources')).timeout(const Duration(seconds: 20));
-    if (r.statusCode != 200) throw SamPublicException('the attachment listing returned ${r.statusCode}');
+    if (r.statusCode != 200) throw SamPublicException('the attachment listing returned ${r.statusCode}', status: r.statusCode);
     final Object? j;
     try {
       j = jsonDecode(utf8.decode(r.bodyBytes, allowMalformed: true));

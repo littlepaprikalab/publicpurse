@@ -1,6 +1,7 @@
 // The Notice screen's list of files on SAM.gov: what each one is, whether Ember
 // reads it (the same rule the download follows), and one listing per notice per
 // session that the brief and Ask reuse.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,7 @@ import 'package:public_purse/models/profile.dart';
 import 'package:public_purse/screens/notice_screen.dart';
 import 'package:public_purse/services/attachments.dart';
 import 'package:public_purse/services/local_store.dart';
+import 'package:public_purse/services/settings_store.dart';
 import 'package:public_purse/services/sam_client.dart';
 import 'package:public_purse/state/app_scope.dart';
 import 'package:public_purse/state/app_state.dart';
@@ -70,22 +72,28 @@ String listing(List<(String, int)> files) => jsonEncode({
 
 /// SAM.gov's public endpoints. [failList] listings fail first; [failFile] won't download.
 class Sam {
-  Sam({this.files, this.failList = 0, this.failFile});
-  final List<(String, int)>? files;
+  Sam({this.files, this.failList = 0, this.failFile, this.listStatus = 503, this.hold});
+  List<(String, int)>? files;
   int failList;
+  final int listStatus;
   final String? failFile;
+
+  /// While set, listings wait for it (a slow SAM.gov).
+  Completer<void>? hold;
   int listings = 0;
   final downloads = <String>[];
 
   late final client = MockClient((req) async {
     final u = req.url.toString();
-    if (u.contains('/abc123/resources')) {
+    if (req.url.path.endsWith('/resources')) {
       listings++;
+      final body = listing(files ?? seven); // what SAM.gov had when asked
+      await hold?.future;
       if (failList > 0) {
         failList--;
-        return http.Response('', 503);
+        return http.Response('', listStatus);
       }
-      return http.Response(listing(files ?? seven), 200);
+      return http.Response(body, 200);
     }
     final m = RegExp(r'/files/(r\d+)/download').firstMatch(u);
     if (m != null) {
@@ -97,8 +105,9 @@ class Sam {
   });
 }
 
-AppState state(Sam sam) => AppState(store: LocalStore(MemoryKeyValue()), persist: false, httpClient: sam.client, clock: () => DateTime(2026, 11, 26))
-  ..profile = Profile.example.copyWith(setupDone: true);
+AppState state(Sam sam, {DateTime Function()? clock}) =>
+    AppState(store: LocalStore(MemoryKeyValue()), persist: false, httpClient: sam.client, clock: clock ?? () => DateTime(2026, 11, 26))
+      ..profile = Profile.example.copyWith(setupDone: true);
 
 Future<void> settle(WidgetTester t) async {
   for (var i = 0; i < 6; i++) {
@@ -173,6 +182,75 @@ void main() {
       expect(sam.listings, 2);
     });
 
+    test('Get bid brief while the list is still loading: one request, not two', () async {
+      final sam = Sam(hold: Completer<void>());
+      final s = state(sam);
+      final list = s.listFiles(notice)!;
+      final bundle = s.attachmentsFor(notice);
+      await Future<void>.delayed(Duration.zero);
+      sam.hold!.complete();
+      expect(await list, hasLength(7));
+      expect((await bundle).count, 4);
+      expect(sam.listings, 1);
+    });
+
+    test('if the shared listing fails, the brief still falls back to the key route', () async {
+      final sam = Sam(failList: 1);
+      final s = state(sam)..keys = const Keys(sam: 'k');
+      final list = s.listFiles(notice)!;
+      final bundle = await s.attachmentsFor(notice);
+      await expectLater(list, throwsA(isA<SamPublicException>()));
+      expect(sam.listings, 1, reason: 'the brief waited for the same listing');
+      expect(bundle.notes.join(' '), isNot(contains("Couldn't reach SAM.gov's attachment listing")), reason: 'with a key there is a second way in');
+    });
+
+    test('after 30 minutes the list and the downloads are fetched again (amendments add files)', () async {
+      var now = DateTime(2026, 11, 26, 9);
+      final sam = Sam();
+      final s = state(sam, clock: () => now);
+      await s.listFiles(notice);
+      await s.attachmentsFor(notice);
+      now = now.add(const Duration(minutes: 29));
+      await s.listFiles(notice);
+      expect([sam.listings, s.attachmentsKnown(notice.id)?.count], [1, 4], reason: 'still fresh');
+
+      sam.files = [('Amendment_03.pdf', 1024), ...seven];
+      now = now.add(const Duration(minutes: 2));
+      expect(s.attachmentsKnown(notice.id), isNull, reason: 'stale downloads are not shown as current');
+      expect(await s.listFiles(notice), hasLength(8));
+      expect(sam.listings, 2);
+      final again = await s.attachmentsFor(notice);
+      expect(again.listed.first.file.name, 'Amendment_03.pdf');
+      expect(sam.listings, 2, reason: 'the new download reuses the new listing');
+    });
+
+    test('a listing that was forgotten mid-flight can\'t overwrite the newer one', () async {
+      var now = DateTime(2026, 11, 26, 9);
+      final sam = Sam(hold: Completer<void>());
+      final s = state(sam, clock: () => now);
+      final first = s.listFiles(notice)!;
+      await pumpEventQueue();
+      expect(sam.listings, 1, reason: 'the first request reached SAM.gov before the files changed');
+      now = now.add(const Duration(hours: 1));
+      sam.files = [('New.pdf', 10)];
+      final hold = sam.hold!;
+      sam.hold = null;
+      expect(await s.listFiles(notice)!, hasLength(1));
+      hold.complete();
+      await first;
+      expect(s.filesListed(notice.id)!.single.name, 'New.pdf');
+    });
+
+    test('at most 40 notices\' lists are kept', () async {
+      final s = state(Sam());
+      for (var i = 0; i < 41; i++) {
+        s.listFiles(Notice(id: 'n$i', noticeId: 'abc123', title: 't', summary: 's', category: 'c'));
+      }
+      await Future<void>.delayed(Duration.zero);
+      expect(s.filesListed('n0'), isNull);
+      expect(s.filesListed('n40'), isNotNull);
+    });
+
     test('made-up demo notices never ask SAM.gov', () {
       final sam = Sam();
       expect(state(sam).listFiles(Notice.fromJson({'id': 'demo-01', 'title': 'x', 'demo': true})), isNull);
@@ -231,6 +309,37 @@ void main() {
       await settle(tester);
       expect(find.text('Solicitation.pdf'), findsOneWidget);
       expect(sam.listings, 2);
+    });
+
+    testWidgets('SAM.gov doesn\'t know the notice (400): says so, not "couldn\'t reach"', (tester) async {
+      await open(tester, Sam(failList: 1, listStatus: 400));
+      expect(find.textContaining("doesn't know this notice"), findsOneWidget);
+      expect(find.text('Try again'), findsNothing);
+    });
+
+    testWidgets('a long list shows 8 and every file Ember reads, then all on request', (tester) async {
+      final many = [for (var i = 0; i < 10; i++) ('Drawing_$i.dwg', 1024), ('Solicitation.pdf', 1024), for (var i = 0; i < 20; i++) ('Sheet_$i.dwg', 1024)];
+      await open(tester, Sam(files: many));
+      expect(find.text('Solicitation.pdf'), findsOneWidget, reason: 'the 11th row, but Ember reads it');
+      expect(find.text('Sheet_0.dwg'), findsNothing);
+      await tester.tap(find.text('Show all 31 files'));
+      await settle(tester);
+      expect(find.text('Sheet_19.dwg'), findsOneWidget);
+      expect(find.text('Show fewer'), findsOneWidget);
+    });
+
+    testWidgets('the brief button\'s price goes from "up to" to an estimate once the files are listed', (tester) async {
+      final sam = Sam(hold: Completer<void>());
+      tester.view.physicalSize = const Size(1170, 9000);
+      addTearDown(tester.view.reset);
+      final s = state(sam)..keys = const Keys(ember: 'k');
+      await tester.pumpWidget(AppScope(state: s, child: MaterialApp(theme: buildTheme(Skin.pro), home: const NoticeScreen(notice: notice))));
+      await settle(tester);
+      expect(find.textContaining('Get bid brief · up to'), findsOneWidget);
+      sam.hold!.complete();
+      await settle(tester);
+      expect(find.textContaining('Get bid brief · up to'), findsNothing);
+      expect(find.textContaining(RegExp(r'Get bid brief · (about \d+¢|under 1¢)')), findsOneWidget);
     });
 
     testWidgets('no public files', (tester) async {

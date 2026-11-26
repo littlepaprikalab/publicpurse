@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/notice.dart';
@@ -40,6 +42,10 @@ class NoticeFiles extends StatefulWidget {
 class _NoticeFilesState extends State<NoticeFiles> {
   Future<List<PublicAttachment>>? _list;
   bool _asked = false;
+  bool _all = false;
+
+  /// Rows shown before "Show all": some notices list a hundred drawings.
+  static const kShown = 8;
 
   @override
   void didChangeDependencies() {
@@ -98,6 +104,12 @@ class _NoticeFilesState extends State<NoticeFiles> {
             if (files.isEmpty) return _line('SAM.gov lists no public files for this notice. Briefs and answers use the notice text.');
             return _rows(SamPublic.plan(files));
           }
+          if (snap.error case SamPublicException(notFound: true)) {
+            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              _line('SAM.gov\'s file list doesn\'t know this notice. Its SAM.gov page may still have files.'),
+              if (n.samUrl.isNotEmpty) _textButton('Open on SAM.gov', () => _open(n.samUrl, 'the link')),
+            ]);
+          }
           if (snap.hasError) {
             return AmberNote(
               'Couldn\'t reach SAM.gov\'s list of files.',
@@ -127,18 +139,21 @@ class _NoticeFilesState extends State<NoticeFiles> {
 
   Widget _rows(List<ListedFile> files, {String? Function(ListedFile)? askNote}) {
     final t = context.t;
+    // Collapsed, it still shows every file Ember reads.
+    final shown = _all ? files.length : math.max(kShown, files.lastIndexWhere((f) => f.read) + 1);
     final divider = Container(height: 1, color: t.isPro ? t.line : t.ink.withValues(alpha: 0.15));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SkinCard(
         padding: EdgeInsets.zero,
         clip: true,
         child: Column(children: [
-          for (final (i, f) in files.indexed) ...[
+          for (final (i, f) in files.take(shown).indexed) ...[
             if (i > 0) divider,
             _row(f, askNote?.call(f)),
           ],
         ]),
       ),
+      if (_all || shown < files.length) _textButton(_all ? 'Show fewer' : 'Show all ${files.length} files', () => setState(() => _all = !_all)),
       const SizedBox(height: 10),
       Text(
         '${filesSummary(files)}${files.any((f) => f.file.resourceId.isNotEmpty) ? ' Tap a file to open it on SAM.gov.' : ''}',

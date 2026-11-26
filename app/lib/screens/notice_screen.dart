@@ -651,7 +651,7 @@ class _NoticeScreenState extends State<NoticeScreen> {
   Widget _actions(AppState s, Notice n) {
     final t = context.t;
     final bottom = MediaQuery.paddingOf(context).bottom;
-    final canFetch = s.samPublic != null || s.sam != null;
+    final canFetch = s.canFetchFiles;
     final known = s.attachmentTokens(n.id);
     final cost = s.hasEmberKey
         ? briefPriceLabel(n, knownTokens: known, canFetch: canFetch)
