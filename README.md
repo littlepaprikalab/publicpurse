@@ -26,7 +26,8 @@ with saved Ember briefs and answers, so the whole flow works offline. One tap on
 Data) switches to the **real Texas snapshot** from SAM.gov (162 open notices, Nov 25, 2026). Paste a Meta
 Model API key in Settings → Keys to run live briefs and questions; the key stays in the device's secure
 storage and is sent only to `api.meta.ai`. On phones, briefs also read a notice's attachments from SAM.gov's
-public listing, no SAM.gov key needed (a key is the backup).
+public listing, no SAM.gov key needed (a key is the backup), and Ask Ember answers from them too: the files
+are downloaded once per notice and reused, and follow-up questions hit Ember's prompt cache.
 
 The demo persona is Maria's Clean Co., a women-owned custodial business in San Antonio (editable in Set up).
 

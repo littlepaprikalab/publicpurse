@@ -11,6 +11,7 @@ import '../models/memory.dart';
 import '../models/notice.dart';
 import '../models/profile.dart';
 import '../services/alerts.dart';
+import '../services/attachments.dart';
 import '../services/ask_service.dart' show reverifyTurn;
 import '../services/brief_service.dart' show reverifyBrief;
 import '../services/ember_client.dart';
@@ -257,6 +258,8 @@ class AppState extends ChangeNotifier {
 
   Future<bool> saveKeys(Keys k) async {
     keys = Keys(ember: k.ember.trim(), sam: k.sam.trim());
+    _fetching.clear(); // a new SAM.gov key may reach what the last try couldn't
+    _bundles.clear();
     notifyListeners();
     return persist ? _keysStore.save(keys) : true;
   }
@@ -272,6 +275,38 @@ class AppState extends ChangeNotifier {
 
   /// SAM.gov's public attachment listing: no key. Browsers block it (no CORS), so not on web.
   SamPublic? get samPublic => kIsWeb ? null : SamPublic(client: _http);
+
+  // A notice's attachments, downloaded once per session and shared by Brief and
+  // Ask (the last 3 notices; PDFs can be up to 20 MB). A fetch that couldn't
+  // reach SAM.gov isn't kept, so the next try goes again.
+  final Map<String, Future<AttachmentBundle>> _fetching = {};
+  final Map<String, AttachmentBundle> _bundles = {};
+
+  Future<AttachmentBundle> attachmentsFor(Notice n, {void Function(String)? progress}) {
+    final pending = _fetching[n.id];
+    if (pending != null) return pending;
+    final f = fetchAttachments(n, pub: samPublic, sam: sam, progress: progress);
+    _fetching[n.id] = f;
+    while (_fetching.length > 3) {
+      final old = _fetching.keys.first;
+      _fetching.remove(old);
+      _bundles.remove(old);
+    }
+    f.then((b) {
+      if (!b.reached) {
+        _fetching.remove(n.id);
+        return;
+      }
+      if (_fetching.containsKey(n.id)) {
+        _bundles[n.id] = b;
+        notifyListeners();
+      }
+    });
+    return f;
+  }
+
+  /// What's been fetched for a notice this session, if anything.
+  AttachmentBundle? attachmentsKnown(String id) => _bundles[id];
 
   void addSpend(String what, double usd) {
     if (usd <= 0) return;

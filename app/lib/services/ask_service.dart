@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../models/ask.dart';
 import '../models/notice.dart';
+import 'attachments.dart';
 import 'ember_client.dart';
 import 'quote_check.dart';
 
@@ -58,9 +59,16 @@ List<String> suggestedQuestions(Notice n) {
 String _md(DateTime d) => '${const ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.month - 1]} ${d.day}';
 
 /// The same leading context every time, so follow-ups read it from the cache.
-String askContext(Notice n, String profile) => 'Business profile:\n$profile\n\n'
-    'Notice fields:\n${jsonEncode(n.toPromptJson())}\n\n'
-    'Notice text (description):\n${n.description.isEmpty ? '(no description saved)' : n.description}';
+/// With [attachments], the text includes plain-text files and names the PDFs
+/// that follow as file parts.
+String askContext(Notice n, String profile, [AttachmentBundle? attachments]) {
+  final text = attachments?.sourceText ?? n.description;
+  final pdfs = attachments?.pdfs ?? const [];
+  return 'Business profile:\n$profile\n\n'
+      'Notice fields:\n${jsonEncode(n.toPromptJson())}\n\n'
+      'Notice text (description):\n${text.isEmpty ? '(no description saved)' : text}'
+      '${pdfs.isEmpty ? '' : '\n\nAttached files: ${pdfs.map((f) => f.name).join(', ')}. For quotes from a file, use its name as the source.'}';
+}
 
 /// The notice's own SAM.gov form fields, which quotes may also come from.
 /// Only fields from SAM.gov itself; never Ember's own readings (summary, scale).
@@ -79,7 +87,18 @@ String noticeFieldsText(Notice n) => [
 String _stateName(String st) => const {'TX': 'Texas', 'OK': 'Oklahoma', 'NM': 'New Mexico', 'LA': 'Louisiana', 'AR': 'Arkansas'}[st] ?? st;
 
 /// Checks Ember's reply against [sourceText]: quotes that aren't there are dropped.
-AskTurn parseAnswer(Map<String, dynamic> j, {required String question, required String sourceText, String fieldsText = '', double costUsd = 0, DateTime? at}) {
+/// A quote that isn't in [sourceText] or [fieldsText] is dropped, unless PDFs
+/// were sent ([attachmentNames]): then it's kept but marked "from the
+/// attachment; check it", since the phone can't search inside a PDF.
+AskTurn parseAnswer(
+  Map<String, dynamic> j, {
+  required String question,
+  required String sourceText,
+  String fieldsText = '',
+  List<String> attachmentNames = const [],
+  double costUsd = 0,
+  DateTime? at,
+}) {
   final quotes = <AskQuote>[];
   var dropped = 0;
   final raw = j['quotes'];
@@ -91,6 +110,10 @@ AskTurn parseAnswer(Map<String, dynamic> j, {required String question, required 
         quotes.add(AskQuote(text, 'description'));
       } else if (fieldsText.isNotEmpty && quoteFound(text, fieldsText)) {
         quotes.add(AskQuote(text, 'Notice field'));
+      } else if (attachmentNames.isNotEmpty) {
+        final said = (q is Map ? '${q['source'] ?? ''}' : '').toLowerCase();
+        final name = attachmentNames.firstWhere((a) => said.isNotEmpty && (said.contains(a.toLowerCase()) || a.toLowerCase().contains(said)), orElse: () => 'an attachment');
+        quotes.add(AskQuote(text, name, fromAttachment: true));
       } else {
         dropped++;
       }
@@ -116,16 +139,56 @@ class AskService {
   const AskService(this.ember);
   final EmberClient ember;
 
-  Future<AskTurn> ask(Notice n, String question, {required String profile, DateTime? now, EmberCancel? cancel}) async {
-    final r = await ember.json(
-      system: kAskSystem,
-      user: '${askContext(n, profile)}\n\nQuestion: $question',
-      maxTokens: 3000,
-      effort: EmberEffort.low,
-      cacheKey: 'ask-${n.id}',
-      cancel: cancel,
+  /// [attachments] (from fetchAttachments) go first, the question last, so every
+  /// question about this notice shares one cached prefix.
+  Future<AskTurn> ask(Notice n, String question, {required String profile, DateTime? now, EmberCancel? cancel, AttachmentBundle? attachments}) async {
+    final context = askContext(n, profile, attachments);
+    final pdfs = attachments?.pdfs ?? const [];
+    Future<EmberResult> call(Object user, {Duration timeout = const Duration(seconds: 90)}) => ember.json(
+          system: kAskSystem,
+          user: user,
+          maxTokens: 3000,
+          effort: EmberEffort.low,
+          cacheKey: 'ask-${n.id}',
+          cancel: cancel,
+          timeout: timeout,
+        );
+    EmberResult r;
+    var sentPdfs = false;
+    if (pdfs.isEmpty) {
+      r = await call('$context\n\nQuestion: $question');
+    } else {
+      try {
+        r = await call([
+          {'type': 'text', 'text': context},
+          ...attachments!.pdfParts,
+          {'type': 'text', 'text': 'Question: $question'},
+        ], timeout: const Duration(seconds: 150));
+        sentPdfs = true;
+      } on EmberException catch (e) {
+        final code = e.statusCode ?? 0;
+        if (e.canceled || code < 400 || code >= 500 || e.isAuth || e.isRateLimit || e.isFiltered) rethrow;
+        // Ember wouldn't take the files: answer from the text alone.
+        r = await call('$context\n\nQuestion: $question');
+      }
+    }
+    return parseAnswer(
+      r.data,
+      question: question,
+      sourceText: attachments?.sourceText ?? n.description,
+      fieldsText: noticeFieldsText(n),
+      attachmentNames: sentPdfs ? [for (final f in pdfs) f.name] : const [],
+      costUsd: r.usage.usd,
+      at: now,
     );
-    return parseAnswer(r.data, question: question, sourceText: n.description, fieldsText: noticeFieldsText(n), costUsd: r.usage.usd, at: now);
+  }
+
+  /// A rough cost for the next question: the whole context the first time,
+  /// mostly cached after that.
+  static double estimateUsd(Notice n, AttachmentBundle? a, {required bool first}) {
+    final input = 900 + (a?.sourceText ?? n.description).length ~/ 4 + (a?.pdfTokens ?? 0);
+    // After the first question only the new question is uncached; the rest is read from the cache.
+    return (first ? input * kPriceInput : 150 * kPriceInput + input * kPriceCachedInput) + 900 * kPriceOutput;
   }
 
   Future<(String, double)> officerDraft(Notice n, String question, {String business = '', EmberCancel? cancel}) async {

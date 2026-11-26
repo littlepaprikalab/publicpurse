@@ -47,6 +47,9 @@ class _AskSheetState extends State<AskSheet> {
   final Set<int> _open = {};
   bool _showAllSuggested = false;
   String? _pending;
+
+  /// What's happening while a question runs ("Downloading 1 attachment…").
+  String? _pendingNote;
   String? _error;
   bool _needsKey = false;
   EmberCancel? _cancel;
@@ -117,10 +120,22 @@ class _AskSheetState extends State<AskSheet> {
     setState(() {
       _pending = question;
       _cancel = cancel;
+      _pendingNote = 'Getting the notice\'s attachments';
     });
     _scrollToEnd();
     try {
-      final turn = await AskService(ember).ask(n, question, profile: s.profile.toPromptText(), now: DateTime.now(), cancel: cancel);
+      // The same files the brief uses: downloaded once per notice per session.
+      final attachments = await s.attachmentsFor(n, progress: (p) {
+        if (mounted) setState(() => _pendingNote = p);
+      });
+      if (cancel.isCanceled || !mounted) return;
+      final first = !_turns.any((x) => !x.saved);
+      final cost = aboutCents(AskService.estimateUsd(n, attachments, first: first));
+      final files = attachments.pdfs.length;
+      setState(() => _pendingNote = files == 0
+          ? 'Ember is reading the notice · $cost'
+          : 'Ember is reading the notice and $files attachment${files == 1 ? '' : 's'} · $cost');
+      final turn = await AskService(ember).ask(n, question, profile: s.profile.toPromptText(), now: DateTime.now(), cancel: cancel, attachments: attachments);
       if (!mounted) return;
       setState(() => _turns = [..._turns, turn]);
       _persist();
@@ -136,6 +151,7 @@ class _AskSheetState extends State<AskSheet> {
       if (mounted) {
         setState(() {
           _pending = null;
+          _pendingNote = null;
           _cancel = null;
         });
       }
@@ -221,6 +237,15 @@ class _AskSheetState extends State<AskSheet> {
               controller: _scroll,
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
               children: [
+                if (s.attachmentsKnown(n.id) case final a?) ...[
+                  Text(
+                    a.count == 0
+                        ? 'Answers use the notice text${a.notes.isEmpty ? '' : '. ${a.notes.first}'}'
+                        : 'Answers use the notice text and ${a.count} attachment${a.count == 1 ? '' : 's'}: ${a.names.join(', ')}',
+                    style: t.body(13, color: t.muted),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 Text(t.isPro ? 'SUGGESTED · FROM THIS NOTICE FIRST' : 'Try asking', style: t.isPro ? t.label() : t.body(15, weight: FontWeight.w700)),
                 const SizedBox(height: 10),
                 if (_showAllSuggested)
@@ -544,15 +569,26 @@ class _AskSheetState extends State<AskSheet> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _question(_pending!),
       SkinCard(
-        semanticLabel: 'Ember is reading the notice. About 0.1 cents.',
+        semanticLabel: _pendingNote ?? 'Ember is reading the notice',
         child: Row(children: [
           SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: t.isPro ? t.primary : t.ink)),
           const SizedBox(width: 12),
-          Expanded(child: Text('Ember is reading the notice · about 0.1¢', style: t.body(15, color: t.muted))),
+          Expanded(child: Text(_pendingNote ?? 'Ember is reading the notice', style: t.body(15, color: t.muted))),
           TextButton(onPressed: () => _cancel?.cancel(), child: Text('Cancel', style: t.body(15, weight: FontWeight.w700, color: t.isPro ? t.primary : t.ink))),
         ]),
       ),
     ]);
+  }
+
+  String _costLine() {
+    final t = context.t;
+    final s = AppScope.read(context);
+    final a = s.attachmentsKnown(n.id);
+    final first = !_turns.any((x) => !x.saved);
+    final where = t.isPro ? 'Answers come only from this notice' : 'Only from this notice';
+    if (a == null || a.pdfs.isEmpty) return '$where · about 0.1¢ a question';
+    final cost = aboutCents(AskService.estimateUsd(n, a, first: first));
+    return '$where and its attachments · $cost${first ? ' the first time, less after' : ' a question'}';
   }
 
   Widget _inputBar(double keyboard) {
@@ -597,7 +633,7 @@ class _AskSheetState extends State<AskSheet> {
           send,
         ]),
         const SizedBox(height: 6),
-        Text(t.isPro ? 'Answers come only from this notice · about 0.1¢ a question' : 'Only from this notice · about 0.1¢ a question', style: t.body(12, color: t.muted)),
+        Text(_costLine(), style: t.body(12, color: t.muted), textAlign: TextAlign.center),
       ]),
     );
   }

@@ -20,8 +20,10 @@ backend/pipeline.py  (runs on a laptop)
 Flutter app (no server)
   - computes every view from notices.json: counts, shelves, sweet spot, distances, week bins, tile map
   - Ember on user actions only: search → filters, Get bid brief, Ask Ember, officer question
-  - attachments at brief time: up to 4 public files from SAM.gov's own listing, no key (phones only; browsers
-    are blocked by CORS); the official API with the user's SAM.gov key is the fallback
+  - attachments at brief or ask time: up to 4 public files from SAM.gov's own listing, no key (phones only;
+    browsers are blocked by CORS), with the official API and the user's SAM.gov key as the fallback. Downloaded
+    once per notice per session and shared by Brief and Ask. Ask sends the notice and files first and the
+    question last, so follow-ups hit the prompt cache (measured: $0.0058 first question, $0.0006 the next)
   - keys in flutter_secure_storage; profile, saved notices, ask history, spend ledger in local storage
 ```
 

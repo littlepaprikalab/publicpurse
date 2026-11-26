@@ -81,17 +81,23 @@ class _BriefScreenState extends State<BriefScreen> {
       _cancel = cancel;
       _error = null;
       _authError = false;
-      _progress = 'Reading the notice · ${aboutCents(estimateBriefUsd(n))}';
+      _progress = 'Reading the notice · ${aboutCents(estimateBriefUsd(n, attachmentTokens: AppScope.read(context).attachmentsKnown(n.id)?.pdfTokens ?? 0))}';
     });
     try {
+      void progress(String p) {
+        if (mounted) setState(() => _progress = '$p · ${aboutCents(estimateBriefUsd(n, attachmentTokens: AppScope.read(context).attachmentsKnown(n.id)?.pdfTokens ?? 0))}');
+      }
+
+      // Shared with Ask: one download per notice per session.
+      final attachments = await s.attachmentsFor(n, progress: progress);
+      if (cancel.isCanceled) throw EmberException('Canceled', canceled: true);
       final b = await BriefService(ember: ember, sam: s.sam, samPublic: s.samPublic).run(
         n,
         profile: s.profile.toPromptText(),
         today: s.today,
         cancel: cancel,
-        progress: (p) {
-          if (mounted) setState(() => _progress = '$p · ${aboutCents(estimateBriefUsd(n))}');
-        },
+        progress: progress,
+        attachments: attachments,
       );
       if (!mounted) return;
       s.cacheBrief(n, b);
@@ -421,7 +427,7 @@ class _BriefScreenState extends State<BriefScreen> {
       Wrap(spacing: 12, runSpacing: 10, children: [
         SkinButton(label: 'Ask Ember', icon: Icons.chat_outlined, trailing: null, kind: ButtonKind.secondary, onPressed: () => showAsk(context, n)),
         if (s.hasEmberKey && (b.saved || b.fromFields))
-          SkinButton(label: 'Full read · ${aboutCents(estimateBriefUsd(n))}', trailing: null, onPressed: () => _load(force: true)),
+          SkinButton(label: 'Full read · ${aboutCents(estimateBriefUsd(n, attachmentTokens: AppScope.read(context).attachmentsKnown(n.id)?.pdfTokens ?? 0))}', trailing: null, onPressed: () => _load(force: true)),
         if (t.isFun) SkinButton(label: 'Share', icon: Icons.ios_share, trailing: null, kind: ButtonKind.secondary, onPressed: _share),
       ]),
     ]);

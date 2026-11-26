@@ -538,11 +538,11 @@ class _NoticeScreenState extends State<NoticeScreen> {
     final t = context.t;
     final bottom = MediaQuery.paddingOf(context).bottom;
     final cost = s.hasEmberKey
-        ? aboutCents(estimateBriefUsd(n))
+        ? aboutCents(estimateBriefUsd(n, attachmentTokens: s.attachmentsKnown(n.id)?.pdfTokens ?? 0))
         : s.hasSavedBrief(n.id)
             ? 'saved'
             : 'free';
-    final label = t.isPro ? 'Get bid brief · $cost' : 'Brief me · ${s.hasEmberKey ? centsBig(estimateBriefUsd(n)).replaceFirst('<', 'under ') : cost}';
+    final label = t.isPro ? 'Get bid brief · $cost' : 'Brief me · ${s.hasEmberKey ? centsBig(estimateBriefUsd(n, attachmentTokens: s.attachmentsKnown(n.id)?.pdfTokens ?? 0)).replaceFirst('<', 'under ') : cost}';
     return Container(
       decoration: t.isPro ? BoxDecoration(color: t.surface, border: Border(top: BorderSide(color: t.line))) : null,
       padding: EdgeInsets.fromLTRB(20, 12, 20, 12 + bottom),
