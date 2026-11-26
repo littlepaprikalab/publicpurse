@@ -109,7 +109,7 @@ class _SavedScreenState extends State<SavedScreen> {
     final t = context.t;
     final n = s.byId(a.id);
     final title = a.detail.isEmpty ? 'Notice amended' : a.detail;
-    final sub = [a.summary, if (n != null && n.place.isNotEmpty) n.place].join(', ');
+    final sub = [a.summary, if (n != null && n.place.isNotEmpty) n.placeShown].join(', ');
     void open() {
       if (n != null) openNotice(context, n);
     }
@@ -251,7 +251,7 @@ class _SavedScreenState extends State<SavedScreen> {
         if (n?.amended ?? false) ('Amended', TagTone.amber),
         if (drafted) ('Question drafted', TagTone.green),
       ];
-      final place = n?.place ?? item.place;
+      final place = n?.placeShown ?? item.place;
       final sem = '${item.summary}. ${d == null ? 'No deadline' : '${daysLeftText(d)} left'}. ${tags.map((x) => x.$1).join(', ')}. $place';
       final row = Dismissible(
         key: ValueKey('saved-${item.id}'),

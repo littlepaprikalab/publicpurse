@@ -255,7 +255,7 @@ class _NoticeScreenState extends State<NoticeScreen> {
         'Time left ${daysLeftText(d)}'
       ),
       ('Size', Text(n.scale.isEmpty ? 'Not stated' : scaleShort(n.scale), style: t.mono(16, color: n.scale.isEmpty ? t.muted : t.ink)), 'Size ${n.scale.isEmpty ? 'not stated' : n.scale}'),
-      ('Place', Text(n.place.isEmpty ? 'Not stated' : n.place + (n.placeNote == 'office' ? '\n(office)' : ''), style: t.mono(16, color: t.ink)), 'Place ${n.place}'),
+      ('Place', Text(n.place.isEmpty ? 'Not stated' : n.place + (n.placeNote == 'office' ? '\n(office)' : ''), style: t.mono(16, color: t.ink)), n.place.isEmpty ? 'Place not stated' : 'Place ${n.placeShown}'),
       (
         'Who can bid',
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

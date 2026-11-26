@@ -386,11 +386,17 @@ def nice_city(s: str) -> str:
     return " ".join(w if w.upper() in _ACRONYMS else w.capitalize() for w in (s or "").split())
 
 
-def ember_named_place(fields: dict | None) -> bool:
-    """Ember named a city and state, and its city quote checked out."""
+def city_quoted(fields: dict | None) -> bool:
+    """Ember read a city and its quote checked out."""
     f = fields or {}
     quoted = any(e.get("field") == "city" for e in f.get("evidence", []))
-    return bool(f.get("city") and f.get("state") and quoted and "city" not in f.get("unverified", []))
+    return bool(f.get("city") and quoted and "city" not in f.get("unverified", []))
+
+
+def ember_named_place(fields: dict | None) -> bool:
+    """Ember named a city in a U.S. state, and its city quote checked out."""
+    f = fields or {}
+    return city_quoted(f) and f.get("state") in STATE_NAMES
 
 
 def to_app_notice(r: dict, category: str, fields: dict | None, place: tuple | None = None) -> dict:
@@ -417,19 +423,30 @@ def to_app_notice(r: dict, category: str, fields: dict | None, place: tuple | No
         "enriched": False,
     }
     # SAM.gov gave no place of work: a place Ember read counts only with a verified city quote.
+    # Work abroad keeps SAM's city and its country, never a U.S. place.
     unstated = not r["state"]
+    abroad = bool(r.get("country"))
+    ember_city = False
+    if abroad:
+        n["country"] = r["country"]
     if r.get("place_from_office"):
         n["city"], n["state"], n["place_note"] = nice_city(r["office_city"]), r["office_state"], "office"
     if fields:
-        named = ember_named_place(fields)
+        named = ember_named_place(fields) and not abroad
         skip = {"work_type"} | ({"city", "state"} if unstated and not named else set())
+        if not unstated and not r["city"]:
+            # SAM gave the state but no city: Ember's city only with a verified quote.
+            ember_city = city_quoted(fields)
+            if not ember_city:
+                skip.add("city")
         n.update({k: v for k, v in fields.items() if k not in skip})
         n["work_type"] = fields.get("work_type", "other")
         n["description"] = r["description"][:DESC_LIMIT]
         n["enriched"] = True
         if r.get("place_from_office") and named:
             n.pop("place_note", None)  # the notice itself named the place (quote verified)
-    n["place_source"] = "office" if n.get("place_note") == "office" else ("ember" if unstated and n["state"] else "sam")
+    n["place_source"] = ("office" if n.get("place_note") == "office"
+                         else "ember" if (unstated and n["state"]) or ember_city else "sam")
     if place:
         n["lat"], n["lon"] = place[0], place[1]
     return n
@@ -468,7 +485,7 @@ def home_slice(open_rows: list[dict], state: str | None) -> list[dict]:
         if r["state"]:
             if not st or r["state"] == st:
                 out.append(r)
-        elif r.get("office_state") in STATE_NAMES and (not st or r["office_state"] == st):
+        elif not r.get("country") and r.get("office_state") in STATE_NAMES and (not st or r["office_state"] == st):
             out.append({**r, "place_from_office": True})
         elif not st:
             out.append(r)
@@ -595,13 +612,13 @@ def _build(args, categories, groups, state, national, cap, rows, today, open_all
     notices = []
     for r in home:
         f = fields.get(r["id"])
-        named = ember_named_place(f)
+        named = ember_named_place(f) and not r.get("country")
         if r.get("place_from_office") and named and state and f["state"] != state:
             continue  # the notice says the work is in another state: not part of this edition
         place = None
         if locator:
             if r["state"]:
-                city, st = r["city"] or (f or {}).get("city", ""), r["state"]
+                city, st = r["city"] or (f["city"] if city_quoted(f) else ""), r["state"]
             elif named:
                 city, st = f["city"], f["state"]
             elif r.get("place_from_office"):

@@ -559,3 +559,43 @@ def test_all_states_edition_takes_a_verified_place_from_the_notice():
     assert pipeline.home_slice([r], None) == [r], "no place and no U.S. office: kept, unplaced"
     assert pipeline.home_slice([{**r, "office_state": "OK"}], None)[0]["place_from_office"] is True
     assert pipeline.home_slice([{**r, "office_state": "OK"}], "TX") == []
+
+
+def test_work_abroad_is_never_a_us_place(tmp_path):
+    """ISO region codes ("DE-RP", "GA-1") once cut to two letters became Delaware and Georgia,
+    and a German postcode found a California ZIP. Territories come as USA and stay."""
+    import csv
+
+    path = tmp_path / "abroad.csv"
+    head = HEADER + ["PopCountry", "PopZip", "City", "State"]
+    base = ["S--JANITORIAL", "S", "ARMY", "", "2026-11-18", "Solicitation", "", "2026-12-12", "561720"]
+    with path.open("w", newline="", encoding="cp1252") as f:
+        w = csv.writer(f)
+        w.writerow(head)
+        for nid, city, st, country, zp in [("a1", "Grafenwoehr", "DE-BY", "DEU", "92655"), ("a2", "Libreville", "GA-1", "GAB", ""),
+                                            ("a3", "Yokosuka", "", "JPN", ""), ("g1", "Hagatna", "GU", "USA", "96910"),
+                                            ("u1", "Austin", "TX", "", "78701")]:
+            w.writerow([nid] + base[:1] + [nid] + base[2:9] + [city, st, "Yes", "", "text", country, zp, "Arlington", "VA"])
+    rows = {r["notice_id"]: r for r in read_notices(path)}
+    assert [(rows[k]["state"], rows[k]["country"], rows[k]["zip"]) for k in ("a1", "a2", "a3")] == [
+        ("", "DEU", ""), ("", "GAB", ""), ("", "JPN", "")]
+    assert (rows["g1"]["state"], rows["g1"]["country"], rows["g1"]["zip"]) == ("GU", "", "96910")
+    assert (rows["u1"]["state"], rows["u1"]["country"]) == ("TX", "")
+    # Not placed by its U.S. office either.
+    sliced = {r["notice_id"]: r for r in pipeline.home_slice(list(rows.values()), None)}
+    assert not sliced["a1"].get("place_from_office") and set(sliced) == set(rows)
+    n = pipeline.to_app_notice({**sliced["a1"], "id": "s-a1"}, "Custodial", {"city": "Grafenwoehr", "state": "DE", "evidence": [
+        {"field": "city", "quote": "Grafenwoehr"}], "unverified": []})
+    assert (n["city"], n["state"], n["country"], n["place_source"]) == ("Grafenwoehr", "", "DEU", "sam")
+
+
+def test_sam_state_without_a_city_takes_only_a_quoted_city():
+    r = {"id": "s-2", "notice_id": "c1", "sol_number": "", "title": "T", "agency": "", "type": "", "set_aside": "",
+         "naics": "", "city": "", "state": "TX", "deadline": None, "posted": None, "link": "", "description": "At Fort Hood."}
+    unquoted = {"city": "Killeen", "state": "TX", "evidence": [], "unverified": []}
+    n = pipeline.to_app_notice(r, "Custodial", unquoted)
+    assert (n["city"], n["state"], n["place_source"]) == ("", "TX", "sam")
+    quoted = {"city": "Fort Hood", "state": "TX", "evidence": [{"field": "city", "quote": "Fort Hood"}], "unverified": []}
+    n = pipeline.to_app_notice(r, "Custodial", quoted)
+    assert (n["city"], n["place_source"]) == ("Fort Hood", "ember")
+    assert pipeline.ember_named_place({**quoted, "state": "JP"}) is False, "Ember's place must be in a U.S. state"

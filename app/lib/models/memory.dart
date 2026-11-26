@@ -27,7 +27,7 @@ class SavedItem {
         savedAt: now,
         summary: n.summary,
         category: n.category,
-        place: n.place,
+        place: n.placeShown,
         due: n.due,
         demo: n.demo,
       );

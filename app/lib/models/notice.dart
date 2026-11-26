@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'awards.dart';
 
@@ -47,6 +48,7 @@ class Notice {
     this.naics = '',
     this.city = '',
     this.state = '',
+    this.country = '',
     this.lat,
     this.lon,
     this.placeNote = '',
@@ -93,6 +95,9 @@ class Notice {
   final String naics;
   final String city;
   final String state;
+
+  /// The country code when the work is abroad ("DEU"); empty for U.S. work.
+  final String country;
   final double? lat;
   final double? lon;
 
@@ -136,7 +141,10 @@ class Notice {
 
   bool get scored => newcomerFriendly > 0;
   bool get hasPlace => lat != null && lon != null;
-  String get place => [city, state].where((e) => e.isNotEmpty).join(', ');
+  String get place => [city, state.isNotEmpty ? state : country].where((e) => e.isNotEmpty).join(', ');
+
+  /// The place as shown to people: an office's city says it's the office's.
+  String get placeShown => place.isEmpty || placeNote != 'office' ? place : '$place (office)';
   String get samId => noticeId.isNotEmpty ? noticeId : id;
 
   String get _type => noticeType.toLowerCase();
@@ -195,6 +203,7 @@ class Notice {
         naics: naics,
         city: city,
         state: state,
+        country: country,
         lat: lat,
         lon: lon,
         placeNote: placeNote,
@@ -240,6 +249,7 @@ class Notice {
       naics: s('naics'),
       city: s('city'),
       state: s('state').toUpperCase(),
+      country: s('country').toUpperCase(),
       lat: num_('lat'),
       lon: num_('lon'),
       placeNote: s('place_note'),
@@ -282,7 +292,9 @@ class Notice {
         'solicitation_number': solNumber,
         'set_aside': setAside,
         'naics': naics,
-        'place': place,
+        // An office's city is not where the work is: say so, or Ember places the work there.
+        'place': placeNote == 'office' ? null : place,
+        if (placeNote == 'office' && place.isNotEmpty) 'contracting_office_city': place,
         'response_due': due?.toIso8601String().substring(0, 10),
         'site_visit': siteVisit?.toIso8601String().substring(0, 10),
         'questions_due': questionsDue?.toIso8601String().substring(0, 10),
@@ -305,6 +317,7 @@ class CategoryInfo {
     this.themes = const [],
     this.national,
     this.states = const {},
+    this.openAtData,
   });
 
   final String name;
@@ -325,11 +338,15 @@ class CategoryInfo {
   final int? national;
   final Map<String, int> states;
 
+  /// [open] on the data date, before notices that closed since were taken out.
+  /// The week change compares the data date with 7 days before it, not today.
+  final int? openAtData;
+
   /// Weekly change in percent, or null when there's nothing to compare.
   double? get weekChangePct {
     final w = weekAgo;
     if (w == null || w == 0) return null;
-    return (open - w) * 100 / w;
+    return ((openAtData ?? open) - w) * 100 / w;
   }
 
   factory CategoryInfo.fromJson(Map<String, dynamic> j) {
@@ -373,6 +390,7 @@ class Snapshot {
     this.nationalPlaced,
     this.demo = false,
     this.awards,
+    this.allStates = false,
   });
 
   final List<Notice> notices;
@@ -397,11 +415,16 @@ class Snapshot {
 
   bool get hasNational => nationalTotal != null;
 
-  /// A file covering every state (the pipeline's national edition, no edition state).
-  bool get allStates => editionState.isEmpty;
+  /// A file covering every state: the pipeline's national edition says so with an empty
+  /// edition state. A file with no edition at all (older, or a custom link) is not one.
+  final bool allStates;
 
   /// Where the file's notices are, in words: "Texas", or "the US".
-  String get editionPlace => allStates ? 'the US' : (editionName.isEmpty ? editionState : editionName);
+  String get editionPlace => allStates
+      ? 'the US'
+      : editionName.isNotEmpty
+          ? editionName
+          : (editionState.isNotEmpty ? editionState : 'this data');
 
   /// The state to mark as home on maps: the edition's, or for an all-states file the business's own.
   String homeState(String businessState) => allStates ? businessState : editionState;
@@ -417,8 +440,9 @@ class Snapshot {
 
   /// The file's counts are as of its data date; lists count from [today]. Takes out
   /// the notices that have closed since, so a category's count, its state tiles and
-  /// its list agree. Every notice a count includes is in the file (the home state's
-  /// in a state edition, all of them in an all-states one), so this is exact.
+  /// its list agree. Exact for an all-states file, which holds every notice it counts.
+  /// A state edition holds only its own notices, so there only the home state's counts
+  /// move; other states' tiles and the nationwide count stay as of the data date.
   Snapshot recountAsOf(DateTime today) {
     final d = dataDate;
     if (d == null || !today.isAfter(d)) return this;
@@ -445,6 +469,7 @@ class Snapshot {
           oneLiner: c.oneLiner,
           themes: c.themes,
           national: c.national == null ? null : less(c.national!, closed[c.name] ?? 0),
+          openAtData: c.openAtData ?? c.open,
           states: {
             for (final e in c.states.entries)
               if (less(e.value, closedIn[c.name]?[e.key] ?? 0) > 0) e.key: less(e.value, closedIn[c.name]?[e.key] ?? 0),
@@ -465,6 +490,7 @@ class Snapshot {
       nationalPlaced: nationalPlaced == null ? null : cats.fold<int>(0, (a, c) => a + c.states.values.fold<int>(0, (x, y) => x + y)),
       demo: demo,
       awards: awards,
+      allStates: allStates,
     );
   }
 
@@ -482,8 +508,12 @@ class Snapshot {
         nationalPlaced: nationalPlaced,
         demo: demo,
         awards: awards?.shiftedBy(d),
+        allStates: allStates,
       );
 }
+
+/// [parseSnapshot] from the file's bytes (UTF-8), so the text is decoded in the parsing isolate.
+Snapshot parseSnapshotBytes(Uint8List bytes) => parseSnapshot(utf8.decode(bytes, allowMalformed: true));
 
 /// Reads the pipeline's output (`{"notices": [...], ...}`) or a bare list.
 /// Top-level so it can run in a background isolate with `compute`.
@@ -525,6 +555,7 @@ Snapshot parseSnapshot(String raw) {
     generatedAt: DateTime.tryParse((meta['generated_at'] ?? '').toString()),
     editionState: (edition['state'] ?? '').toString(),
     editionName: (edition['name'] ?? '').toString(),
+    allStates: edition.containsKey('state') && (edition['state'] ?? '').toString().trim().isEmpty,
     source: (meta['source'] ?? '').toString(),
     costUsd: meta['cost_usd'] is num ? (meta['cost_usd'] as num).toDouble() : 0,
     readCount: counts['open'] is num ? (counts['open'] as num).toInt() : notices.length,

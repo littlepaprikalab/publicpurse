@@ -68,14 +68,14 @@ filter occasionally declines a notice; the app says so plainly and never invents
 
 ## Spend
 
-**$6.25 of the $10 credit** (10,482 calls), all of it logged in `backend/data/ledger.json`:
+**$6.25 of the $10 credit** (10,483 calls), all of it logged in `backend/data/ledger.json`:
 
 | | |
 |---|---|
 | API checks (M0, and one live brief with a PDF) | ~$0.008 |
 | Texas snapshot + nationwide sort + category summaries (M1) | $0.25 |
 | Saved demo answers: 76 briefs, 226 answers (M5) | $0.21 |
-| National edition: every open notice read (10,228 of 10,257; 17 declined by Ember's content filter, 12 have no text), 34 category summaries | $5.72 |
+| National edition: every open notice read (10,229 of 10,257; 16 declined by Ember's content filter, 12 have no text), 34 category summaries | $5.72 |
 | National trial runs (to measure cost per read before the full run) | $0.05 |
 
 ## Data

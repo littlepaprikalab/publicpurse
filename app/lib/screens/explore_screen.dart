@@ -76,7 +76,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     return Scaffold(
       backgroundColor: t.isPro ? t.surface : t.bg,
       body: RefreshIndicator(
-        onRefresh: s.loadData,
+        onRefresh: s.refresh,
         child: ListView(
           padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top, bottom: listBottom(context)),
           children: [
@@ -206,7 +206,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   Widget _nothingFits(AppState s, DateTime today) {
     final t = context.t;
-    final hint = bestChange(s.notices, s.profile, today, groupOf: {for (final c in s.snapshot.categories) c.name: c.group});
+    final hint = s.bestChange;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('Nothing fits today', style: t.isPro ? t.display(30) : t.display(34)),
       const SizedBox(height: 8),
@@ -442,7 +442,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   Widget _funNothing(AppState s, DateTime today) {
     final t = context.t;
-    final hint = bestChange(s.notices, s.profile, today, groupOf: {for (final c in s.snapshot.categories) c.name: c.group});
+    final hint = s.bestChange;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('Nothing fits today', style: t.display(30)),
       const SizedBox(height: 6),

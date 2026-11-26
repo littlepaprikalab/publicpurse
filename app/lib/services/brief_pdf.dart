@@ -54,7 +54,7 @@ Future<List<int>> briefPdf(Brief b, Notice n, Profile p, DateTime today) async {
       line('TO', [p.name, p.business].where((x) => x.isNotEmpty).join(', ').isEmpty ? 'Owner' : [p.name, p.business].where((x) => x.isNotEmpty).join(', ')),
       line('FROM', 'Ember, bid analyst (AI)'),
       line('RE', b.headline.isEmpty ? n.summary : b.headline),
-      line('NOTICE', [n.solNumber, n.place, if (n.due != null) 'due ${_d(n.due)}'].where((x) => x.isNotEmpty).join(' · ')),
+      line('NOTICE', [n.solNumber, n.placeShown, if (n.due != null) 'due ${_d(n.due)}'].where((x) => x.isNotEmpty).join(' · ')),
       pw.SizedBox(height: 12),
       pw.Container(
         padding: const pw.EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -119,7 +119,7 @@ String briefText(Brief b, Notice n, DateTime today) {
   final buf = StringBuffer()
     ..writeln('Bid brief: ${b.headline.isEmpty ? n.summary : b.headline}')
     ..writeln('Ember recommends: ${b.verdict.label()}${b.why.isEmpty ? '' : ' (${b.why})'}')
-    ..writeln([n.solNumber, n.place, if (n.due != null) 'due ${_d(n.due)}'].where((x) => x.isNotEmpty).join(' · '))
+    ..writeln([n.solNumber, n.placeShown, if (n.due != null) 'due ${_d(n.due)}'].where((x) => x.isNotEmpty).join(' · '))
     ..writeln();
   for (final f in b.findings) {
     buf.writeln('- ${f.text}${f.quote != null && f.verified ? ': "${f.quote}"' : f.verified ? '' : ' (check this)'}');

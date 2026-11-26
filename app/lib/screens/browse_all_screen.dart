@@ -11,8 +11,8 @@ import '../widgets/skin_widgets.dart';
 import 'routes.dart';
 
 /// Ember's one-liner (no numbers) plus a count code computed: "Mostly nightly office cleaning; 14 close this week".
-String categoryLine(CategoryInfo c, List<Notice> notices, DateTime today) {
-  final closing = notices.where((n) => n.category == c.name && (n.daysLeft(today) ?? -1) >= 0 && n.daysLeft(today)! <= 6).length;
+/// [closing] is [AppState.closingThisWeek] for the category.
+String categoryLine(CategoryInfo c, int closing) {
   final base = c.oneLiner.isNotEmpty ? c.oneLiner : (c.themes.isNotEmpty ? c.themes.map((x) => x.$1).take(2).join(' and ') : '');
   final count = closing > 0 ? '$closing close this week' : '';
   if (base.isEmpty) return count;
@@ -49,7 +49,8 @@ class _BrowseAllScreenState extends State<BrowseAllScreen> {
     final order = groups.keys.toList()..sort((a, b) => _total(groups[b]!, count) - _total(groups[a]!, count));
     // Your lines' group opens first.
     _open ??= order.firstWhere((g) => groups[g]!.any((c) => s.profile.lines.contains(c.name)), orElse: () => order.isEmpty ? '' : order.first);
-    final total = national ? (snap.nationalTotal ?? 0) : snap.notices.length;
+    // Open today: the recounted totals, the same numbers the rows below add up to.
+    final total = national ? (snap.nationalTotal ?? 0) : snap.categories.fold<int>(0, (a, c) => a + c.open);
     final edition = snap.editionPlace;
 
     return Scaffold(
@@ -151,7 +152,7 @@ class _BrowseAllScreenState extends State<BrowseAllScreen> {
   Widget _proRow(AppState s, CategoryInfo c, int n, bool national) {
     final t = context.t;
     final mine = s.profile.lines.contains(c.name);
-    final line = categoryLine(c, s.notices, s.today);
+    final line = categoryLine(c, s.closingThisWeek[c.name] ?? 0);
     return Semantics(
       button: true,
       label: '${c.name}${mine ? ', your line' : ''}: $n open. $line',
@@ -219,8 +220,8 @@ class _BrowseAllScreenState extends State<BrowseAllScreen> {
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text(c.name, style: t.display(18, weight: FontWeight.w700)),
-                          if (!national && categoryLine(c, s.notices, s.today).isNotEmpty)
-                            Text(categoryLine(c, s.notices, s.today), style: t.body(14, color: t.muted)),
+                          if (!national && categoryLine(c, s.closingThisWeek[c.name] ?? 0).isNotEmpty)
+                            Text(categoryLine(c, s.closingThisWeek[c.name] ?? 0), style: t.body(14, color: t.muted)),
                         ]),
                       ),
                       const SizedBox(width: 10),
