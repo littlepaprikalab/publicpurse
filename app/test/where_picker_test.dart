@@ -35,6 +35,8 @@ Future<AppState> _open(WidgetTester tester, Map<String, String> link) async {
 
 Future<void> settle(WidgetTester tester) async {
   for (var i = 0; i < 4; i++) {
+    // The picker waits for the city table, which loaded in real time (runAsync).
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
     await tester.pump(const Duration(milliseconds: 300));
   }
 }

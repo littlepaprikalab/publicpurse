@@ -181,8 +181,16 @@ class _WherePickerState extends State<WherePicker> {
 
   /// Strict: a typed name becomes a place only with its state, picked from the
   /// list or typed with it ("Dayton, OH", "Dayton Ohio"). A city alone is never filled in.
-  void _resolve(String text) {
-    final places = AppScope.read(context).places;
+  Future<void> _resolve(String text) async {
+    final app = AppScope.read(context);
+    // The city table loads in the background at launch: wait for it, don't call a real city a typo.
+    await app.placesReady;
+    if (!mounted) return;
+    final places = app.places;
+    if (places.isEmpty) {
+      setState(() => _note = 'The city list didn\'t load, so a city can\'t be picked right now. Restart the app to try again.');
+      return;
+    }
     final hit = places.resolve(text);
     setState(() {
       _suggestions = const [];
@@ -202,6 +210,15 @@ class _WherePickerState extends State<WherePicker> {
   void _pick(String name) {
     _city.text = name;
     _resolve(name);
+  }
+
+  Future<void> _apply(String typed) async {
+    // Typed but not picked: find it first; if it can't be placed, say so and stay.
+    if (_where == null && typed.isNotEmpty) {
+      await _resolve(typed);
+      if (!mounted || _where == null) return;
+    }
+    Navigator.of(context).pop((_where, _radius));
   }
 
   @override
@@ -288,16 +305,7 @@ class _WherePickerState extends State<WherePicker> {
             icon: Icons.check,
             trailing: null,
             expand: true,
-            onPressed: canApply
-                ? () {
-                    // Typed but not picked: find it first; if it can't be found, say so and stay.
-                    if (_where == null && typed.isNotEmpty) {
-                      _resolve(typed);
-                      if (_where == null) return;
-                    }
-                    Navigator.of(context).pop((_where, _radius));
-                  }
-                : null,
+            onPressed: canApply ? () => _apply(typed) : null,
           ),
         ]),
       ),

@@ -657,7 +657,9 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
   double _cost = 0;
 
   /// Where and how far (null radius = any distance): only from the where control,
-  /// a city with its state. Starts at the business's own city, any distance.
+  /// a city with its state. Until the user picks, it's the business's own city (read
+  /// fresh each build, so a city changed in Settings shows here too), any distance.
+  bool _picked = false;
   Where? _where;
   int? _radius;
   bool _showUnplaced = false;
@@ -674,21 +676,20 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
     final cats = s.snapshot.categories.map((c) => c.name).toList();
     final r = await QueryService(ember: s.ember('Search: ${widget.query}')).parse(widget.query, categories: cats);
     if (!mounted) return;
-    final p = s.profile;
     setState(() {
       _filters = r.filters;
       _source = r.source;
       _cost = r.costUsd;
-      _where = homeWhere(p.city, p.state, p.lat, p.lon);
-      _radius = null;
     });
   }
 
   Future<void> _pickWhere() async {
     final p = AppScope.read(context).profile;
-    final got = await showWherePicker(context, current: _where, radiusMi: _radius, home: homeWhere(p.city, p.state, p.lat, p.lon), allowAny: true);
+    final home = homeWhere(p.city, p.state, p.lat, p.lon);
+    final got = await showWherePicker(context, current: _picked ? _where : home, radiusMi: _picked ? _radius : null, home: home, allowAny: true);
     if (got == null || !mounted) return;
     setState(() {
+      _picked = true;
       _where = got.$1;
       _radius = got.$2;
       _showUnplaced = false;
@@ -713,7 +714,8 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
     // Words become filters about the work; where is only the bar (a city with its state).
     final base = f;
     final open = s.notices.where((n) => (n.daysLeft(today) ?? 0) >= 0 && base.matches(n, now: today)).toList();
-    final w = _where, r = _radius;
+    final w = _picked ? _where : homeWhere(s.profile.city, s.profile.state, s.profile.lat, s.profile.lon);
+    final r = _picked ? _radius : null;
     var unplaced = 0, beyond = 0;
     List<Notice> results;
     if (w != null && r != null) {

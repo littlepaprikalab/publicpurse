@@ -1,5 +1,5 @@
-// Setup finds a business's city anywhere in the US, offline, and asks for the
-// state when the name alone is ambiguous.
+// Setup finds a business's city anywhere in the US, offline. A city counts only
+// with its state; a name alone (even one only one state has) asks for it.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:public_purse/main.dart';
 import 'package:public_purse/screens/routes.dart';
@@ -91,6 +91,33 @@ void main() {
     await tester.enterText(city, 'Austin, TX');
     await finish();
     expect((s.profile.city, s.profile.state, s.profile.hasPlace, s.profile.setupDone), ('Austin', 'TX', true, true));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a city the list doesn\'t have stops Finish once, then can be kept as typed', (tester) async {
+    tester.view.physicalSize = const Size(390 * 3, 1600 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final s = (await tester.runAsync(_state))!;
+    await tester.pumpWidget(PublicPurseApp(state: s, link: const DebugLink(params: {'screen': 'setup', 'skin': 'pro', 'data': 'demo'})));
+    await tester.pump(const Duration(milliseconds: 300));
+    final city = find.byWidgetPredicate((w) => w is TextField && w.decoration?.hintText == 'City, ST');
+
+    Future<void> finish() async {
+      await tester.tap(find.text('Show my opportunities'));
+      for (var i = 0; i < 3; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+    }
+
+    await tester.enterText(city, 'Smallville, KS');
+    await finish();
+    expect(find.textContaining('We couldn\'t find "Smallville, KS"'), findsOneWidget);
+    expect(find.textContaining('tap the button again to keep "Smallville, KS"'), findsOneWidget);
+    expect(s.profile.setupDone, isFalse);
+    await finish();
+    expect((s.profile.city, s.profile.state, s.profile.hasPlace, s.profile.setupDone), ('Smallville', 'KS', false, true));
     expect(tester.takeException(), isNull);
   });
 }

@@ -95,7 +95,7 @@ class _BriefScreenState extends State<BriefScreen> {
       if (attachments == null || cancel.isCanceled) throw EmberException('Canceled', canceled: true);
       final b = await BriefService(ember: ember, sam: s.sam, samPublic: s.samPublic).run(
         n,
-        profile: s.profile.toPromptText(),
+        profile: s.profile.toPromptText(milesToWork: distanceTo(n, s.profile)),
         today: s.today,
         cancel: cancel,
         progress: progress,

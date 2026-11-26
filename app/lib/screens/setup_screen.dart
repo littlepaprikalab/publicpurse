@@ -36,8 +36,15 @@ class _SetupScreenState extends State<SetupScreen> {
   late final TextEditingController _name;
   late final TextEditingController _largest;
   final _cityFocus = FocusNode();
+  final _cityKey = GlobalKey();
   String? _cityNote;
   bool _init = false;
+
+  /// Finish is checking the city (the button shows it's busy; a second tap waits).
+  bool _saving = false;
+
+  /// A city the list doesn't have, that the user chose to keep anyway (second tap).
+  String? _keepUnplaced;
 
   @override
   void didChangeDependencies() {
@@ -96,7 +103,7 @@ class _SetupScreenState extends State<SetupScreen> {
         _p = _p.copyWith(city: parts.first.trim(), state: parts.length > 1 ? parts[1].trim().toUpperCase() : '', clearPlace: true);
         _cityNote = places.isEmpty
             ? 'The city list didn\'t load, so distances won\'t show. Restart the app to try again.'
-            : '${places.unplacedNote(text, prefer: app.snapshot.editionState)} Until then, distances won\'t show.';
+            : places.unplacedNote(text, prefer: app.snapshot.editionState);
       } else {
         final (name, lat, lon) = hit;
         final i = name.lastIndexOf(', ');
@@ -110,13 +117,29 @@ class _SetupScreenState extends State<SetupScreen> {
   Future<void> _finish({bool skip = false}) async {
     final state = AppScope.read(context);
     if (!skip) {
+      if (_saving) return;
+      setState(() => _saving = true);
       // Wait for the typed city to be placed: saving first would drop it.
       await _resolveCity();
       if (!mounted) return;
-      // Strict: a typed city that still needs its state stays on screen with its note,
-      // rather than saving a city that can never be on the map. (If the city list
-      // itself failed to load, there's nothing to check against, so it saves.)
-      if (_city.text.trim().isNotEmpty && !_p.hasPlace && !state.places.isEmpty) return;
+      setState(() => _saving = false);
+      final text = _city.text.trim();
+      if (text.isNotEmpty && !_p.hasPlace && !state.places.isEmpty) {
+        // Strict: a city the list has, typed without its state, always stays here to
+        // be fixed. One the list doesn't have can be kept as typed on a second tap
+        // (no map position), so a missing town never blocks setting up.
+        final needsState = !text.contains(',') && state.places.statesNamed(text) > 0;
+        if (needsState || _keepUnplaced != text) {
+          setState(() {
+            if (!needsState) {
+              _keepUnplaced = text;
+              _cityNote = '$_cityNote Or tap ${widget.editing ? 'Save' : 'the button'} again to keep "$text" without a map position.';
+            }
+          });
+          _showCityNote();
+          return;
+        }
+      }
       final largest = int.tryParse(_largest.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? _p.largestJobUsd;
       _p = _p.copyWith(business: _business.text.trim(), name: _name.text.trim(), largestJobUsd: largest);
     }
@@ -127,6 +150,14 @@ class _SetupScreenState extends State<SetupScreen> {
     } else if (Navigator.of(context).canPop()) {
       Navigator.of(context).pop();
     }
+  }
+
+  /// Brings the city field and its note into view, focused, so a blocked Finish is
+  /// never silent (the note is also a live region for screen readers).
+  void _showCityNote() {
+    final c = _cityKey.currentContext;
+    if (c != null) Scrollable.ensureVisible(c, duration: reduceMotion(context) ? Duration.zero : const Duration(milliseconds: 250), alignment: 0.2);
+    _cityFocus.requestFocus();
   }
 
   Future<void> _more() async {
@@ -195,8 +226,8 @@ class _SetupScreenState extends State<SetupScreen> {
       t.isPro ? const NumberedHeading(2, 'Where') : Text('Where?', style: t.display(24)),
       const SizedBox(height: 12),
       if (t.isPro) ...[Text('BUSINESS LOCATION', style: t.label()), const SizedBox(height: 8)],
-      _cityField(),
-      if (_cityNote != null) ...[const SizedBox(height: 8), AmberNote(_cityNote!)],
+      KeyedSubtree(key: _cityKey, child: _cityField()),
+      if (_cityNote != null) ...[const SizedBox(height: 8), Semantics(liveRegion: true, child: AmberNote(_cityNote!))],
       const SizedBox(height: 12),
       Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
         if (t.isPro) Text('TRAVEL UP TO', style: t.label()),
@@ -245,13 +276,13 @@ class _SetupScreenState extends State<SetupScreen> {
                 SkinButton(label: 'Skip, just browse', kind: ButtonKind.quiet, onPressed: () => _finish(skip: true)),
                 const SizedBox(width: 16),
               ],
-              Expanded(child: SkinButton(label: widget.editing ? 'Save' : 'Show my opportunities', onPressed: _finish, height: 52)),
+              Expanded(child: SkinButton(label: widget.editing ? 'Save' : 'Show my opportunities', onPressed: _finish, busy: _saving, height: 52)),
             ]),
           )
         : Padding(
             padding: EdgeInsets.fromLTRB(20, 12, 20, 12 + bottom),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              SkinButton(label: widget.editing ? 'Save' : 'Show me what I can win', expand: true, onPressed: _finish, height: 64),
+              SkinButton(label: widget.editing ? 'Save' : 'Show me what I can win', expand: true, onPressed: _finish, busy: _saving, height: 64),
               if (!widget.editing) ...[
                 const SizedBox(height: 8),
                 SkinButton(label: 'Skip, just browse', kind: ButtonKind.quiet, onPressed: () => _finish(skip: true)),

@@ -5,6 +5,7 @@ import '../models/notice.dart';
 import '../services/ask_service.dart';
 import '../services/attachments.dart';
 import '../services/ember_client.dart';
+import '../services/insights.dart';
 import '../state/app_scope.dart';
 import '../state/app_state.dart';
 import '../theme/skin.dart';
@@ -136,7 +137,7 @@ class _AskSheetState extends State<AskSheet> {
       setState(() => _pendingNote = files == 0
           ? 'Ember is reading the notice · $cost'
           : 'Ember is reading the notice and $files attachment${files == 1 ? '' : 's'} · $cost');
-      final turn = await AskService(ember).ask(n, question, profile: s.profile.toPromptText(), now: DateTime.now(), cancel: cancel, attachments: attachments);
+      final turn = await AskService(ember).ask(n, question, profile: s.profile.toPromptText(milesToWork: distanceTo(n, s.profile)), now: DateTime.now(), cancel: cancel, attachments: attachments);
       if (!mounted) return;
       setState(() => _turns = [..._turns, turn]);
       _persist();

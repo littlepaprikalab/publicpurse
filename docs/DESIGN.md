@@ -117,6 +117,9 @@ an occasional pencil note; Fun: stickers and chunky cards).
   "Use my business's city", 25 / 50 / 100 mi (plus Any on search), and a button that says what it will apply.
   A place always carries its state, picked from the list or typed with it; a name alone is never filled in, even when
   only one state has it. Set up and the picker say so in amber ("Kalamazoo" needs its state: pick "Kalamazoo, MI").
+  A Finish that can't go ahead never fails silently: the field and its note scroll into view, take focus and are
+  read out (a live region). The Fun Explore mock's search placeholder ("Ask: cleaning near me, no clearance") is
+  deliberately "Ask: easy cleaning, no clearance" now: the search box reads the work, never a place.
 - With a radius, notices farther out and notices that don't say where the work is are counted under the bar,
   each with a one-tap way to include them ("34 more beyond 50 mi · Any distance", "12 don't say where · Show them too").
 

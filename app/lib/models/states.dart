@@ -9,6 +9,7 @@ const kStateNames = {
   'CT': 'Connecticut',
   'DE': 'Delaware',
   'DC': 'District of Columbia',
+  'PR': 'Puerto Rico',
   'FL': 'Florida',
   'GA': 'Georgia',
   'HI': 'Hawaii',

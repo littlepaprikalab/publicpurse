@@ -125,12 +125,22 @@ class AppState extends ChangeNotifier {
         } catch (_) {
           places = Places.empty;
         }
+        // A city saved with its state but no map position (the table hadn't loaded, or
+        // failed, when it was set up): place it now.
+        final p = profile;
+        if (!p.hasPlace && p.city.isNotEmpty && p.state.isNotEmpty) {
+          final hit = places.lookup(p.city, p.state);
+          if (hit != null) {
+            await setProfile(p.copyWith(lat: hit.$2, lon: hit.$3));
+            return;
+          }
+        }
         notifyListeners(); // screens that suggest or place cities can now
       }();
   Future<void>? _placesLoading;
 
   /// Done when the city table is loaded (at once if it was never asked for).
-  /// Search waits on it, so "near Austin" is placed even right after launch.
+  /// Set up and the where picker wait on it, so a real city typed right after launch isn't refused.
   Future<void> get placesReady => _placesLoading ?? Future<void>.value();
 
   void _loadMemory() {
@@ -383,7 +393,7 @@ class AppState extends ChangeNotifier {
 
   void cacheBrief(Notice n, Brief b) => _write('${LocalStore.briefPrefix}${n.id}', {'hash': briefHash(n), 'brief': b.toJson()});
 
-  String briefHash(Notice n) => fnv('${n.posted}|${n.due}|${n.description}|${profile.toPromptText()}');
+  String briefHash(Notice n) => fnv('${n.posted}|${n.due}|${n.description}|${profile.toPromptText(milesToWork: ins.distanceTo(n, profile))}');
 
   /// Questions and answers for one notice, oldest first.
   final Map<String, List<AskTurn>> _askCache = {};

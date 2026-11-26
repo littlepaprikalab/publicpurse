@@ -35,6 +35,7 @@ class Places {
   bool get isEmpty => _byKey.isEmpty;
 
   /// Lowercase letters and digits, single spaces, "st" -> "saint", "ft" -> "fort";
+  /// accents folded ("Cañon" = "Canon"), apostrophes dropped ("O'Fallon" = "OFallon");
   /// the "|" between city and state is kept. One pass per name: 32,000 at startup.
   static String _norm(String s) {
     final words = <String>[];
@@ -47,15 +48,22 @@ class Places {
       w.clear();
     }
 
-    for (final c in s.toLowerCase().codeUnits) {
+    for (final c in s.toLowerCase().runes) {
       if ((c >= 97 && c <= 122) || (c >= 48 && c <= 57)) {
         w.writeCharCode(c);
       } else if (c == 124) {
         endWord();
         out.add(words.join(' '));
         words.clear();
+      } else if (c == 39 || c == 0x2019 || c == 0x2018 || c == 0x2bb || c == 96 || (c >= 0x300 && c <= 0x36f)) {
+        // apostrophes and combining accents: part of the word, not a break
       } else {
-        endWord();
+        final f = _fold[c];
+        if (f != null) {
+          w.write(f);
+        } else {
+          endWord();
+        }
       }
     }
     endWord();
@@ -63,15 +71,41 @@ class Places {
     return out.join('|');
   }
 
+  /// Accented letter -> plain letters, generated from Unicode's decompositions
+  /// (Latin-1 and Latin Extended-A/B), the same folding the pipeline uses.
+  static final Map<int, String> _fold = () {
+    const from = 'ÀÁÂÃÄÅÇÈÉÊËÌÍÎÏÑÒÓÔÕÖØÙÚÛÜÝàáâãäåçèéêëìíîïðñòóôõöøùúûüýÿĀāĂăĄąĆćĈĉĊċČčĎďĐđĒēĔĕĖėĘęĚěĜĝĞğĠġĢģĤĥĨĩĪīĬĭĮįİıĲĳĴĵĶķĹĺĻļĽľĿŀŁłŃńŅņŇňŌōŎŏŐőŔŕŖŗŘřŚśŜŝŞşŠšŢţŤťŨũŪūŬŭŮůŰűŲųŴŵŶŷŸŹźŻżŽžſƠơƯưǄǅǆǇǈǉǊǋǌǍǎǏǐǑǒǓǔǕǖǗǘǙǚǛǜǞǟǠǡǦǧǨǩǪǫǬǭǰǱǲǳǴǵǸǹǺǻȀȁȂȃȄȅȆȇȈȉȊȋȌȍȎȏȐȑȒȓȔȕȖȗȘșȚțȞȟȦȧȨȩȪȫȬȭȮȯȰȱȲȳ';
+    const to = 'aaaaaaceeeeiiiinoooooouuuuyaaaaaaceeeeiiiidnoooooouuuuyyaaaaaaccccccccddddeeeeeeeeeegggggggghhiiiiiiiiiiiijjkkllllllllllnnnnnnoooooorrrrrrssssssssttttuuuuuuuuuuuuwwyyyzzzzzzsoouudddlllnnnaaiioouuuuuuuuuuaaaaggkkoooojdddggnnaaaaaaeeeeiiiioooorrrruuuusstthhaaeeooooooooyy';
+    final m = <int, String>{};
+    final f = from.runes.toList(), t = to.runes.toList();
+    for (var i = 0; i < f.length; i++) {
+      m[f[i]] = String.fromCharCode(t[i]);
+    }
+    m.addAll({0xe6: 'ae', 0xc6: 'ae', 0xdf: 'ss', 0xfe: 'th', 0x153: 'oe', 0x152: 'oe'});
+    return m;
+  }();
+
+  /// "Dayton, OH" / "Dayton, Ohio" / "Washington, D.C." / "Dayton, OH, USA" -> ("Dayton", "OH").
+  /// The state is the first part after the city, as a code or a full name.
   static (String, String) _split(String city, String state) {
     var c = city.trim(), s = state.trim();
     if (s.isEmpty && c.contains(',')) {
-      final parts = c.split(',');
-      c = parts.first.trim();
-      s = parts.sublist(1).join(',').trim();
+      final parts = [for (final p in c.split(',')) if (p.trim().isNotEmpty) p.trim()];
+      c = parts.isEmpty ? '' : parts.first;
+      s = parts.length > 1 ? parts[1] : '';
     }
-    return (c, s.toUpperCase());
+    return (c, _code(s));
   }
+
+  /// "OH", "oh", "Ohio", "D.C." -> "OH"/"DC"; a partial or unknown state stays as typed (uppercased).
+  static String _code(String s) {
+    final t = s.replaceAll('.', '').trim();
+    if (t.length <= 2) return t.toUpperCase();
+    return stateCode(t) ?? t.toUpperCase();
+  }
+
+  /// [typed] without trailing punctuation, as [resolve] reads it.
+  static String _clean(String typed) => typed.trim().replaceAll(RegExp(r'[.,;:!?\s]+$'), '');
 
   /// "San Antonio, TX" or ("San Antonio", "TX") -> (display name, lat, lon).
   /// Strict: a city without its state is never placed, even when only one state
@@ -107,7 +141,7 @@ class Places {
   /// A place typed with its state: "Dayton, OH", "Dayton OH", "dayton ohio".
   /// A city alone, or a state alone, isn't a place. Returns ("Dayton, OH", lat, lon).
   (String, double, double)? resolve(String phrase) {
-    final p = phrase.trim().replaceAll(RegExp(r'[.,;:!?]+$'), '');
+    final p = _clean(phrase);
     if (p.isEmpty) return null;
     (String, double, double)? done((String, double, double)? hit) => hit == null ? null : (hit.$1.replaceFirst('|', ', '), hit.$2, hit.$3);
     if (p.contains(',')) return done(lookup(p));
@@ -128,11 +162,11 @@ class Places {
   /// What to tell someone whose typed city wasn't placed: it needs its state
   /// (naming the one place, or how many states share the name), or it wasn't found.
   String unplacedNote(String typed, {String prefer = ''}) {
-    final name = typed.split(',').first.trim();
+    final text = _clean(typed);
+    final name = text.split(',').first.trim();
     final all = _byCity[_norm(name)] ?? const <String>[];
-    final hasState = typed.contains(',') || all.isEmpty;
-    if (hasState || all.isEmpty) {
-      return 'We couldn\'t find "${typed.trim()}". Check the spelling, or try a nearby city with its state, like "Dayton, OH".';
+    if (text.contains(',') || all.isEmpty) {
+      return 'We couldn\'t find "$text". Check the spelling, or try a nearby city with its state, like "Dayton, OH".';
     }
     if (all.length == 1) {
       return '"$name" needs its state: pick "${_byKey[all.single]!.$1.replaceFirst('|', ', ')}" from the list, or type it that way.';
@@ -145,7 +179,7 @@ class Places {
 /// "ohio" -> "OH", "washington dc" -> "DC"; null when it isn't a state name.
 String? stateCode(String name) {
   final n = name.trim().toLowerCase().replaceAll(RegExp(r'[.,]'), '').replaceAll(RegExp(r'\s+'), ' ');
-  if (n == 'washington dc' || n == 'dc') return 'DC';
+  if (n == 'washington dc' || n == 'dc' || n == 'district of columbia') return 'DC';
   return _codeByName[n];
 }
 

@@ -182,10 +182,14 @@ class Profile {
   }
 
   /// What Ember gets about the business when writing a brief or an answer.
-  String toPromptText() {
+  /// The profile for Ember. The location goes in only when it's on the map, and the
+  /// distance to a notice's place of work is computed by the app ([milesToWork]),
+  /// so Ember never has to estimate one.
+  String toPromptText({double? milesToWork}) {
     final b = StringBuffer();
     b.writeln('Business: ${business.isEmpty ? 'a small business' : business}');
-    if (place.isNotEmpty) b.writeln('Location: $place; will travel up to $radiusMi miles');
+    if (hasPlace && place.isNotEmpty) b.writeln('Location: $place; will travel up to $radiusMi miles');
+    if (milesToWork != null) b.writeln('Distance to this notice\'s place of work: about ${milesToWork.round()} miles (computed by the app)');
     if (lines.isNotEmpty) b.writeln('Lines of work: ${(lines.toList()..sort()).join(', ')}');
     b.writeln('Certifications: ${certs.isEmpty ? 'none listed' : certs.map((c) => c.label).join(', ')}');
     if (largestJobUsd > 0) b.writeln('Largest current job: about ${usdShort(largestJobUsd.toDouble())} a year');
