@@ -1,321 +1,641 @@
-import '../ui.dart';
+import 'dart:math' as math;
 
 import '../models/filters.dart';
 import '../models/notice.dart';
+import '../models/profile.dart';
+import '../services/insights.dart';
+import '../services/query_service.dart';
+import '../state/app_scope.dart';
 import '../state/app_state.dart';
-import '../widgets/notice_card.dart';
-import 'notice_screen.dart';
-
-/// Shelves that answer "what's available?" without a search.
-class Shelf {
-  const Shelf(this.title, this.subtitle, this.filters, this.icon);
-
-  final String title;
-  final String subtitle;
-  final Filters filters;
-  final IconData icon;
-}
-
-const shelves = [
-  Shelf('Easy wins', 'Newcomer-friendly, no clearance', Filters(newcomerMin: 4, noClearance: true), Icons.emoji_events_outlined),
-  Shelf('Closing soon', 'Due within 14 days', Filters(dueWithinDays: 14), Icons.timer_outlined),
-  Shelf('Get on the radar', 'Sources sought: a short reply comes first', Filters(stage: 'Sources sought'), Icons.campaign_outlined),
-];
+import '../theme/skin.dart';
+import '../ui.dart';
+import '../widgets/format.dart';
+import '../widgets/notice_tiles.dart';
+import '../widgets/pencil.dart';
+import '../widgets/shell.dart';
+import '../widgets/skin_widgets.dart';
+import 'routes.dart';
 
 class ExploreScreen extends StatefulWidget {
-  const ExploreScreen({super.key, required this.state});
-
-  final AppState state;
+  const ExploreScreen({super.key});
 
   @override
   State<ExploreScreen> createState() => _ExploreScreenState();
 }
 
 class _ExploreScreenState extends State<ExploreScreen> {
-  final _ctrl = TextEditingController();
-
-  static const _examples = [
-    'cleaning near San Antonio, no clearance',
-    'easy wins in Texas',
-    'HVAC in Oklahoma',
-  ];
+  final _search = TextEditingController();
 
   @override
   void dispose() {
-    _ctrl.dispose();
+    _search.dispose();
     super.dispose();
   }
 
-  void _ask([String? text]) {
-    final t = (text ?? _ctrl.text).trim();
-    if (t.isEmpty) return;
-    _ctrl.text = t;
+  void _runSearch([String? text]) {
+    final q = (text ?? _search.text).trim();
+    if (q.isEmpty) return;
     FocusScope.of(context).unfocus();
-    widget.state.ask(t);
+    Navigator.of(context).push(page(SearchResultsScreen(query: q)));
   }
 
-  void _open(Notice n) {
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => NoticeScreen(state: widget.state, notice: n)));
-  }
-
-  void _clear() {
-    _ctrl.clear();
-    widget.state.clearAll();
-  }
+  void _list(String title, List<Notice> notices, {String? note}) =>
+      Navigator.of(context).push(page(NoticeListScreen(title: title, notices: notices, note: note)));
 
   @override
   Widget build(BuildContext context) {
-    final s = widget.state;
-    return ListenableBuilder(
-      listenable: s,
-      builder: (context, _) {
-        return Scaffold(
-          appBar: AppBar(
-            title: const Text('Public Purse'),
-            leading: s.browsing
-                ? null
-                : IconButton(icon: const Icon(Icons.arrow_back), tooltip: 'Back to browse', onPressed: _clear),
-            actions: [
-              if (s.usingDemoData)
-                const Padding(
-                  padding: EdgeInsets.only(right: 12),
-                  child: Chip(label: Text('Demo data'), visualDensity: VisualDensity.compact),
-                ),
-            ],
-          ),
-          body: s.loading
-              ? const Center(child: CircularProgressIndicator())
-              : RefreshIndicator(
-                  onRefresh: s.loadNotices,
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                    children: [
-                      _searchField(s),
-                      if (s.error != null) ...[
-                        const SizedBox(height: 8),
-                        Text(s.error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-                      ],
-                      const SizedBox(height: 8),
-                      if (s.browsing) ..._browse(context, s) else ..._results(context, s),
-                    ],
-                  ),
-                ),
-        );
-      },
-    );
-  }
-
-  Widget _searchField(AppState s) {
-    return TextField(
-      controller: _ctrl,
-      textInputAction: TextInputAction.search,
-      onSubmitted: (_) => _ask(),
-      decoration: InputDecoration(
-        hintText: 'Search in plain English (optional)',
-        prefixIcon: const Icon(Icons.search),
-        border: const OutlineInputBorder(),
-        suffixIcon: s.parsing
-            ? const Padding(
-                padding: EdgeInsets.all(14),
-                child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
-              )
-            : IconButton(icon: const Icon(Icons.arrow_forward), tooltip: 'Search', onPressed: () => _ask()),
+    final t = context.t;
+    final s = AppScope.of(context);
+    if (s.loading && s.notices.isEmpty) return Scaffold(backgroundColor: t.isPro ? t.surface : t.bg, body: const SafeArea(child: Skeleton()));
+    final today = s.today;
+    final fits = goodFits(s.notices, s.profile, today);
+    final sh = shelves(s.notices, s.profile, today);
+    return Scaffold(
+      backgroundColor: t.isPro ? t.surface : t.bg,
+      body: RefreshIndicator(
+        onRefresh: s.loadData,
+        child: ListView(
+          padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top, bottom: listBottom(context)),
+          children: [
+            MaxWidth(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: t.isPro ? _pro(s, fits, sh, today) : _fun(s, fits, sh, today),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  // ---------- Browse: no search term needed ----------
+  // ---------------------------------------------------------------- Pro
 
-  List<Widget> _browse(BuildContext context, AppState s) {
-    final theme = Theme.of(context);
+  Widget _pro(AppState s, List<Notice> fits, Shelves sh, DateTime today) {
+    final t = context.t;
+    final shell = ShellController.maybeOf(context);
+    final snap = s.snapshot;
+    final edition = (snap.editionName.isEmpty ? 'Texas' : snap.editionName).toUpperCase();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const SizedBox(height: 12),
+      Row(children: [
+        Icon(Icons.shopping_basket_outlined, size: 16, color: t.accentDark),
+        const SizedBox(width: 8),
+        Expanded(child: Text('THE MORNING BULLETIN', style: t.label(color: t.primary).copyWith(letterSpacing: 1.8))),
+        SquareIconButton(icon: Icons.notifications_none, label: 'Alerts', badge: s.unreadAlerts, onTap: () => shell?.goTo(AppTab.saved)),
+      ]),
+      const SizedBox(height: 4),
+      Semantics(header: true, child: Text('Public Purse', textAlign: TextAlign.center, style: t.display(44, height: 1.05))),
+      const SizedBox(height: 8),
+      Container(height: 4, decoration: BoxDecoration(border: Border(top: BorderSide(color: t.primary, width: 2), bottom: BorderSide(color: t.primary)))),
+      const SizedBox(height: 6),
+      Row(children: [
+        Expanded(child: Text('$edition EDITION', style: t.label(size: 11).copyWith(letterSpacing: 1.4))),
+        if (s.usingDemo) ...[const Tag('Demo data', mono: true), const SizedBox(width: 8)],
+        Text(dateLong(snap.dataDate).toUpperCase(), style: t.label(size: 11).copyWith(letterSpacing: 1.4)),
+      ]),
+      const SizedBox(height: 6),
+      Container(height: 1, color: t.primary),
+      if (s.dataAgeDays > 2) ...[
+        const SizedBox(height: 10),
+        AmberNote('This data is from ${dateShort(snap.dataDate)}, ${s.dataAgeDays} days ago. Deadlines may have moved; check SAM.gov before you act.'),
+      ],
+      if (s.loadError != null) ...[const SizedBox(height: 10), AmberNote(s.loadError!)],
+      const SizedBox(height: 18),
+      Text("TODAY'S LEAD", style: t.label(color: t.accentDark)),
+      const SizedBox(height: 10),
+      if (fits.isEmpty) _nothingFits(s, today) else ..._lead(s, fits, today),
+      const SizedBox(height: 22),
+      Text('BY THE NUMBERS', style: t.label()),
+      const SizedBox(height: 6),
+      Container(
+        decoration: BoxDecoration(border: Border(top: BorderSide(color: t.primary, width: 2), bottom: BorderSide(color: t.line))),
+        child: IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _number(sh.newcomer.length, 'Newcomer-friendly', () => _list('Newcomer-friendly', sh.newcomer, note: 'Newcomer score 4 or 5 and no clearance needed.')),
+            Container(width: 1, color: t.line),
+            _number(sh.dueSoon.length, 'Due within 14 days', () => _list('Due within 14 days', sh.dueSoon)),
+            Container(width: 1, color: t.line),
+            _number(sh.sourcesSought.length, 'Sources sought: reply, no bid', () => _list('Sources sought', sh.sourcesSought, note: 'Sources sought: the agency is asking who could do the work. You reply; there is no bid yet.')),
+          ]),
+        ),
+      ),
+      const SizedBox(height: 20),
+      _searchField(),
+      const SizedBox(height: 22),
+      _linesTable(s),
+    ]);
+  }
+
+  List<Widget> _lead(AppState s, List<Notice> fits, DateTime today) {
+    final t = context.t;
+    final first = fits.first;
     return [
-      Wrap(
-        spacing: 8,
-        runSpacing: 4,
-        children: [for (final e in _examples) ActionChip(label: Text(e), onPressed: () => _ask(e))],
+      Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 10, right: 22, top: 6, bottom: 4),
+          child: PencilCircle(child: Text('${fits.length}', style: t.display(fits.length > 99 ? 64 : 96, height: 0.9))),
+        ),
+        Expanded(child: Text(fits.length == 1 ? 'notice worth your evening' : 'notices worth your evening', style: t.display(28, height: 1.08))),
+      ]),
+      const SizedBox(height: 10),
+      Text.rich(TextSpan(children: [
+        TextSpan(text: 'BY EMBER', style: t.body(12, weight: FontWeight.w700).copyWith(letterSpacing: 1)),
+        TextSpan(text: ' · overnight desk · read ${commas(s.snapshot.readCount)} notices', style: t.body(12, color: t.muted)),
+      ])),
+      const SizedBox(height: 8),
+      HandNote(leadNote(first, today)),
+      const SizedBox(height: 14),
+      Wrap(spacing: 16, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        SkinButton(label: 'Review the ${fits.length}', onPressed: () => _list(fits.length == 1 ? 'Your good fit' : 'Your ${fits.length} good fits', fits, note: matchingRulesShort(s.profile))),
+        SkinButton(label: 'How matching works', kind: ButtonKind.quiet, onPressed: () => showMatchingRules(context)),
+      ]),
+    ];
+  }
+
+  Widget _nothingFits(AppState s, DateTime today) {
+    final t = context.t;
+    final hint = bestChange(s.notices, s.profile, today);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Nothing fits today', style: t.isPro ? t.display(30) : t.display(34)),
+      const SizedBox(height: 8),
+      Text(
+        hint == null
+            ? 'No open notice matches your lines of work, your radius and your certifications right now. Browse all lines below.'
+            : 'The change that would help most: ${hint.$1}.',
+        style: t.body(16, color: t.muted),
       ),
       const SizedBox(height: 12),
-      Text('${s.notices.length} open notices', style: theme.textTheme.bodySmall),
-      for (final shelf in shelves) _shelf(context, s, shelf),
-      const SizedBox(height: 16),
-      Text('Browse by type of work', style: theme.textTheme.titleMedium),
-      const SizedBox(height: 8),
-      GridView.count(
-        crossAxisCount: 2,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        mainAxisSpacing: 8,
-        crossAxisSpacing: 8,
-        childAspectRatio: 2.4,
-        children: [
-          for (final c in s.categories)
-            _CategoryTile(
-              name: c,
-              count: s.count(Filters(category: c)),
-              onTap: () => s.setFilters(Filters(category: c)),
-            ),
-        ],
-      ),
-    ];
+      Wrap(spacing: 12, runSpacing: 8, children: [
+        SkinButton(label: 'Edit what you do', onPressed: () => ShellController.maybeOf(context)?.goTo(AppTab.settings)),
+        SkinButton(label: 'How matching works', kind: ButtonKind.quiet, onPressed: () => showMatchingRules(context)),
+      ]),
+    ]);
   }
 
-  Widget _shelf(BuildContext context, AppState s, Shelf shelf) {
-    final items = s.shelf(shelf.filters);
-    final total = s.count(shelf.filters);
-    if (items.isEmpty) return const SizedBox.shrink();
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(shelf.icon, size: 20, color: theme.colorScheme.primary),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(shelf.title, style: theme.textTheme.titleMedium),
-                    Text(shelf.subtitle, style: theme.textTheme.bodySmall),
-                  ],
-                ),
-              ),
-              TextButton(onPressed: () => s.setFilters(shelf.filters), child: Text('See all $total')),
-            ],
+  Widget _number(int n, String label, VoidCallback onTap) {
+    final t = context.t;
+    return Expanded(
+      child: Semantics(
+        button: true,
+        label: '$n $label',
+        excludeSemantics: true,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 10, 8, 12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(commas(n), style: t.display(30)),
+              const SizedBox(height: 2),
+              Text(label, style: t.body(12, color: t.muted, height: 1.3)),
+            ]),
           ),
-          const SizedBox(height: 6),
-          SizedBox(
-            height: 150,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: items.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (context, i) => SizedBox(
-                width: 240,
-                child: NoticeCard(notice: items[i], compact: true, onTap: () => _open(items[i])),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 
-  // ---------- Results: after a search, tile, shelf or heatmap tap ----------
-
-  List<Widget> _results(BuildContext context, AppState s) {
-    final theme = Theme.of(context);
-    final results = s.results;
-    final f = s.filters;
-
-    final chips = <Widget>[
-      if (f.category != null) _chip('Work: ${f.category}', () => s.setFilters(f.copyWith(category: null), keepQuery: true)),
-      if (f.state != null) _chip('State: ${f.state}', () => s.setFilters(f.copyWith(state: null), keepQuery: true)),
-      if ((f.near ?? '').isNotEmpty) _chip('Near ${f.near}', () => s.setFilters(f.copyWith(near: null), keepQuery: true)),
-      if (f.stage != null) _chip(f.stage!, () => s.setFilters(f.copyWith(stage: null), keepQuery: true)),
-      if (f.noClearance) _chip('No clearance', () => s.setFilters(f.copyWith(noClearance: false), keepQuery: true)),
-      if (f.newcomerMin > 0) _chip('Newcomer ${f.newcomerMin}+', () => s.setFilters(f.copyWith(newcomerMin: 0), keepQuery: true)),
-      if (f.dueWithinDays > 0) _chip('Due within ${f.dueWithinDays} days', () => s.setFilters(f.copyWith(dueWithinDays: 0), keepQuery: true)),
-    ];
-
-    final source = s.querySource;
-    String? sourceLine;
-    if (s.lastQuery != null && source != null) {
-      sourceLine = source == 'Ember'
-          ? 'Ember turned "${s.lastQuery}" into these filters:'
-          : 'Matched "${s.lastQuery}" by $source. Add an Ember key in Settings for smarter search.';
-    }
-
-    return [
-      if (sourceLine != null) Text(sourceLine, style: theme.textTheme.bodySmall),
-      if (chips.isNotEmpty) Wrap(spacing: 6, runSpacing: 4, children: chips),
-      if (f.category != null && f.state == null) _stateChips(context, s),
-      const SizedBox(height: 4),
-      Row(
-        children: [
-          Expanded(child: Text('${results.length} of ${s.notices.length} notices', style: theme.textTheme.bodySmall)),
-          PopupMenuButton<SortMode>(
-            initialValue: s.sortMode,
-            onSelected: s.setSort,
-            itemBuilder: (_) => [for (final m in SortMode.values) PopupMenuItem(value: m, child: Text(m.label))],
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [const Icon(Icons.sort, size: 18), const SizedBox(width: 4), Text(s.sortMode.label)],
-              ),
-            ),
-          ),
-        ],
+  Widget _searchField() {
+    final t = context.t;
+    return TextField(
+      controller: _search,
+      textInputAction: TextInputAction.search,
+      onSubmitted: (_) => _runSearch(),
+      style: t.body(16),
+      decoration: InputDecoration(
+        hintText: t.isPro ? 'Search in plain English: cleaning near me, no clearance' : 'Ask: cleaning near me, no clearance',
+        prefixIcon: Icon(Icons.search, color: t.isPro ? t.muted : t.ink),
+        suffixIcon: IconButton(icon: Icon(Icons.arrow_forward, color: t.isPro ? t.primary : t.ink), tooltip: 'Search', onPressed: _runSearch),
       ),
-      if (results.isEmpty)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 32),
-          child: Center(child: Text('No matches. Remove a filter above.', style: theme.textTheme.bodyMedium)),
-        ),
-      for (final n in results) NoticeCard(notice: n, onTap: () => _open(n)),
-    ];
+    );
   }
 
-  Widget _chip(String label, VoidCallback onDeleted) =>
-      InputChip(label: Text(label), onDeleted: onDeleted, visualDensity: VisualDensity.compact);
+  /// Your lines first, then the busiest others; up to 6 rows.
+  List<CategoryInfo> _lines(AppState s) {
+    final cats = s.snapshot.categories.where((c) => c.name != 'Unclear').toList();
+    final mine = cats.where((c) => s.profile.lines.contains(c.name)).toList()..sort((a, b) => b.open - a.open);
+    final rest = cats.where((c) => !s.profile.lines.contains(c.name) && c.open > 0).toList()..sort((a, b) => b.open - a.open);
+    return [...mine, ...rest].take(math.max(6, mine.length)).toList();
+  }
 
-  /// After picking a type of work, show where it is: TX 9 · OK 3.
-  Widget _stateChips(BuildContext context, AppState s) {
-    final f = s.filters;
-    final counts = <String, int>{};
-    for (final n in s.notices) {
-      if (n.state.isNotEmpty && f.copyWith(state: null).matches(n)) {
-        counts[n.state] = (counts[n.state] ?? 0) + 1;
-      }
+  Widget _linesTable(AppState s) {
+    final t = context.t;
+    final lines = _lines(s);
+    final total = s.snapshot.categories.where((c) => c.name != 'Unclear').length;
+    // Ember's pencil marks the line heating up most: +20% or more, computed.
+    CategoryInfo? hot;
+    for (final c in lines) {
+      final p = c.weekChangePct;
+      if (p != null && p >= 20 && c.open >= 3 && (hot == null || p > hot.weekChangePct!)) hot = c;
     }
-    final states = counts.keys.toList()..sort((a, b) => counts[b]!.compareTo(counts[a]!));
-    if (states.length < 2) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: Wrap(
-        spacing: 6,
-        runSpacing: 4,
-        children: [
-          for (final st in states)
-            ActionChip(
-              avatar: const Icon(Icons.place_outlined, size: 16),
-              label: Text('$st ${counts[st]}'),
-              onPressed: () => s.setFilters(f.copyWith(state: st), keepQuery: true),
-            ),
-        ],
+    final header = t.label(size: 11);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+        Expanded(child: Semantics(header: true, child: Text('Your lines of work', style: t.display(20)))),
+        TextButton(onPressed: () => openBrowseAll(context), child: Text('All $total lines', style: t.body(15, weight: FontWeight.w600, color: t.primary))),
+      ]),
+      Container(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: t.primary))),
+        child: Row(children: [
+          SizedBox(width: 64, child: Text('NAICS', style: header)),
+          Expanded(child: Text('LINE OF WORK', style: header)),
+          SizedBox(width: 44, child: Text('OPEN', style: header, textAlign: TextAlign.right)),
+          SizedBox(width: 72, child: Text('WEEK', style: header, textAlign: TextAlign.right)),
+        ]),
       ),
+      for (final c in lines)
+        Semantics(
+          button: true,
+          label: '${c.name}: ${c.open} open${c.weekChangePct == null ? '' : ', ${pctLabel(c.weekChangePct).replaceAll('▲', 'up').replaceAll('▼', 'down')} this week'}',
+          excludeSemantics: true,
+          child: InkWell(
+            onTap: () => openCategory(context, c.name),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 46),
+              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: t.line))),
+              child: Row(children: [
+                SizedBox(width: 64, child: Text(c.naics, style: t.mono(12, color: t.muted))),
+                Expanded(
+                  child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 6, children: [
+                    Text(c.name, style: t.body(15, weight: FontWeight.w600)),
+                    if (c == hot) const HandNote('heating up', size: 18, angle: -3),
+                  ]),
+                ),
+                SizedBox(width: 44, child: Text('${c.open}', textAlign: TextAlign.right, style: t.mono(14, weight: FontWeight.w600))),
+                SizedBox(
+                  width: 72,
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: c == hot
+                        ? PencilCircle(padX: 6, padY: 6, child: _pct(c.weekChangePct))
+                        : _pct(c.weekChangePct),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        ),
+    ]);
+  }
+
+  Widget _pct(double? p) {
+    final t = context.t;
+    final color = p == null ? t.muted : (p >= 0 ? t.good : t.warn);
+    return Text(pctLabel(p), style: t.mono(12, weight: FontWeight.w500, color: color));
+  }
+
+  // ---------------------------------------------------------------- Fun
+
+  Widget _fun(AppState s, List<Notice> fits, Shelves sh, DateTime today) {
+    final t = context.t;
+    final p = s.profile;
+    final shell = ShellController.maybeOf(context);
+    final name = p.name.isEmpty ? 'there' : p.name;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const SizedBox(height: 14),
+      Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        Avatar(letter: name.characters.first, size: 52),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Icon(Icons.shopping_basket_outlined, size: 15, color: t.muted),
+              const SizedBox(width: 4),
+              Flexible(child: Text('Public Purse · ${dateShort(s.snapshot.dataDate)}', style: t.body(13, color: t.muted))),
+            ]),
+            Semantics(header: true, child: Text('Morning, $name', style: t.display(30, height: 1.05))),
+          ]),
+        ),
+        if (s.streak >= 2)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(999), border: Border.all(color: t.ink, width: t.borderWidth)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.local_fire_department_outlined, size: 18, color: t.coral),
+              const SizedBox(width: 4),
+              Text('${s.streak}-day streak', style: t.body(13, weight: FontWeight.w700)),
+            ]),
+          )
+        else
+          SquareIconButton(icon: Icons.notifications_none, label: 'Alerts', badge: s.unreadAlerts, onTap: () => shell?.goTo(AppTab.saved)),
+      ]),
+      if (s.usingDemo || s.dataAgeDays > 2 || s.loadError != null) ...[
+        const SizedBox(height: 12),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          if (s.usingDemo) Sticker('Demo data', color: t.pink, angle: -2, size: 11),
+          if (s.dataAgeDays > 2) Sticker('Data ${s.dataAgeDays} days old', color: t.lemon, angle: 2, size: 11),
+        ]),
+        if (s.loadError != null) ...[const SizedBox(height: 8), AmberNote(s.loadError!)],
+      ],
+      const SizedBox(height: 18),
+      Stack(clipBehavior: Clip.none, children: [
+        SkinCard(
+          color: t.lemon,
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+          shadow: 6,
+          child: fits.isEmpty
+              ? _funNothing(s, today)
+              : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Overnight, Ember read ${commas(s.snapshot.readCount)} notices.', style: t.body(15, weight: FontWeight.w700)),
+                  const SizedBox(height: 4),
+                  Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                    Text('${fits.length}', style: t.display(fits.length > 99 ? 72 : 100, height: 1)),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(fits.length == 1 ? 'looks winnable for you' : 'look winnable for you', style: t.display(26, height: 1.1))),
+                  ]),
+                  const SizedBox(height: 8),
+                  Text(leadNote(fits.first, today), style: t.body(15, weight: FontWeight.w500)),
+                  const SizedBox(height: 14),
+                  Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                    SkinButton(label: 'See my ${fits.length}', onPressed: () => _list('Your ${fits.length} good fits', fits, note: matchingRulesShort(p))),
+                    SkinButton(label: 'How matching works', kind: ButtonKind.quiet, onPressed: () => showMatchingRules(context)),
+                  ]),
+                ]),
+        ),
+        Positioned(top: -14, right: 18, child: Sticker('Fresh today', color: t.coral, angle: 5, size: 13)),
+      ]),
+      const SizedBox(height: 22),
+      _searchField(),
+      const SizedBox(height: 24),
+      Text('Quick picks', style: t.display(24)),
+      const SizedBox(height: 12),
+      SizedBox(
+        height: 196,
+        child: ListView(scrollDirection: Axis.horizontal, clipBehavior: Clip.none, children: [
+          _funPick(Icons.emoji_events_outlined, sh.newcomer.length, 'Easy wins', 'Newcomer-friendly', t.mint, () => _list('Easy wins', sh.newcomer)),
+          _funPick(Icons.schedule, sh.dueSoon.length, 'Closing soon', 'Due in 14 days', t.coral, () => _list('Closing soon', sh.dueSoon)),
+          _funPick(Icons.campaign_outlined, sh.sourcesSought.length, 'Sources sought', 'Reply, no bid', t.violet, () => _list('Sources sought', sh.sourcesSought)),
+        ]),
+      ),
+      const SizedBox(height: 24),
+      Row(children: [
+        Expanded(child: Text('Pick your lane', style: t.display(24))),
+        TextButton(
+          onPressed: () => openBrowseAll(context),
+          child: Text('Browse all ${s.snapshot.categories.where((c) => c.name != 'Unclear').length}',
+              style: t.body(15, weight: FontWeight.w700).copyWith(decoration: TextDecoration.underline)),
+        ),
+      ]),
+      const SizedBox(height: 10),
+      _laneGrid(s),
+    ]);
+  }
+
+  Widget _funNothing(AppState s, DateTime today) {
+    final t = context.t;
+    final hint = bestChange(s.notices, s.profile, today);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Nothing fits today', style: t.display(30)),
+      const SizedBox(height: 6),
+      Text(hint == null ? 'Try another lane below.' : 'Quick fix: ${hint.$1}.', style: t.body(16, weight: FontWeight.w500)),
+      const SizedBox(height: 12),
+      SkinButton(label: 'Change what I do', onPressed: () => ShellController.maybeOf(context)?.goTo(AppTab.settings)),
+    ]);
+  }
+
+  Widget _funPick(IconData icon, int n, String title, String sub, Color color, VoidCallback onTap) {
+    final t = context.t;
+    return Padding(
+      padding: const EdgeInsets.only(right: 16, bottom: 6),
+      child: SizedBox(
+        width: 172,
+        child: SkinCard(
+          color: color,
+          onTap: onTap,
+          semanticLabel: '$n $title, $sub',
+          child: ExcludeSemantics(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(color: t.surface, shape: BoxShape.circle, border: Border.all(color: t.ink, width: 2)),
+                child: Icon(icon, size: 20, color: t.ink),
+              ),
+              const SizedBox(height: 14),
+              Text(commas(n), style: t.display(34, color: t.onColor(color)), maxLines: 1),
+              Text(title, style: t.display(16, weight: FontWeight.w700, color: t.onColor(color)), maxLines: 1, overflow: TextOverflow.ellipsis),
+              Text(sub, style: t.body(13, color: t.onColor(color)), maxLines: 1, overflow: TextOverflow.ellipsis),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _laneGrid(AppState s) {
+    final t = context.t;
+    final lines = _lines(s);
+    final colors = funColors(t);
+    final tiles = <Widget>[
+      for (var i = 0; i < lines.length; i++)
+        SkinCard(
+          color: colors[i % colors.length],
+          onTap: () => openCategory(context, lines[i].name),
+          semanticLabel: '${lines[i].name}: ${lines[i].open} open',
+          padding: const EdgeInsets.all(16),
+          child: ExcludeSemantics(
+            child: SizedBox(
+              height: 96,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Icon(categoryIcon(lines[i].name), color: t.onColor(colors[i % colors.length]), size: 26),
+                  const Spacer(),
+                  Text('${lines[i].open}', style: t.display(30, color: t.onColor(colors[i % colors.length]))),
+                ]),
+                const Spacer(),
+                Text(lines[i].name, style: t.display(17, weight: FontWeight.w700, color: t.onColor(colors[i % colors.length])), maxLines: 2, overflow: TextOverflow.ellipsis),
+              ]),
+            ),
+          ),
+        ),
+    ];
+    final rows = <Widget>[];
+    for (var i = 0; i < tiles.length; i += 2) {
+      rows.add(Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: tiles[i]),
+          const SizedBox(width: 16),
+          Expanded(child: i + 1 < tiles.length ? tiles[i + 1] : const SizedBox()),
+        ]),
+      ));
+    }
+    return Column(children: rows);
+  }
+}
+
+/// Ember's one-line take, written by code from the top fit's numbers.
+String leadNote(Notice first, DateTime today) {
+  final d = first.daysLeft(today);
+  final where = first.city.isEmpty ? 'top' : first.city;
+  final ease = first.newcomerFriendly >= 4 ? 'easy win' : 'worth a look';
+  return d == null ? 'Start with the $where job: $ease.' : 'Start with the $where job: $ease, $d days.';
+}
+
+String matchingRulesShort(Profile p) =>
+    'Your lines of work, within ${p.radiusMi} mi of ${p.city.isEmpty ? 'you' : p.city}, open to your certifications, '
+    'and at least $kMinDaysToPrep days to prepare. Easiest first.';
+
+Future<void> showMatchingRules(BuildContext context) {
+  final t = context.t;
+  final p = AppScope.read(context).profile;
+  final rules = [
+    ('Your lines of work', p.lines.isEmpty ? 'You haven\'t picked any yet.' : (p.lines.toList()..sort()).join(', ')),
+    ('Within your radius', p.hasPlace ? 'Up to ${p.radiusMi} miles from ${p.place}, measured straight-line from the notice\'s place of work.' : 'Add your city to measure distance.'),
+    ('A set-aside you can bid on', 'No set-aside, or one your certifications cover (${p.certs.isEmpty ? 'none listed' : p.certs.map((c) => c.short).join(', ')}).'),
+    ('Time to prepare', 'At least $kMinDaysToPrep days before it\'s due, or no deadline yet.'),
+    ('Easiest first', 'Sorted by Ember\'s newcomer score (from the notice text), then distance, then time left.'),
+  ];
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (ctx) => ListView(
+      shrinkWrap: true,
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+      children: [
+        Text('How matching works', style: t.display(26)),
+        const SizedBox(height: 6),
+        Text('Code does the matching, from your profile and the notice data. Ember only read the notices.', style: t.body(15, color: t.muted)),
+        const SizedBox(height: 16),
+        for (final (i, r) in rules.indexed)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SizedBox(width: 30, child: Text('${i + 1}', style: t.isPro ? t.mono(15, color: t.accentDark) : t.display(18))),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(r.$1, style: t.body(16, weight: FontWeight.w700)),
+                  Text(r.$2, style: t.body(15, color: t.muted)),
+                ]),
+              ),
+            ]),
+          ),
+        SkinButton(label: 'Got it', trailing: null, expand: true, onPressed: () => Navigator.of(ctx).pop()),
+      ],
+    ),
+  );
+}
+
+/// A titled list of notices (shelves, "Review the 7").
+class NoticeListScreen extends StatelessWidget {
+  const NoticeListScreen({super.key, required this.title, required this.notices, this.note, this.header});
+  final String title;
+  final List<Notice> notices;
+  final String? note;
+  final Widget? header;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final s = AppScope.of(context);
+    return Scaffold(
+      backgroundColor: t.bg,
+      body: Column(children: [
+        ScreenHeader(title: title, kicker: '${notices.length} notices', trailing: t.isFun ? Sticker('${notices.length}', angle: 3) : null),
+        if (t.isPro) Container(height: 1, color: t.line),
+        Expanded(
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(20, 16, 20, listBottom(context)),
+            children: [
+              MaxWidth(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  ?header,
+                  if (note != null) ...[Text(note!, style: t.body(14, color: t.muted)), const SizedBox(height: 14)],
+                  if (notices.isEmpty)
+                    Padding(padding: const EdgeInsets.symmetric(vertical: 40), child: Text('Nothing here right now.', textAlign: TextAlign.center, style: t.body(16, color: t.muted)))
+                  else
+                    RowGroup(children: [
+                      for (final n in notices) NoticeRow(notice: n, today: s.today, profile: s.profile, onTap: () => openNotice(context, n)),
+                    ]),
+                ]),
+              ),
+            ],
+          ),
+        ),
+      ]),
     );
   }
 }
 
-class _CategoryTile extends StatelessWidget {
-  const _CategoryTile({required this.name, required this.count, required this.onTap});
+/// Search: Ember turns the words into filters (or keywords do, without a key).
+class SearchResultsScreen extends StatefulWidget {
+  const SearchResultsScreen({super.key, required this.query});
+  final String query;
 
-  final String name;
-  final int count;
-  final VoidCallback onTap;
+  @override
+  State<SearchResultsScreen> createState() => _SearchResultsScreenState();
+}
+
+class _SearchResultsScreenState extends State<SearchResultsScreen> {
+  Filters? _filters;
+  String _source = '';
+  double _cost = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_filters == null && _source.isEmpty) _run();
+  }
+
+  Future<void> _run() async {
+    final s = AppScope.read(context);
+    _source = 'working';
+    final cats = s.snapshot.categories.map((c) => c.name).toList();
+    final states = s.notices.map((n) => n.state).where((x) => x.isNotEmpty).toSet().toList()..sort();
+    final r = await QueryService(ember: s.ember('Search: ${widget.query}')).parse(widget.query, categories: cats, states: states);
+    if (!mounted) return;
+    setState(() {
+      _filters = r.filters;
+      _source = r.source;
+      _cost = r.costUsd;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            children: [
-              Expanded(child: Text(name, style: theme.textTheme.titleSmall, maxLines: 2, overflow: TextOverflow.ellipsis)),
-              Text('$count', style: theme.textTheme.titleMedium?.copyWith(color: theme.colorScheme.primary)),
-            ],
-          ),
-        ),
-      ),
+    final t = context.t;
+    final s = AppScope.of(context);
+    final f = _filters;
+    if (f == null) {
+      return Scaffold(
+        backgroundColor: t.bg,
+        body: Column(children: [
+          ScreenHeader(title: '"${widget.query}"', kicker: 'Search'),
+          Padding(padding: const EdgeInsets.all(24), child: Text(s.hasEmberKey ? 'Ember is reading your search · under 1¢' : 'Matching your words…', style: t.body(16, color: t.muted))),
+        ]),
+      );
+    }
+    final today = s.today;
+    var results = s.notices.where((n) => (n.daysLeft(today) ?? 0) >= 0 && f.matches(n, now: today)).toList();
+    results = sortNotices(results, f, SortMode.bestFit);
+    final chips = [
+      if (f.category != null) 'Work: ${f.category}',
+      if (f.state != null) 'State: ${f.state}',
+      if ((f.near ?? '').isNotEmpty) 'Near ${f.near}',
+      if (f.stage != null) f.stage!,
+      if (f.noClearance) 'No clearance',
+      if (f.newcomerMin > 0) 'Newcomer ${f.newcomerMin}+',
+      if (f.dueWithinDays > 0) 'Due within ${f.dueWithinDays} days',
+    ];
+    final sourceLine = _source == 'Ember'
+        ? 'Ember turned your words into these filters (${aboutCents(_cost)}).'
+        : _source.startsWith('keywords (')
+            ? 'Ember couldn\'t answer, so this matched your words by keywords.'
+            : 'Matched by keywords. Add an Ember key in Settings for smarter search.';
+    return NoticeListScreen(
+      title: '"${widget.query}"',
+      notices: results,
+      header: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(sourceLine, style: t.body(14, color: _source.startsWith('keywords (') ? t.warn : t.muted)),
+        const SizedBox(height: 8),
+        if (chips.isEmpty)
+          Text('No filters found in those words, so this shows everything open.', style: t.body(14, color: t.muted))
+        else
+          Wrap(spacing: 8, runSpacing: 8, children: [for (final c in chips) Tag(c)]),
+        const SizedBox(height: 14),
+      ]),
     );
   }
 }

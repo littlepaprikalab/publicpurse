@@ -1,129 +1,626 @@
-import '../ui.dart';
-import 'package:flutter/services.dart';
+import 'dart:math' as math;
+
+import 'package:url_launcher/url_launcher.dart';
 
 import '../models/notice.dart';
+import '../models/profile.dart';
+import '../services/brief_service.dart';
+import '../services/insights.dart';
+import '../services/quote_check.dart';
+import '../state/app_scope.dart';
 import '../state/app_state.dart';
-import '../widgets/notice_card.dart';
+import '../theme/skin.dart';
+import '../ui.dart';
+import '../widgets/format.dart';
+import '../widgets/marked_text.dart';
+import '../widgets/pencil.dart';
+import '../widgets/skin_widgets.dart';
+import 'ask_sheet.dart';
 import 'brief_screen.dart';
 
-/// Everything Ember pulled out of one notice, with the quotes behind it.
-class NoticeScreen extends StatelessWidget {
-  const NoticeScreen({super.key, required this.state, required this.notice});
+/// Opens a notice full-screen (above the tab bar, as in the mocks).
+void showNotice(BuildContext context, Notice n) =>
+    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (_) => NoticeScreen(notice: n)));
 
-  final AppState state;
+/// The marks Ember's markup draws on the description: verified evidence only.
+/// Barriers and clearance get circles ("the catch"); sizes and values get underlines.
+List<Mark> evidenceMarks(Notice n, String text) {
+  final marks = <Mark>[];
+  for (final e in n.evidence) {
+    final span = findSpan(e.quote, text);
+    if (span == null) continue;
+    final circle = e.field == 'barriers' || e.field == 'needs_clearance' || e.field == 'site_visit_date';
+    if (marks.any((m) => m.start < span.$2 && span.$1 < m.end)) continue;
+    marks.add(Mark(span.$1, span.$2, circle ? MarkKind.circle : MarkKind.underline));
+  }
+  marks.sort((a, b) => a.start.compareTo(b.start));
+  return marks;
+}
+
+/// Ember's margin note, from the barriers and dates the pipeline verified.
+String? catchNote(Notice n, DateTime today) {
+  final hasCatch = n.evidence.any((e) => e.field == 'barriers' || e.field == 'needs_clearance');
+  if (!hasCatch) return null;
+  final sv = n.siteVisit;
+  if (sv != null && !sv.isBefore(today)) {
+    final d = sv.difference(today).inDays;
+    return d <= 14 ? 'This is the catch.\nBook ${dateShort(sv)} today.' : 'This is the catch.\nVisit is ${dateShort(sv)}.';
+  }
+  if (n.needsClearance) return 'This is the catch:\nclearance first.';
+  return 'This is the catch.';
+}
+
+class NoticeScreen extends StatefulWidget {
+  const NoticeScreen({super.key, required this.notice, this.openBrief = false, this.openAsk = ''});
   final Notice notice;
+  final bool openBrief;
+
+  /// Debug links: "ask" opens the Ask sheet, "askofficer" opens it on a not-stated answer.
+  final String openAsk;
+
+  @override
+  State<NoticeScreen> createState() => _NoticeScreenState();
+}
+
+class _NoticeScreenState extends State<NoticeScreen> {
+  bool _expanded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (widget.openBrief) _brief();
+      if (widget.openAsk.isNotEmpty) showAsk(context, widget.notice, demoState: widget.openAsk);
+    });
+  }
+
+  void _brief() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BriefScreen(notice: widget.notice)));
+
+  Future<void> _openSam() async {
+    final u = Uri.tryParse(widget.notice.samUrl);
+    if (u == null || widget.notice.samUrl.isEmpty) return;
+    final ok = await launchUrl(u, mode: LaunchMode.externalApplication).catchError((_) => false);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Couldn\'t open the link.')));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final n = notice;
-    final place = [n.city, n.state].where((e) => e.isNotEmpty).join(', ');
-    final rows = <(String, String)>[
-      ('Type of work', n.category),
-      if (n.agency.isNotEmpty) ('Agency', n.agency),
-      if (place.isNotEmpty) ('Place', place),
-      if (n.noticeType.isNotEmpty) ('Stage', n.noticeType),
-      if (n.setAside.isNotEmpty) ('Who can bid', n.setAside),
-      if (n.naics.isNotEmpty) ('Industry code', n.naics),
-      ('Due', n.due == null ? 'Not listed' : '${formatDate(n.due, withYear: true)} (${dueLabel(n.due)})'),
-      if (n.scale.isNotEmpty) ('Size', n.scale),
-      ('Security clearance', n.needsClearance ? 'Required' : 'None found'),
-      ('Barriers', n.barriers.isEmpty ? 'None found' : n.barriers.join(', ')),
-    ];
-
+    final t = context.t;
+    final s = AppScope.of(context);
+    final n = s.byId(widget.notice.id) ?? widget.notice;
+    final today = s.today;
     return Scaffold(
-      appBar: AppBar(title: const Text('Notice')),
+      backgroundColor: t.bg,
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
+        padding: EdgeInsets.only(bottom: 120 + MediaQuery.paddingOf(context).bottom),
         children: [
-          if (n.demo)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text('Made-up demo notice', style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.error)),
-            ),
-          Text(n.summary, style: theme.textTheme.headlineSmall),
-          const SizedBox(height: 6),
-          Text('As posted: ${n.title}',
-              style: theme.textTheme.bodySmall?.copyWith(fontFamily: 'monospace', color: theme.colorScheme.onSurfaceVariant)),
-          const SizedBox(height: 12),
-          if (n.scored)
-            Row(children: [
-              NewcomerDots(score: n.newcomerFriendly, size: 14),
-              const SizedBox(width: 8),
-              Text('Newcomer-friendly ${n.newcomerFriendly} of 5', style: theme.textTheme.bodyMedium),
-            ]),
-          const SizedBox(height: 12),
-          Card(
-            margin: EdgeInsets.zero,
+          if (t.isPro) _proHeader(s, n) else _funHeader(s, n),
+          MaxWidth(
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Column(
-                children: [
-                  for (final (label, value) in rows)
-                    ListTile(
-                      dense: true,
-                      title: Text(label, style: theme.textTheme.labelMedium),
-                      subtitle: Text(value, style: theme.textTheme.bodyMedium),
-                    ),
-                ],
-              ),
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (t.isPro) ..._proGlance(s, n, today) else ..._funGlance(s, n, today),
+                const SizedBox(height: 26),
+                ..._markup(n, today),
+                const SizedBox(height: 22),
+                ..._more(s, n),
+              ]),
             ),
           ),
-          if (n.evidence.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Text('What Ember quoted', style: theme.textTheme.titleMedium),
-            const SizedBox(height: 4),
-            Text('The exact words behind each field, checked against the notice.', style: theme.textTheme.bodySmall),
-            const SizedBox(height: 8),
-            for (final e in n.evidence)
-              Container(
-                width: double.infinity,
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.tertiaryContainer,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(e.field.replaceAll('_', ' '),
-                        style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onTertiaryContainer)),
-                    const SizedBox(height: 2),
-                    Text('“${e.quote}”',
-                        style: theme.textTheme.bodyMedium
-                            ?.copyWith(fontStyle: FontStyle.italic, color: theme.colorScheme.onTertiaryContainer)),
-                  ],
-                ),
-              ),
-          ],
-          if (n.samUrl.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.link),
-              title: const Text('Official notice on SAM.gov'),
-              subtitle: Text(n.samUrl, maxLines: 1, overflow: TextOverflow.ellipsis),
-              trailing: IconButton(
-                icon: const Icon(Icons.copy),
-                tooltip: 'Copy link',
-                onPressed: () {
-                  Clipboard.setData(ClipboardData(text: n.samUrl));
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Link copied')));
-                },
-              ),
-            ),
-          ],
         ],
       ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-      floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.description_outlined),
-        label: Text(state.hasEmberKey ? 'Brief me · full read' : 'Brief me (demo)'),
-        onPressed: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => BriefScreen(state: state, notice: n)),
+      bottomNavigationBar: _actions(s, n),
+    );
+  }
+
+  // ---------------------------------------------------------------- headers
+
+  Widget _proHeader(AppState s, Notice n) {
+    final t = context.t;
+    final top = MediaQuery.paddingOf(context).top;
+    final saved = s.isSaved(n.id);
+    final caseNo = (n.solNumber.isNotEmpty ? n.solNumber : n.id).toUpperCase();
+    final kicker = [n.stageLabel, if (n.setAside.isNotEmpty) setAsideShort(n.setAside)].join(' · ').toUpperCase();
+    final summarySpan = _scaleInSummary(n);
+    Widget navBtn(IconData icon, String label, VoidCallback onTap, {bool on = false}) => Semantics(
+          button: true,
+          label: label,
+          toggled: on,
+          excludeSemantics: true,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(8),
+            child: Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), border: Border.all(color: t.onNavy.withValues(alpha: 0.6))),
+              child: Icon(icon, color: t.onPrimary, size: 22),
+            ),
+          ),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Container(
+        color: t.primary,
+        padding: EdgeInsets.fromLTRB(20, top + 12, 20, 0),
+        child: MaxWidth(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              navBtn(Icons.chevron_left, 'Back', () => Navigator.of(context).maybePop()),
+              const Spacer(),
+              navBtn(saved ? Icons.bookmark : Icons.bookmark_border, saved ? 'Saved. Tap to remove' : 'Save', () => s.toggleSave(n), on: saved),
+              if (n.samUrl.isNotEmpty) ...[const SizedBox(width: 10), navBtn(Icons.open_in_new, 'Open on SAM.gov', _openSam)],
+            ]),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.fromLTRB(14, 9, 14, 7),
+              decoration: BoxDecoration(color: t.manila, borderRadius: const BorderRadius.vertical(top: Radius.circular(8))),
+              child: Text('CASE FILE · $caseNo', style: t.mono(12, weight: FontWeight.w500, color: t.manilaInk).copyWith(letterSpacing: 1.4)),
+            ),
+          ]),
         ),
+      ),
+      Container(
+        color: t.manila,
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+        child: MaxWidth(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Wrap(spacing: 10, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              Text(kicker, style: t.label(color: t.manilaInk, size: 11).copyWith(letterSpacing: 1.3)),
+              if (n.demo) const Tag('Made-up demo notice', tone: TagTone.navy, mono: true),
+            ]),
+            const SizedBox(height: 8),
+            Semantics(
+              header: true,
+              child: MarkedText(
+                text: n.summary,
+                style: t.display(28, height: 1.15),
+                marks: summarySpan == null ? const [] : [Mark(summarySpan.$1, summarySpan.$2, MarkKind.underline)],
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text('As posted: ${n.title}', style: t.mono(12, color: t.manilaInk)),
+          ]),
+        ),
+      ),
+    ]);
+  }
+
+  /// The size number in the summary ("42,000 sq ft"), when the scale backs it.
+  (int, int)? _scaleInSummary(Notice n) {
+    if (n.scale.isEmpty || n.quoteFor('scale') == null) return null;
+    final m = RegExp(r'\d[\d,]*(\.\d+)?\s*(sq\.? ?ft|square feet|acres|sites|units|buildings)?', caseSensitive: false).firstMatch(n.summary);
+    if (m == null || !n.scale.replaceAll(',', '').contains(m.group(0)!.split(RegExp(r'\s')).first.replaceAll(',', ''))) return null;
+    return (m.start, m.end);
+  }
+
+  Widget _funHeader(AppState s, Notice n) {
+    final t = context.t;
+    final top = MediaQuery.paddingOf(context).top;
+    final saved = s.isSaved(n.id);
+    return Container(
+      decoration: BoxDecoration(
+        color: t.blue,
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
+        border: Border(bottom: BorderSide(color: t.ink, width: t.borderWidth)),
+      ),
+      padding: EdgeInsets.fromLTRB(20, top + 14, 20, 22),
+      child: MaxWidth(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            SquareIconButton(icon: Icons.chevron_left, label: 'Back', onTap: () => Navigator.of(context).maybePop()),
+            const Spacer(),
+            if (n.samUrl.isNotEmpty) ...[SquareIconButton(icon: Icons.open_in_new, label: 'Open on SAM.gov', onTap: _openSam), const SizedBox(width: 10)],
+            SquareIconButton(icon: saved ? Icons.bookmark : Icons.bookmark_border, label: saved ? 'Saved. Tap to remove' : 'Save', onTap: () => s.toggleSave(n)),
+          ]),
+          const SizedBox(height: 16),
+          Wrap(spacing: 10, runSpacing: 10, children: [
+            if (n.scored) Sticker(n.newcomerFriendly >= 4 ? 'Easy win ${n.newcomerFriendly}/5' : 'Newcomer ${n.newcomerFriendly}/5', color: t.mint, angle: -3, size: 12),
+            if (n.setAside.isNotEmpty) Sticker(setAsideShort(n.setAside), color: t.lemon, angle: 2, size: 12),
+            if (n.amended) Sticker('Amended', color: t.coral, angle: -2, size: 12),
+            if (n.demo) Sticker('Made-up demo', color: t.pink, angle: 3, size: 12),
+          ]),
+          const SizedBox(height: 14),
+          Semantics(header: true, child: Text(n.summary, style: t.display(32, color: t.surface, height: 1.1))),
+          const SizedBox(height: 10),
+          Text('As posted: ${n.title}', style: t.mono(13, color: t.surface).copyWith(fontFamily: 'IBM Plex Mono')),
+        ]),
       ),
     );
   }
+
+  // ---------------------------------------------------------------- at a glance
+
+  List<Widget> _proGlance(AppState s, Notice n, DateTime today) {
+    final t = context.t;
+    final d = n.daysLeft(today);
+    final can = canBid(n.setAside, s.profile.certs);
+    final cells = <(String, Widget, String)>[
+      ('Response due', Text(n.due == null ? 'Not listed' : '${dateShort(n.due)}, ${n.due!.year}', style: t.mono(17, color: t.ink)), 'Response due ${dateLong(n.due)}'),
+      (
+        'Time left',
+        d != null && d >= 0 && d <= 30
+            ? Align(alignment: Alignment.centerLeft, child: PencilCircle(padX: 8, padY: 6, child: Text(daysLeftText(d), style: t.mono(17, color: t.pencil))))
+            : Text(daysLeftText(d), style: t.mono(17, color: d != null && d < kMinDaysToPrep ? t.warn : t.ink)),
+        'Time left ${daysLeftText(d)}'
+      ),
+      ('Size', Text(n.scale.isEmpty ? 'Not stated' : scaleShort(n.scale), style: t.mono(16, color: n.scale.isEmpty ? t.muted : t.ink)), 'Size ${n.scale.isEmpty ? 'not stated' : n.scale}'),
+      ('Place', Text(n.place.isEmpty ? 'Not stated' : n.place + (n.placeNote == 'office' ? '\n(office)' : ''), style: t.mono(16, color: t.ink)), 'Place ${n.place}'),
+      (
+        'Who can bid',
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(whoCanBid(n.setAside), style: t.mono(15, color: t.ink)),
+          if (!can) Padding(padding: const EdgeInsets.only(top: 4), child: Text('not one you hold', style: t.body(12, weight: FontWeight.w700, color: t.warn))),
+        ]),
+        'Who can bid: ${n.setAside.isEmpty ? 'anyone' : n.setAside}${can ? '' : ', not a set-aside you hold'}'
+      ),
+      (
+        'Clearance',
+        n.needsClearance
+            ? Text('Required', style: t.mono(16, weight: FontWeight.w600, color: t.warn))
+            : Row(children: [
+                Text('None', style: t.mono(16, color: t.ink)),
+                const SizedBox(width: 14),
+                if (n.enriched) const _PencilCheck(),
+              ]),
+        'Clearance: ${n.needsClearance ? 'required' : 'none found'}'
+      ),
+    ];
+    Widget cell(int i) {
+      final (label, value, sem) = cells[i];
+      return Semantics(
+        label: sem,
+        excludeSemantics: true,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 10, 14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text.rich(TextSpan(children: [
+              TextSpan(text: '${i + 1}  ', style: t.mono(12, color: t.accentDark)),
+              TextSpan(text: label.toUpperCase(), style: t.label(size: 11)),
+            ])),
+            const SizedBox(height: 8),
+            value,
+          ]),
+        ),
+      );
+    }
+
+    return [
+      Text('At a glance', style: t.display(22)),
+      const SizedBox(height: 12),
+      Container(
+        decoration: BoxDecoration(color: t.surface, border: Border.all(color: t.formLine)),
+        child: Column(children: [
+          for (var r = 0; r < 3; r++) ...[
+            if (r > 0) Container(height: 1, color: t.formLine),
+            IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Expanded(child: cell(r * 2)),
+                Container(width: 1, color: t.formLine),
+                Expanded(child: cell(r * 2 + 1)),
+              ]),
+            ),
+          ],
+        ]),
+      ),
+    ];
+  }
+
+  List<Widget> _funGlance(AppState s, Notice n, DateTime today) {
+    final t = context.t;
+    final d = n.daysLeft(today);
+    final sv = n.siteVisit;
+    final can = canBid(n.setAside, s.profile.certs);
+    Widget tile(IconData icon, String label, String value, Color color) => Expanded(
+          child: SkinCard(
+            color: color,
+            padding: const EdgeInsets.all(14),
+            semanticLabel: '$label: $value',
+            child: ExcludeSemantics(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(icon, color: t.onColor(color)),
+                const SizedBox(height: 10),
+                Text(label, style: t.body(14, weight: FontWeight.w500, color: t.onColor(color))),
+                Text(value, style: t.display(19, color: t.onColor(color)), maxLines: 2, overflow: TextOverflow.ellipsis),
+              ]),
+            ),
+          ),
+        );
+    return [
+      SkinCard(
+        semanticLabel: '${daysLeftText(d)} to bid. Due ${dateShort(n.due)}.${sv != null ? ' Site visit ${dateShort(sv)}.' : ''}',
+        child: ExcludeSemantics(
+          child: Row(children: [
+            SizedBox(
+              width: 92,
+              height: 92,
+              child: Stack(alignment: Alignment.center, children: [
+                SizedBox(
+                  width: 92,
+                  height: 92,
+                  child: CircularProgressIndicator(
+                    value: d == null ? 0 : math.max(0.05, 1 - (d.clamp(0, 45) / 45)),
+                    strokeWidth: 12,
+                    color: t.coral,
+                    backgroundColor: const Color(0xFFEDE3D2),
+                  ),
+                ),
+                Text(d == null ? '—' : '${math.max(0, d)}', style: t.display(34)),
+              ]),
+            ),
+            const SizedBox(width: 18),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(d == null ? 'no deadline yet' : 'days to bid', style: t.display(22)),
+                Text.rich(TextSpan(style: t.body(15), children: [
+                  const TextSpan(text: 'Due '),
+                  TextSpan(text: dateShort(n.due), style: t.body(15, weight: FontWeight.w700)),
+                ])),
+                if (sv != null && !sv.isBefore(today)) ...[
+                  const SizedBox(height: 10),
+                  Sticker('Site visit ${dateShort(sv)} · must go', color: t.coral, angle: -2, size: 11),
+                ],
+              ]),
+            ),
+          ]),
+        ),
+      ),
+      const SizedBox(height: 18),
+      Row(children: [
+        tile(Icons.grid_view, 'Size', n.scale.isEmpty ? 'Not stated' : scaleShort(n.scale), t.lemon),
+        const SizedBox(width: 14),
+        tile(Icons.place_outlined, 'Place', n.city.isEmpty ? 'Not stated' : n.city, t.mint),
+      ]),
+      const SizedBox(height: 14),
+      Row(children: [
+        tile(Icons.star_border, 'Who can bid', whoCanBid(n.setAside).replaceFirst(' small business', '') + (can ? '' : ' (not you)'), t.pink),
+        const SizedBox(width: 14),
+        tile(n.needsClearance ? Icons.lock_outline : Icons.check, 'Clearance', n.needsClearance ? 'Required' : 'None needed', t.violet),
+      ]),
+    ];
+  }
+
+  // ---------------------------------------------------------------- Ember's markup
+
+  List<Widget> _markup(Notice n, DateTime today) {
+    final t = context.t;
+    if (n.description.isEmpty) {
+      return [
+        Text(t.isPro ? 'Ember\'s markup' : 'Receipts from Ember', style: t.display(t.isPro ? 22 : 24)),
+        const SizedBox(height: 8),
+        Text('This notice had no description to read. Open it on SAM.gov, or get a bid brief with a SAM.gov key.', style: t.body(15, color: t.muted)),
+      ];
+    }
+    if (t.isFun) {
+      final ev = n.evidence;
+      String label(String f) => switch (f) {
+            'scale' => 'Size, in the notice\'s words',
+            'barriers' => 'Watch out, in the notice\'s words',
+            'needs_clearance' => 'Clearance, in the notice\'s words',
+            'value' => 'Value, in the notice\'s words',
+            'site_visit_date' => 'Site visit, in the notice\'s words',
+            'questions_due' => 'Questions, in the notice\'s words',
+            _ => 'In the notice\'s words',
+          };
+      return [
+        Text('Receipts from Ember', style: t.display(24)),
+        const SizedBox(height: 12),
+        if (ev.isEmpty) Text('Ember didn\'t quote anything from this notice.', style: t.body(15, color: t.muted)),
+        for (final e in ev)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: SkinCard(
+              semanticLabel: '${label(e.field)}: ${e.quote}. Found in the notice text.',
+              child: ExcludeSemantics(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(label(e.field), style: t.body(14, weight: FontWeight.w500, color: t.muted)),
+                  const SizedBox(height: 6),
+                  Text('“${e.quote}”', style: t.body(18, weight: FontWeight.w500).copyWith(backgroundColor: t.lemon)),
+                ]),
+              ),
+            ),
+          ),
+        if (n.unverified.isNotEmpty) AmberNote('Check this: Ember\'s reading of ${n.unverified.join(', ').replaceAll('_', ' ')} couldn\'t be matched to the notice text.'),
+        const SizedBox(height: 6),
+        _fullText(n, const []),
+      ];
+    }
+    final marks = evidenceMarks(n, n.description);
+    final note = catchNote(n, today);
+    return [
+      Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+        Expanded(child: Text('Ember\'s markup', style: t.display(22))),
+        Text('from the notice text', style: t.body(14, color: t.muted)),
+      ]),
+      const SizedBox(height: 12),
+      _fullText(n, marks),
+      if (note != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 6, left: 40),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const PencilArrow(size: Size(30, 26)),
+            const SizedBox(width: 10),
+            Expanded(child: HandNote(note, size: 22, angle: -2)),
+          ]),
+        ),
+      if (n.unverified.isNotEmpty) ...[
+        const SizedBox(height: 10),
+        AmberNote('Check this: Ember\'s reading of ${n.unverified.join(', ').replaceAll('_', ' ')} couldn\'t be matched to the notice text, so it isn\'t marked.'),
+      ],
+    ];
+  }
+
+  /// The description, starting near the first mark; the whole text on request.
+  Widget _fullText(Notice n, List<Mark> marks) {
+    final t = context.t;
+    final text = n.description;
+    const window = 1100;
+    var start = 0;
+    var shown = text;
+    var ms = marks;
+    if (!_expanded && text.length > window + 200) {
+      if (marks.isNotEmpty && marks.first.start > 400) {
+        final sentence = text.lastIndexOf(RegExp(r'[.;:]\s'), marks.first.start - 1);
+        start = sentence < 0 ? 0 : sentence + 2;
+      }
+      final end = math.min(text.length, start + window);
+      shown = '${start > 0 ? '…' : ''}${text.substring(start, end).trim()}${end < text.length ? '…' : ''}';
+      final shift = start > 0 ? 1 - start : 0;
+      ms = [for (final m in marks) if (m.start >= start && m.end <= end) Mark(m.start + shift, m.end + shift, m.kind)];
+    }
+    final marked = n.evidence.map((e) => '“${e.quote}”').join('; ');
+    return SkinCard(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        MarkedText(
+          text: shown,
+          style: t.isPro ? t.display(17, weight: FontWeight.w400, height: 1.62, color: t.ink) : t.body(16, height: 1.55),
+          marks: ms,
+          semanticsNote: marked.isEmpty ? '' : 'Ember marked: $marked',
+        ),
+        if (text.length > window + 200)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () => setState(() => _expanded = !_expanded),
+              child: Text(_expanded ? 'Show less' : 'Read the whole notice (${commas(text.length ~/ 6)} words)', style: t.body(14, weight: FontWeight.w600, color: t.isPro ? t.primary : t.ink)),
+            ),
+          ),
+      ]),
+    );
+  }
+
+  // ---------------------------------------------------------------- more details
+
+  List<Widget> _more(AppState s, Notice n) {
+    final t = context.t;
+    final rows = <(String, String)>[
+      if (n.barriers.isNotEmpty) ('Hurdles Ember found', n.barriers.join(' · ')),
+      if (n.value.isNotEmpty) ('Value stated', n.value),
+      if (n.questionsDue != null) ('Questions due', dateLong(n.questionsDue)),
+      if (n.siteVisit != null) ('Site visit', dateLong(n.siteVisit)),
+      if (n.agency.isNotEmpty) ('Agency', n.agency),
+      if (n.naics.isNotEmpty) ('Industry code (NAICS)', n.naics),
+      if (n.contactName.isNotEmpty || n.contactEmail.isNotEmpty) ('Contracting officer', [n.contactName, n.contactEmail].where((x) => x.isNotEmpty).join(' · ')),
+      if (n.amended && n.firstPosted != null) ('Posted', '${dateShort(n.firstPosted)}, amended ${dateShort(n.posted)}') else if (n.posted != null) ('Posted', dateShort(n.posted)),
+    ];
+    if (rows.isEmpty) return const [];
+    return [
+      Text(t.isPro ? 'Also in the file' : 'More details', style: t.display(t.isPro ? 20 : 22)),
+      const SizedBox(height: 10),
+      SkinCard(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        child: Column(children: [
+          for (final (i, r) in rows.indexed) ...[
+            if (i > 0) Container(height: 1, color: t.isPro ? t.line : t.ink.withValues(alpha: 0.15)),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                SizedBox(width: 130, child: Text(r.$1, style: t.body(13, weight: FontWeight.w600, color: t.muted))),
+                Expanded(child: SelectableText(r.$2, style: t.body(14))),
+              ]),
+            ),
+          ],
+        ]),
+      ),
+    ];
+  }
+
+  // ---------------------------------------------------------------- bottom bar
+
+  Widget _actions(AppState s, Notice n) {
+    final t = context.t;
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    final cost = s.hasEmberKey
+        ? aboutCents(estimateBriefUsd(n))
+        : s.hasSavedBrief(n.id)
+            ? 'saved'
+            : 'free';
+    final label = t.isPro ? 'Get bid brief · $cost' : 'Brief me · ${s.hasEmberKey ? centsBig(estimateBriefUsd(n)).replaceFirst('<', 'under ') : cost}';
+    return Container(
+      decoration: t.isPro ? BoxDecoration(color: t.surface, border: Border(top: BorderSide(color: t.line))) : null,
+      padding: EdgeInsets.fromLTRB(20, 12, 20, 12 + bottom),
+      child: MaxWidth(
+        child: Row(children: [
+          Expanded(child: SkinButton(label: label, icon: t.isPro ? Icons.description_outlined : Icons.bolt, trailing: null, onPressed: _brief, height: t.isPro ? 54 : 60)),
+          const SizedBox(width: 12),
+          SkinButton(label: 'Ask', icon: Icons.chat_outlined, kind: ButtonKind.secondary, trailing: null, onPressed: () => showAsk(context, n), height: t.isPro ? 54 : 60),
+        ]),
+      ),
+    );
+  }
+}
+
+/// "42,000 sq ft, 1 site, 12 months" -> "42,000 sq ft" (commas inside numbers stay).
+String scaleShort(String scale) => scale.split(RegExp(r',\s+')).first;
+
+/// Who may bid, in plain words: "Women-owned small business", "Anyone".
+String whoCanBid(String setAside) {
+  final s = setAside.toLowerCase();
+  if (s.isEmpty || s.contains('no set aside') || s.contains('no set-aside')) return 'Anyone';
+  if (s.contains('edwosb') || s.contains('economically')) return 'Economically disadvantaged women-owned small business';
+  if (s.contains('wosb') || s.contains('women')) return 'Women-owned small business';
+  if (s.contains('sdvosb') || s.contains('service-disabled') || s.contains('service disabled')) return 'Service-disabled veteran-owned small business';
+  if (s.contains('vosb') || s.contains('veteran')) return 'Veteran-owned small business';
+  if (s.contains('8(a)')) return '8(a) small business';
+  if (s.contains('hubzone')) return 'HUBZone small business';
+  if (s.contains('partial')) return 'Anyone (part set aside for small business)';
+  if (s.contains('small business')) return 'Small business';
+  return setAside;
+}
+
+/// "Women-owned small business (WOSB)" -> "Women-owned set-aside".
+String setAsideShort(String s) {
+  final l = s.toLowerCase();
+  if (l.contains('edwosb') || l.contains('economically')) return 'EDWOSB set-aside';
+  if (l.contains('wosb') || l.contains('women')) return 'Women-owned set-aside';
+  if (l.contains('sdvosb') || l.contains('service-disabled') || l.contains('service disabled')) return 'Service-disabled vet set-aside';
+  if (l.contains('vosb') || l.contains('veteran')) return 'Veteran-owned set-aside';
+  if (l.contains('8(a)')) return '8(a) set-aside';
+  if (l.contains('hubzone')) return 'HUBZone set-aside';
+  if (l.contains('partial')) return 'Partly small business';
+  if (l.contains('small business')) return 'Small business set-aside';
+  if (l.contains('no set aside') || l.contains('no set-aside')) return 'Open to all';
+  return s;
+}
+
+class _PencilCheck extends StatelessWidget {
+  const _PencilCheck();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    return CustomPaint(
+      size: const Size(24, 20),
+      painter: _CheckPainter(t.pencil),
+    );
+  }
+}
+
+class _CheckPainter extends CustomPainter {
+  _CheckPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // From the mock: M2 9 C 4 11, 6 13, 8 15 C 12 9, 16 5, 21 1 (viewBox 22x18).
+    final sx = size.width / 22, sy = size.height / 18;
+    final p = Path()
+      ..moveTo(2 * sx, 9 * sy)
+      ..cubicTo(4 * sx, 11 * sy, 6 * sx, 13 * sy, 8 * sx, 15 * sy)
+      ..cubicTo(12 * sx, 9 * sy, 16 * sx, 5 * sy, 21 * sx, 1 * sy);
+    canvas.drawPath(
+      p,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.4
+        ..strokeCap = StrokeCap.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_CheckPainter old) => old.color != color;
 }

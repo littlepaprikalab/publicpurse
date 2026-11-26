@@ -70,19 +70,27 @@ void main() {
     expect(f.newcomerMin, 5);
   });
 
-  test('brief drops quotes that are not in the source', () {
+  test('brief drops quotes that are not in the source and flags the finding', () {
     final b = Brief.fromEmber({
       'verdict': 'no go',
       'headline': 'Cleaning',
-      'items': [
-        {'label': 'Size', 'value': '42,000 sq ft', 'quote': 'approximately 42,000 square feet'},
-        {'label': 'Bond', 'value': 'Needed', 'quote': 'a bond of one million dollars'},
+      'findings': [
+        {'text': '42,000 sq ft', 'quote': 'approximately 42,000 square feet'},
+        {'text': 'Bond needed', 'quote': 'a bond of one million dollars'},
       ],
-    }, sourceText: notices.first.description);
-    expect(b.verdict, 'NO-GO');
-    expect(b.items[0].verified, isTrue);
-    expect(b.items[1].verified, isFalse);
-    expect(b.items[1].quote, isNull);
+      'actions': [
+        {'text': 'Book the visit', 'by': '2026-12-01'},
+        {'text': 'Too late', 'by': '2027-03-01'},
+      ],
+    }, sourceText: notices.first.description, due: DateTime(2026, 12, 12), today: DateTime(2026, 11, 25));
+    expect(b.verdict, Verdict.pass);
+    expect(b.findings[0].verified, isTrue);
+    expect(b.findings[0].quote, 'approximately 42,000 square feet');
+    expect(b.findings[1].verified, isFalse);
+    expect(b.findings[1].quote, isNull);
+    expect(b.unverified, 1);
+    expect(b.actions[0].by, DateTime(2026, 12, 1));
+    expect(b.actions[1].by, isNull, reason: 'a move after the deadline loses its date');
   });
 
   test('extractJson tolerates code fences and extra words', () {

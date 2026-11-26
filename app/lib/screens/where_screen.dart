@@ -1,116 +1,143 @@
+import '../models/notice.dart';
+import '../services/insights.dart';
+import '../state/app_scope.dart';
+import '../theme/skin.dart';
 import '../ui.dart';
+import '../widgets/charts.dart';
+import '../widgets/format.dart';
+import '../widgets/notice_tiles.dart';
+import '../widgets/shell.dart';
+import '../widgets/skin_widgets.dart';
+import 'category_screen.dart';
+import 'routes.dart';
 
-import '../state/app_state.dart';
+/// Nationwide tile map for one line of work, or the map near the business.
+class WhereScreen extends StatefulWidget {
+  const WhereScreen({super.key});
 
-/// Category × state heatmap of open notices. Tap a cell to explore it.
-class WhereScreen extends StatelessWidget {
-  const WhereScreen({super.key, required this.state, required this.onPick});
+  @override
+  State<WhereScreen> createState() => _WhereScreenState();
+}
 
-  final AppState state;
-
-  /// Called after a cell sets the filters, to switch to the Explore tab.
-  final VoidCallback onPick;
+class _WhereScreenState extends State<WhereScreen> {
+  String? _cat;
+  bool _near = false;
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: state,
-      builder: (context, _) {
-        final theme = Theme.of(context);
-        final cats = state.categories;
-        final sts = state.states;
-        // Keep the user's other filters (no clearance, newcomer, ...) but not place.
-        final base = state.filters.copyWith(category: null, state: null, near: null);
-        final counts = <String, int>{};
-        var max = 0;
-        for (final n in state.notices) {
-          if (!base.matches(n)) continue;
-          final k = '${n.category}|${n.state}';
-          final v = (counts[k] ?? 0) + 1;
-          counts[k] = v;
-          if (v > max) max = v;
-        }
+    final t = context.t;
+    final s = AppScope.of(context);
+    final snap = s.snapshot;
+    final mine = snap.categories.where((c) => s.profile.lines.contains(c.name)).map((c) => c.name).toList();
+    final others = (snap.categories.where((c) => !s.profile.lines.contains(c.name) && c.name != 'Unclear' && (c.national ?? c.open) > 0).toList()
+          ..sort((a, b) => (b.national ?? b.open) - (a.national ?? a.open)))
+        .map((c) => c.name);
+    final cats = [...mine, ...others];
+    final cat = _cat != null && cats.contains(_cat) ? _cat! : (cats.isEmpty ? '' : cats.first);
+    final info = snap.category(cat) ?? CategoryInfo(name: cat);
+    final home = snap.editionState.isEmpty ? 'TX' : snap.editionState;
+    final notices = openNotices(s.notices.where((n) => n.category == cat), s.today);
+    final rows = info.states.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
 
-        return Scaffold(
-          appBar: AppBar(title: const Text('Where the work is')),
-          body: state.notices.isEmpty
-              ? const Center(child: Text('No notices loaded yet.'))
-              : ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    Text(
-                      'Open notices by type of work and state'
-                      '${base.isEmpty ? '' : ', with your other filters applied'}. Tap a cell to see the list.',
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                    const SizedBox(height: 12),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Table(
-                        defaultColumnWidth: const IntrinsicColumnWidth(),
-                        border: TableBorder.all(color: theme.colorScheme.outlineVariant),
-                        defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-                        children: [
-                          TableRow(
-                            decoration: BoxDecoration(color: theme.colorScheme.surfaceContainerHighest),
-                            children: [
-                              _pad(const Text('')),
-                              for (final st in sts) _pad(Text(st, style: theme.textTheme.labelLarge), center: true),
-                            ],
-                          ),
-                          for (final c in cats)
-                            TableRow(
-                              children: [
-                                _pad(Text(c, style: theme.textTheme.bodyMedium)),
-                                for (final st in sts)
-                                  _HeatCell(
-                                    count: counts['$c|$st'] ?? 0,
-                                    max: max,
-                                    onTap: () {
-                                      state.setFilters(base.copyWith(category: c, state: st));
-                                      onPick();
-                                    },
-                                  ),
-                              ],
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
+    return Scaffold(
+      backgroundColor: t.bg,
+      body: ListView(
+        padding: EdgeInsets.only(bottom: listBottom(context)),
+        children: [
+          Container(
+            decoration: BoxDecoration(color: t.isPro ? t.surface : t.bg, border: t.isPro ? Border(bottom: BorderSide(color: t.line)) : null),
+            padding: EdgeInsets.fromLTRB(20, MediaQuery.paddingOf(context).top + 14, 20, 14),
+            child: MaxWidth(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (t.isPro) Text('ACROSS THE US', style: t.mono(11, color: t.muted).copyWith(letterSpacing: 1.2)),
+                Semantics(header: true, child: Text('Where the work is', style: t.display(t.isPro ? 30 : 36))),
+              ]),
+            ),
+          ),
+          MaxWidth(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  Segmented<bool>(
+                    options: const [(false, 'All states'), (true, 'Near me')],
+                    value: _near,
+                    onChanged: (v) => setState(() => _near = v),
+                  ),
+                  Text(
+                    snap.demo ? 'sample counts' : '${commas(snap.nationalPlaced ?? 0)} of ${commas(snap.nationalTotal ?? 0)} name a state',
+                    style: t.body(13, color: t.muted),
+                  ),
+                ]),
+                const SizedBox(height: 14),
+                SizedBox(
+                  height: 52,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    clipBehavior: Clip.none,
+                    children: [
+                      for (final c in cats.take(14))
+                        Padding(
+                          padding: const EdgeInsets.only(right: 10, bottom: 4),
+                          child: SkinChip(label: c, selected: c == cat, funColor: t.blue, onTap: () => setState(() => _cat = c)),
+                        ),
+                    ],
+                  ),
                 ),
-        );
-      },
+                const SizedBox(height: 12),
+                if (cat.isEmpty)
+                  const AmberNote('No data loaded yet.')
+                else if (_near)
+                  ..._nearView(context, notices)
+                else if (!snap.hasNational || info.states.isEmpty)
+                  const AmberNote('This data has no nationwide counts.')
+                else ...[
+                  SkinCard(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                        Expanded(child: Text(cat, style: t.display(t.isPro ? 22 : 24))),
+                        Text('${commas(info.national ?? 0)} open', style: t.mono(13, color: t.muted)),
+                      ]),
+                      const SizedBox(height: 14),
+                      TileMap(counts: info.states, home: home, title: cat),
+                    ]),
+                  ),
+                  const SizedBox(height: 24),
+                  Row(children: [
+                    Expanded(child: Text('Most open notices', style: t.display(t.isPro ? 22 : 24))),
+                    TextButton(
+                      onPressed: () => ShellController.maybeOf(context)?.goTo(AppTab.explore, push: page(CategoryScreen(category: cat))),
+                      child: Text('$cat in ${snap.editionName.isEmpty ? home : snap.editionName}', style: t.body(14, weight: FontWeight.w600, color: t.isPro ? t.primary : t.ink)),
+                    ),
+                  ]),
+                  const SizedBox(height: 10),
+                  BarRows(rows: [for (final e in rows.take(5)) (kStateNames[e.key] ?? e.key, e.value)], semanticsTitle: 'Most open $cat notices by state:'),
+                ],
+              ]),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
-  static Widget _pad(Widget child, {bool center = false}) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: center ? Center(child: child) : child,
-      );
-}
-
-class _HeatCell extends StatelessWidget {
-  const _HeatCell({required this.count, required this.max, required this.onTap});
-
-  final int count;
-  final int max;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final share = max == 0 ? 0.0 : count / max;
-    final bg = count == 0 ? Colors.transparent : cs.primary.withAlpha((40 + 200 * share).round());
-    final fg = share > 0.6 ? cs.onPrimary : cs.onSurface;
-    return Material(
-      color: bg,
-      child: InkWell(
-        onTap: count == 0 ? null : onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-          child: Center(child: Text(count == 0 ? '·' : '$count', style: TextStyle(color: fg))),
-        ),
-      ),
-    );
+  List<Widget> _nearView(BuildContext context, List<Notice> notices) {
+    final t = context.t;
+    final s = AppScope.of(context);
+    final p = s.profile;
+    final within = notices.where((n) => (distanceTo(n, p) ?? 1e9) <= p.radiusMi).toList()
+      ..sort((a, b) => distanceTo(a, p)!.compareTo(distanceTo(b, p)!));
+    return [
+      Text('${within.length} within ${p.radiusMi} mi of ${p.city.isEmpty ? 'you' : p.city}', style: t.body(16, weight: FontWeight.w600)),
+      const SizedBox(height: 12),
+      SkinCard(padding: const EdgeInsets.all(12), child: NearMap(notices: notices, profile: p, radiusMi: p.radiusMi)),
+      const SizedBox(height: 16),
+      if (within.isEmpty)
+        Text('Nothing in your radius for this line of work.', style: t.body(15, color: t.muted))
+      else
+        RowGroup(children: [
+          for (final n in within.take(10)) NoticeRow(notice: n, today: s.today, profile: p, onTap: () => openNotice(context, n)),
+        ]),
+    ];
   }
 }

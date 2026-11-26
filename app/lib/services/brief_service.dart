@@ -7,22 +7,31 @@ import 'quote_check.dart';
 import 'sam_client.dart';
 
 const String kBriefSystem = '''
-You help a small business decide whether to bid on a U.S. federal contract.
-Read the notice and any attachments. Use only what they say; never guess.
+You help a small business decide whether to bid on one U.S. federal contract notice.
+Read the notice and any attachments. Use only what they say and the business profile; never guess.
 Return only a JSON object:
 {
-  "verdict": "GO" | "MAYBE" | "NO-GO",
-  "headline": "what they are buying, 12 words or fewer",
-  "items": [{"label": "...", "value": "...", "quote": "exact words copied from the notice"}],
-  "risks": ["short phrase", ...],
-  "next_steps": ["short phrase", ...]
+  "verdict": "BID" | "MAYBE" | "PASS",
+  "headline": "what they are buying and where, 12 words or fewer",
+  "why": "the main reason for the verdict, 8 words or fewer",
+  "note": "your one-line margin note to the owner, 10 words or fewer",
+  "findings": [{"text": "a short finding, 10 words or fewer", "quote": "exact words copied from the notice"}],
+  "risks": [{"level": "high" | "medium" | "low", "text": "a short risk, 10 words or fewer"}],
+  "actions": [{"text": "a short move, imperative", "by": "YYYY-MM-DD or null", "detail": "8 words or fewer"}]
 }
-Add items, when the notice states them, for: due date, site visit, scope and size,
-what it takes to bid (references, insurance, licenses, clearance, bonding),
-how the winner is picked, and wage rules.
+Give 3 to 5 findings, when the notice states them: site visit, scope and size, what it takes to bid
+(references, insurance, licenses, clearance, bonding), how the winner is picked, and wage rules.
 Every quote must be copied word for word. If something is not stated, leave it out.
-Base the verdict on the business profile: GO if it fits and nothing blocks it,
-NO-GO if something rules them out, otherwise MAYBE.''';
+Give 3 actions with dates on or before the response deadline. Today is {today}.
+BID if it fits the profile and nothing blocks it, PASS if something rules the business out, otherwise MAYBE.
+No legal or pricing advice.''';
+
+/// The cost of a brief before it runs, from the text size (code, not Ember).
+double estimateBriefUsd(Notice n, {int attachmentTokens = 0}) {
+  final input = 900 + n.description.length ~/ 4 + attachmentTokens;
+  const output = 2600; // findings + reasoning
+  return input * kPriceInput + output * kPriceOutput;
+}
 
 class BriefService {
   const BriefService({this.ember, this.sam});
@@ -30,12 +39,10 @@ class BriefService {
   final EmberClient? ember;
   final SamClient? sam;
 
-  Future<Brief> run(Notice n, {required String profile}) async {
+  /// Writes a brief with Ember. Without a client, use [fieldsBrief] or a saved one.
+  Future<Brief> run(Notice n, {required String profile, required DateTime today, EmberCancel? cancel, void Function(String)? progress}) async {
     final e = ember;
-    if (e == null) {
-      await Future<void>.delayed(const Duration(milliseconds: 600));
-      return demoBrief(n);
-    }
+    if (e == null) return fieldsBrief(n, today);
 
     final notes = <String>[];
     var text = n.description;
@@ -43,8 +50,9 @@ class BriefService {
     final s = sam;
 
     if (s != null && !n.demo) {
+      progress?.call('Getting the full notice from SAM.gov');
       try {
-        final opp = await s.findOpportunity(n.id, posted: n.posted);
+        final opp = await s.findOpportunity(n.samId, posted: n.posted);
         if (opp == null) {
           notes.add('SAM.gov did not return this notice, so only the saved description was read.');
         } else {
@@ -55,17 +63,20 @@ class BriefService {
           }
           final links = opp['resourceLinks'];
           if (links is List) {
+            progress?.call('Downloading up to 4 attachments');
             files = await s.downloadAttachments(links.map((x) => x.toString()).toList());
           }
         }
+      } on SamLimitException {
+        notes.add('Attachments not read today: the SAM.gov key hit its daily limit.');
       } catch (err) {
-        notes.add('Could not reach SAM.gov ($err), so only the saved description was read.');
+        notes.add('Could not reach SAM.gov, so only the saved description was read.');
       }
     } else if (!n.demo) {
-      notes.add('Add a SAM.gov API key in Settings to read the attachments too.');
+      notes.add('Only the description was read. Add a SAM.gov key in Settings to read the attachments too.');
     }
 
-    // Plain-text attachments go into the text we can check quotes against.
+    // Plain-text attachments join the text that quotes are checked against.
     var sourceText = text;
     final textFiles = files.where((a) => a.isText).toList();
     for (final f in textFiles) {
@@ -73,41 +84,45 @@ class BriefService {
     }
     final pdfs = files.where((a) => a.isPdf).toList();
     final skipped = files.length - pdfs.length - textFiles.length;
-    if (skipped > 0) notes.add('Skipped $skipped attachment(s) the phone cannot read, such as Word files.');
+    if (skipped > 0) notes.add('Skipped $skipped attachment(s) the phone can\'t read, such as Word files.');
 
+    final system = kBriefSystem.replaceAll('{today}', today.toIso8601String().substring(0, 10));
     final userText = 'Business profile:\n$profile\n\n'
         'Notice fields:\n${jsonEncode(n.toPromptJson())}\n\n'
         'Notice text:\n${_clip(sourceText, 60000)}';
 
+    progress?.call(pdfs.isEmpty ? 'Reading the notice' : 'Reading the notice and ${pdfs.length} attachment${pdfs.length == 1 ? '' : 's'}');
     late EmberResult result;
+    var sentPdfs = false;
     if (pdfs.isEmpty) {
-      result = await e.json(system: kBriefSystem, user: userText, maxTokens: 6000, cacheKey: 'notice-${n.id}');
+      result = await e.json(system: system, user: userText, maxTokens: 6000, cacheKey: 'notice-${n.id}', cancel: cancel);
     } else {
       final parts = <Map<String, dynamic>>[
         {'type': 'text', 'text': userText},
         for (final f in pdfs)
           {
             'type': 'file',
-            'file': {
-              'filename': f.name,
-              'file_data': 'data:application/pdf;base64,${base64Encode(f.bytes)}',
-            },
+            'file': {'filename': f.name, 'file_data': 'data:application/pdf;base64,${base64Encode(f.bytes)}'},
           },
       ];
       try {
-        result = await e.json(system: kBriefSystem, user: parts, maxTokens: 6000, cacheKey: 'notice-${n.id}');
-        notes.add('Read ${pdfs.length} PDF attachment(s). Quotes from PDFs can\'t be checked on the phone, so they show as "check this".');
+        result = await e.json(system: system, user: parts, maxTokens: 6000, cacheKey: 'notice-${n.id}', cancel: cancel);
+        sentPdfs = true;
+        notes.add('Read ${pdfs.length} PDF attachment(s). Quotes from PDFs can\'t be checked on the phone; they say "from the attachment".');
       } on EmberException catch (err) {
         final code = err.statusCode ?? 0;
-        if (code < 400 || code >= 500) rethrow;
-        notes.add('Ember would not take the PDF files ($code), so this brief uses the description only.');
-        result = await e.json(system: kBriefSystem, user: userText, maxTokens: 6000, cacheKey: 'notice-${n.id}');
+        if (err.canceled || code < 400 || code >= 500 || err.isAuth) rethrow;
+        notes.add('Ember wouldn\'t take the PDF files, so this brief uses the description only.');
+        result = await e.json(system: system, user: userText, maxTokens: 6000, cacheKey: 'notice-${n.id}', cancel: cancel);
       }
     }
 
     return Brief.fromEmber(
       result.data,
       sourceText: sourceText,
+      due: n.due,
+      today: today,
+      attachmentsSent: sentPdfs,
       costUsd: result.usage.usd,
       notes: notes,
     );
@@ -116,52 +131,48 @@ class BriefService {
   static String _clip(String s, int max) => s.length > max ? '${s.substring(0, max)}\n[cut off]' : s;
 }
 
-/// A brief made from saved fields only, with no Ember call.
-Brief demoBrief(Notice n) {
-  String dueText() {
-    final d = n.due;
-    if (d == null) return 'Not stated';
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return '${months[d.month - 1]} ${d.day}, ${d.year}';
-  }
-
-  String? quoteFor(String field) {
-    for (final e in n.evidence) {
-      if (e.field == field) return e.quote;
-    }
-    return null;
-  }
-
+/// A brief made from the stored fields only, with no Ember call. Every quote
+/// comes from the pipeline's verified evidence; dates come from the data.
+Brief fieldsBrief(Notice n, DateTime today) {
   final verdict = n.needsClearance
-      ? 'NO-GO'
+      ? Verdict.pass
       : n.newcomerFriendly >= 4
-          ? 'GO'
-          : 'MAYBE';
-
+          ? Verdict.bid
+          : Verdict.maybe;
+  final findings = <Finding>[
+    for (final e in n.evidence) Finding(text: _fieldLabel(e.field, n), quote: e.quote),
+    for (final f in n.unverified) Finding(text: '${f.replaceAll('_', ' ')}: Ember\'s reading couldn\'t be checked', verified: false),
+  ];
+  final days = n.daysLeft(today);
+  final actions = <ActionItem>[
+    if (n.siteVisit != null && !n.siteVisit!.isBefore(today)) ActionItem(text: 'Register for the site visit', by: today, detail: 'Visit is ${_md(n.siteVisit!)}'),
+    if (n.questionsDue != null && !n.questionsDue!.isBefore(today)) ActionItem(text: 'Send any questions', by: n.questionsDue, detail: 'Questions due ${_md(n.questionsDue!)}'),
+    ActionItem(text: 'Read the full notice and attachments', by: today),
+    if (n.due != null) ActionItem(text: 'Decide go or no-go', by: n.due!.subtract(Duration(days: (days ?? 0) > 10 ? 7 : 1))),
+  ];
   return Brief(
     verdict: verdict,
     headline: n.summary,
-    items: [
-      BriefItem(label: 'Due', value: dueText()),
-      if (n.noticeType.isNotEmpty) BriefItem(label: 'Stage', value: n.noticeType),
-      if (n.setAside.isNotEmpty) BriefItem(label: 'Who can bid', value: n.setAside),
-      if (n.scale.isNotEmpty) BriefItem(label: 'Size', value: n.scale, quote: quoteFor('scale')),
-      BriefItem(
-        label: 'Security clearance',
-        value: n.needsClearance ? 'Required' : 'Not mentioned',
-        quote: quoteFor('needs_clearance'),
-      ),
-    ],
-    risks: [
-      ...n.barriers,
-      if (n.isSourcesSought) 'Not a bid yet: reply to get on the agency\'s radar',
-    ],
-    nextSteps: const [
-      'Open the full notice and attachments',
-      'Confirm the due date and any site visit',
-      'Line up past-performance references',
-    ],
-    notes: const ['Demo brief made from saved fields, with no Ember call. Add your Ember API key in Settings for a real read.'],
-    demo: true,
+    why: verdict == Verdict.pass ? 'Needs a security clearance' : verdict == Verdict.bid ? 'Newcomer-friendly, no clearance' : 'Some hurdles to check',
+    findings: findings,
+    risks: [for (final b in n.barriers.take(3)) Risk(RiskLevel.medium, b)],
+    actions: actions.take(3).toList(),
+    notes: const ['Made from the saved fields, with no Ember call. Add your Ember key in Settings for a full read.'],
+    fromFields: true,
+    createdAt: today,
   );
 }
+
+String _fieldLabel(String field, Notice n) => switch (field) {
+      'scale' => n.scale.isEmpty ? 'Size' : 'Size: ${n.scale}',
+      'value' => 'Value: ${n.value}',
+      'needs_clearance' => n.needsClearance ? 'Security clearance required' : 'Clearance',
+      'barriers' => 'Watch out',
+      'site_visit_date' => 'Site visit',
+      'questions_due' => 'Questions deadline',
+      'city' => 'Place: ${n.place}',
+      _ => field.replaceAll('_', ' '),
+    };
+
+const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+String _md(DateTime d) => '${_months[d.month - 1]} ${d.day}';

@@ -22,6 +22,13 @@ class SamAttachment {
   }
 }
 
+/// The key's daily request limit was reached.
+class SamLimitException implements Exception {
+  const SamLimitException();
+  @override
+  String toString() => 'SAM.gov daily limit reached';
+}
+
 /// Minimal SAM.gov Get Opportunities client (public API key, low daily limit).
 class SamClient {
   SamClient(this.apiKey, {http.Client? client}) : _http = client ?? http.Client();
@@ -48,6 +55,7 @@ class SamClient {
       'limit': '1',
     });
     final r = await _http.get(uri).timeout(const Duration(seconds: 30));
+    if (r.statusCode == 429 || (r.statusCode == 403 && r.body.contains('RATE_LIMIT'))) throw const SamLimitException();
     if (r.statusCode != 200) {
       throw Exception('SAM.gov returned ${r.statusCode}');
     }
