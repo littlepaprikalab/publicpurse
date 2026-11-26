@@ -57,7 +57,7 @@ cd ../app && dart run tool/make_saved_answers.dart --max-usd 0.6   # saved brief
 ```
 
 Debug links (web): `?skin=fun&screen=category&cat=Custodial&view=near&data=demo` opens any screen
-(`setup explore browse category notice brief ask askofficer where saved settings`). Link runs never
+(`setup explore browse category notice brief ask askofficer where saved settings`, and `search&q=cleaning+near+austin`). Link runs never
 write to the device and never load the keys.
 
 **Keep test output short.** Use `tool/check.sh`, or `flutter test -r failures-only` and `pytest -q`. Tests

@@ -637,9 +637,13 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
   Future<void> _run() async {
     final s = AppScope.read(context);
     _source = 'working';
+    await s.placesReady;
+    if (!mounted) return;
     final cats = s.snapshot.categories.map((c) => c.name).toList();
     final states = s.notices.map((n) => n.state).where((x) => x.isNotEmpty).toSet().toList()..sort();
-    final r = await QueryService(ember: s.ember('Search: ${widget.query}')).parse(widget.query, categories: cats, states: states);
+    final prefer = s.snapshot.editionState.isNotEmpty ? s.snapshot.editionState : s.profile.state;
+    final r = await QueryService(ember: s.ember('Search: ${widget.query}'), places: s.places, prefer: prefer)
+        .parse(widget.query, categories: cats, states: states);
     if (!mounted) return;
     setState(() {
       _filters = r.filters;
@@ -668,7 +672,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
     final chips = [
       if (f.category != null) 'Work: ${f.category}',
       if (f.state != null) 'State: ${f.state}',
-      if ((f.near ?? '').isNotEmpty) 'Near ${f.near}',
+      if ((f.near ?? '').isNotEmpty) f.nearPlaced ? 'Near ${f.near}, closest first' : 'Near ${f.near}',
       if (f.stage != null) f.stage!,
       if (f.noClearance) 'No clearance',
       if (f.newcomerMin > 0) 'Newcomer ${f.newcomerMin}+',
@@ -689,6 +693,10 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
           Text('No filters found in those words, so this shows everything open.', style: t.body(14, color: t.muted))
         else
           Wrap(spacing: 8, runSpacing: 8, children: [for (final c in chips) Tag(c)]),
+        if (f.nearPlaced && s.profile.hasPlace) ...[
+          const SizedBox(height: 8),
+          Text('Closest to ${f.near} first. Miles on each notice are from your business.', style: t.body(13, color: t.muted)),
+        ],
         const SizedBox(height: 14),
       ]),
     );

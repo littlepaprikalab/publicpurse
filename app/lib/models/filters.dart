@@ -1,3 +1,4 @@
+import 'geo.dart';
 import 'notice.dart';
 
 const Object _keep = Object();
@@ -22,6 +23,8 @@ class Filters {
     this.newcomerMin = 0,
     this.dueWithinDays = 0,
     this.near,
+    this.nearLat,
+    this.nearLon,
   });
 
   final String? category;
@@ -37,8 +40,13 @@ class Filters {
   /// 0 means any deadline.
   final int dueWithinDays;
 
-  /// Lowercase city name to rank first.
+  /// The place to rank by: "San Antonio, TX" when the city table found it
+  /// ([nearLat]/[nearLon] set: closest first), else the words typed (text match).
   final String? near;
+  final double? nearLat;
+  final double? nearLon;
+
+  bool get nearPlaced => nearLat != null && nearLon != null;
 
   static const Filters none = Filters();
 
@@ -59,6 +67,8 @@ class Filters {
     int? newcomerMin,
     int? dueWithinDays,
     Object? near = _keep,
+    Object? nearLat = _keep,
+    Object? nearLon = _keep,
   }) {
     return Filters(
       category: identical(category, _keep) ? this.category : category as String?,
@@ -68,6 +78,8 @@ class Filters {
       newcomerMin: newcomerMin ?? this.newcomerMin,
       dueWithinDays: dueWithinDays ?? this.dueWithinDays,
       near: identical(near, _keep) ? this.near : near as String?,
+      nearLat: identical(nearLat, _keep) ? this.nearLat : nearLat as double?,
+      nearLon: identical(nearLon, _keep) ? this.nearLon : nearLon as double?,
     );
   }
 
@@ -130,11 +142,25 @@ class Filters {
       };
 }
 
+/// Miles bands for "near" a placed city: closest band first, then best fit inside it.
+const kNearBands = [25, 50, 100, 200];
+
 /// Sorts a copy of [list].
 List<Notice> sortNotices(List<Notice> list, Filters f, SortMode mode) {
   final out = List<Notice>.of(list);
   final near = (f.near ?? '').toLowerCase();
-  int nearScore(Notice n) => near.isNotEmpty && n.city.toLowerCase().contains(near) ? 1 : 0;
+  // A placed city ranks by distance band (the place of work only; an office's city
+  // doesn't count); an unplaced one by the city name in the notice.
+  int nearScore(Notice n) {
+    if (f.nearPlaced) {
+      if (n.lat == null || n.lon == null || n.placeNote == 'office') return 0;
+      final mi = milesBetween(f.nearLat!, f.nearLon!, n.lat!, n.lon!);
+      final band = kNearBands.indexWhere((b) => mi <= b);
+      return band < 0 ? 1 : kNearBands.length + 1 - band;
+    }
+    return near.isNotEmpty && n.city.toLowerCase().contains(near.split(',').first) ? 1 : 0;
+  }
+
   int byDue(Notice a, Notice b) {
     final da = a.due, db = b.due;
     if (da == null && db == null) return 0;

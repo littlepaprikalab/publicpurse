@@ -119,13 +119,18 @@ class AppState extends ChangeNotifier {
   }
 
   /// Every U.S. place (~1 MB), parsed off the UI thread on phones, alongside the data.
-  Future<void> _loadPlaces() async {
-    try {
-      places = await compute(Places.parse, await rootBundle.loadString('assets/places.json'));
-    } catch (_) {
-      places = Places.empty;
-    }
-  }
+  Future<void> _loadPlaces() => _placesLoading ??= () async {
+        try {
+          places = await compute(Places.parse, await rootBundle.loadString('assets/places.json'));
+        } catch (_) {
+          places = Places.empty;
+        }
+      }();
+  Future<void>? _placesLoading;
+
+  /// Done when the city table is loaded (at once if it was never asked for).
+  /// Search waits on it, so "near Austin" is placed even right after launch.
+  Future<void> get placesReady => _placesLoading ?? Future<void>.value();
 
   void _loadMemory() {
     profile = store.read(LocalStore.kProfile, (j) => Profile.fromJson(asMap(j)), Profile.example);

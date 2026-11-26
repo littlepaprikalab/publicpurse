@@ -31,7 +31,7 @@ void main() {
     const p = KeywordParser();
     final f = p.parse('cleaning near San Antonio, no clearance', categories: categories, states: states);
     expect(f.category, 'Custodial');
-    expect(f.state, 'TX');
+    expect(f.state, isNull, reason: 'a city ranks by distance; it doesn\'t filter by state');
     expect(f.near, 'san antonio');
     expect(f.noClearance, isTrue);
 

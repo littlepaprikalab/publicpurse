@@ -433,3 +433,22 @@ def test_only_transient_errors_are_retried():
 
     assert EmberClient._transient(E(429)) and EmberClient._transient(E(503))
     assert not EmberClient._transient(E(400)) and not EmberClient._transient(E(422)) and not EmberClient._transient(TypeError())
+
+
+def test_city_table_covers_any_state_and_adds_bases_at_their_town(tmp_path):
+    from geo import write_places
+
+    gaz = tmp_path / "gaz.txt"
+    gaz.write_text(
+        "USPS\tGEOID\tANSICODE\tNAME\tLSAD\tFUNCSTAT\tALAND\tAWATER\tALAND_SQMI\tAWATER_SQMI\tINTPTLAT\tINTPTLONG\n"
+        "TX\t1\t1\tKilleen city\t25\tA\t100\t0\t1\t0\t31.0777\t-97.732\n"
+        "OH\t2\t2\tDayton city\t25\tA\t100\t0\t1\t0\t39.7797\t-84.1998\n"
+        "TX\t3\t3\tDayton city\t25\tA\t50\t0\t1\t0\t30.0466\t-94.8852\n"
+    )
+    out = tmp_path / "places.json"
+    write_places(gaz, {"TX", "OH"}, out)
+    d = json.loads(out.read_text())
+    assert d["Dayton|OH"] == [39.7797, -84.1998] and d["Dayton|TX"] == [30.0466, -94.8852]
+    assert d["Fort Cavazos|TX"] == d["Killeen|TX"], "a base is placed at its town"
+    write_places(gaz, {"OH"}, out)
+    assert set(json.loads(out.read_text())) == {"Dayton|OH"}, "only the states asked for"

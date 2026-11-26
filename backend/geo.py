@@ -126,6 +126,12 @@ def write_places(gaz_place_path: str | Path, states: set[str], out: str | Path) 
             land = float(cols[ix["ALAND"]] or 0)
             if k not in best or land > best[k][2]:
                 best[k] = (round(float(cols[ix["INTPTLAT"]]), 4), round(float(cols[ix["INTPTLONG"]]), 4), land)
+    # Bases and installations aren't Census places: add them at their nearest town
+    # (place_aliases.json), so "Fort Cavazos, TX" or "near JBSA" can be placed too.
+    raw = json.loads((HERE / "place_aliases.json").read_text()) if (HERE / "place_aliases.json").exists() else {}
+    for alias, target in raw.items():
+        if not alias.startswith("_") and alias.split("|")[-1] in states and target in best and alias not in best:
+            best[alias] = best[target]
     data = {k: [v[0], v[1]] for k, v in sorted(best.items())}
     Path(out).write_text(json.dumps(data, separators=(",", ":")))
     return len(data)

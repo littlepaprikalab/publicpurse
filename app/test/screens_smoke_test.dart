@@ -29,6 +29,7 @@ void main() {
     {'screen': 'brief', 'id': 'demo-01'},
     {'screen': 'ask', 'id': 'demo-01'},
     {'screen': 'where'},
+    {'screen': 'search', 'q': 'cleaning near austin, no clearance'},
     {'screen': 'saved', 'save': 'demo-01,demo-05'},
     {'screen': 'settings'},
   ];

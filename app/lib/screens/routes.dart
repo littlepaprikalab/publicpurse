@@ -105,6 +105,7 @@ class DebugLink {
       return switch (screen) {
         'browse' => [page(const BrowseAllScreen())],
         'category' => [page(CategoryScreen(category: cat, initial: view))],
+        'search' => [page(_LinkedSearch(query: params['q'] ?? 'cleaning near austin'))],
         'notice' || 'brief' || 'ask' || 'askofficer' => [
             MaterialPageRoute<void>(settings: const RouteSettings(name: 'root'), builder: (_) => _LinkedNotice(id: params['id'] ?? 'demo-01', then: screen)),
           ],
@@ -112,6 +113,16 @@ class DebugLink {
       };
     };
   }
+}
+
+/// Waits for data, then runs the search.
+class _LinkedSearch extends StatelessWidget {
+  const _LinkedSearch({required this.query});
+  final String query;
+
+  @override
+  Widget build(BuildContext context) =>
+      AppScope.of(context).loading ? const Scaffold(body: Skeleton()) : SearchResultsScreen(query: query);
 }
 
 /// Waits for data, then shows the notice (and its brief or Ask sheet).
