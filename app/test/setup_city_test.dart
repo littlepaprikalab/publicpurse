@@ -2,9 +2,14 @@
 // with its state; a name alone (even one only one state has) asks for it.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:public_purse/main.dart';
+import 'package:public_purse/models/profile.dart';
+import 'package:public_purse/screens/setup_screen.dart';
 import 'package:public_purse/screens/routes.dart';
 import 'package:public_purse/services/local_store.dart';
+import 'package:public_purse/services/places.dart';
+import 'package:public_purse/state/app_scope.dart';
 import 'package:public_purse/state/app_state.dart';
+import 'package:public_purse/theme/skin.dart';
 import 'package:public_purse/ui.dart';
 
 Future<AppState> _state() async {
@@ -122,6 +127,56 @@ void main() {
     await tester.enterText(city, '');
     await finish();
     expect(s.profile.setupDone, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('an older profile whose city was never placed: Save (edit mode) says why, and a blank city saves', (tester) async {
+    tester.view.physicalSize = const Size(390 * 3, 1600 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final s = (await tester.runAsync(_state))!;
+    // Saved by a version that let a city through without its state.
+    s.profile = const Profile(city: 'Dayton', lines: {'Custodial'}, setupDone: true);
+    await tester.pumpWidget(AppScope(state: s, child: MaterialApp(theme: buildTheme(Skin.fun), home: const SetupScreen(editing: true))));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Dayton'), findsOneWidget, reason: 'the old city is shown as it was saved');
+
+    Future<void> save() async {
+      await tester.tap(find.text('Save'));
+      for (var i = 0; i < 3; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+    }
+
+    await save();
+    expect(find.textContaining('"Dayton" is in 18 states'), findsOneWidget);
+    expect(s.profile.city, 'Dayton', reason: 'nothing saved yet');
+
+    final city = find.byWidgetPredicate((w) => w is TextField && w.decoration?.hintText == 'City, ST');
+    await tester.enterText(city, '');
+    await save();
+    expect((s.profile.city, s.profile.hasPlace), ('', false), reason: 'a blank city always saves');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('if the city list failed to load, Finish still saves (nothing to check against)', (tester) async {
+    tester.view.physicalSize = const Size(390 * 3, 1600 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final s = (await tester.runAsync(_state))!;
+    s.places = Places.empty; // as after a failed load
+    await tester.pumpWidget(PublicPurseApp(state: s, link: const DebugLink(params: {'screen': 'setup', 'skin': 'pro', 'data': 'demo'})));
+    await tester.pump(const Duration(milliseconds: 300));
+    final city = find.byWidgetPredicate((w) => w is TextField && w.decoration?.hintText == 'City, ST');
+    await tester.enterText(city, 'Dayton, OH');
+    await tester.tap(find.text('Show my opportunities'));
+    for (var i = 0; i < 3; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect((s.profile.city, s.profile.state, s.profile.hasPlace, s.profile.setupDone), ('Dayton', 'OH', false, true),
+        reason: 'saved as typed; it is placed once the list loads');
     expect(tester.takeException(), isNull);
   });
 }
