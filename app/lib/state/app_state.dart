@@ -405,6 +405,9 @@ class AppState extends ChangeNotifier {
   // fetched when the Notice screen opens. No key, no Ember. Brief and Ask reuse
   // it. Kept for [kFilesFresh], for the last [kListingsKept] notices.
   static const kListingsKept = 40;
+
+  /// Ticks when a notice's listing arrives. Listen to this, not to the app state.
+  final ValueNotifier<int> fileListings = ValueNotifier(0);
   final Map<String, Future<List<PublicAttachment>>> _listing = {};
   final Map<String, List<PublicAttachment>> _listed = {};
   final Map<String, DateTime> _listedAt = {};
@@ -443,7 +446,9 @@ class AppState extends ChangeNotifier {
     f.then((l) {
       if (!identical(_listing[n.id], f)) return;
       _listed[n.id] = l;
-      notifyListeners();
+      // Only the price label needs to know; notifyListeners would rebuild every
+      // screen in the stack (some filter all 10,000 notices) on each notice opened.
+      fileListings.value++;
     }, onError: (Object _) {
       if (identical(_listing[n.id], f)) _listing.remove(n.id);
     });

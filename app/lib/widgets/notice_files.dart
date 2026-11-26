@@ -82,13 +82,16 @@ class _NoticeFilesState extends State<NoticeFiles> {
       body = _line('Made-up demo notices have no files. A real notice lists its SAM.gov files here.');
     } else if (known != null && known.listed.isNotEmpty) {
       // Downloaded this session: say what really happened to each file.
-      final notForAsk = known.notSentToAsk.toSet();
-      body = _rows(known.listed, askNote: (f) => notForAsk.contains(f.file.name) ? 'Too big to send with questions' : null);
+      final notForAsk = known.notSentToAskIds;
+      body = _rows(known.listed, askNote: (f) => notForAsk.contains(f.file.resourceId) ? 'Too big to send with questions' : null);
     } else if (known != null && known.count > 0) {
-      // They came by the key route: names and sizes only, no public links.
-      body = _rows([
-        for (final f in [...known.pdfs, ...known.textFiles]) ListedFile(PublicAttachment(name: f.name, resourceId: '', size: f.bytes.length)),
-      ]);
+      // They came by the key route: only what it downloaded is known (no full
+      // list, no public links), so say that rather than "Ember reads all".
+      body = _rows(
+        [for (final f in [...known.pdfs, ...known.textFiles]) ListedFile(PublicAttachment(name: f.name, resourceId: '', size: f.bytes.length))],
+        summary: 'These came through your SAM.gov key, and Ember reads them. '
+            '${known.notes.isEmpty ? '' : '${known.notes.join(' ')} '}The notice\'s SAM.gov page may have more files.',
+      );
     } else if (_list == null) {
       body = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         _line('The web version can\'t list a notice\'s files: SAM.gov doesn\'t answer browsers. They\'re on the notice\'s SAM.gov page.'),
@@ -96,6 +99,8 @@ class _NoticeFilesState extends State<NoticeFiles> {
       ]);
     } else {
       body = FutureBuilder<List<PublicAttachment>>(
+        // A new request gets a fresh builder: Try again shows "Checking…", not the old error.
+        key: ObjectKey(_list),
         future: _list,
         initialData: s.filesListed(n.id),
         builder: (context, snap) {
@@ -137,7 +142,7 @@ class _NoticeFilesState extends State<NoticeFiles> {
     );
   }
 
-  Widget _rows(List<ListedFile> files, {String? Function(ListedFile)? askNote}) {
+  Widget _rows(List<ListedFile> files, {String? Function(ListedFile)? askNote, String? summary}) {
     final t = context.t;
     // Collapsed, it still shows every file Ember reads.
     final shown = _all ? files.length : math.max(kShown, files.lastIndexWhere((f) => f.read) + 1);
@@ -146,17 +151,21 @@ class _NoticeFilesState extends State<NoticeFiles> {
       SkinCard(
         padding: EdgeInsets.zero,
         clip: true,
-        child: Column(children: [
-          for (final (i, f) in files.take(shown).indexed) ...[
-            if (i > 0) divider,
-            _row(f, askNote?.call(f)),
-          ],
-        ]),
+        // The card paints an opaque box; the rows' ripples need a Material above it.
+        child: Material(
+          type: MaterialType.transparency,
+          child: Column(children: [
+            for (final (i, f) in files.take(shown).indexed) ...[
+              if (i > 0) divider,
+              _row(f, askNote?.call(f)),
+            ],
+          ]),
+        ),
       ),
       if (_all || shown < files.length) _textButton(_all ? 'Show fewer' : 'Show all ${files.length} files', () => setState(() => _all = !_all)),
       const SizedBox(height: 10),
       Text(
-        '${filesSummary(files)}${files.any((f) => f.file.resourceId.isNotEmpty) ? ' Tap a file to open it on SAM.gov.' : ''}',
+        summary ?? '${filesSummary(files)}${files.any((f) => f.file.resourceId.isNotEmpty) ? ' Tap a file to open it on SAM.gov.' : ''}',
         style: t.body(14, color: t.muted),
       ),
     ]);

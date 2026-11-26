@@ -124,7 +124,8 @@ class _NoticeScreenState extends State<NoticeScreen> {
           )),
         ],
       ),
-      bottomNavigationBar: _actions(s, n),
+      // The price changes when the files are listed (see AppState.fileListings).
+      bottomNavigationBar: ListenableBuilder(listenable: s.fileListings, builder: (context, _) => _actions(s, n)),
     );
   }
 

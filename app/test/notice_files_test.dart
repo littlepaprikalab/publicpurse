@@ -3,6 +3,7 @@
 // session that the brief and Ask reuse.
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -80,7 +81,10 @@ class Sam {
 
   /// While set, listings wait for it (a slow SAM.gov).
   Completer<void>? hold;
-  int listings = 0;
+
+  /// Downloads fail (the listing itself may be from earlier).
+  bool offline = false;
+  int listings = 0, keyDownloads = 0;
   final downloads = <String>[];
 
   late final client = MockClient((req) async {
@@ -98,7 +102,14 @@ class Sam {
     final m = RegExp(r'/files/(r\d+)/download').firstMatch(u);
     if (m != null) {
       downloads.add(m.group(1)!);
-      if (m.group(1) == failFile) return http.Response('', 500);
+      if (offline || m.group(1) == failFile) throw http.ClientException('offline');
+      return http.Response.bytes(utf8.encode('%PDF-1.4'), 200, headers: {'content-type': 'application/pdf'});
+    }
+    if (u.startsWith('https://api.sam.gov/opportunities/v2/search')) {
+      return http.Response(jsonEncode({'opportunitiesData': [{'resourceLinks': ['https://files.example/Key_Solicitation.pdf']}]}), 200);
+    }
+    if (u.startsWith('https://files.example/')) {
+      keyDownloads++;
       return http.Response.bytes(utf8.encode('%PDF-1.4'), 200, headers: {'content-type': 'application/pdf'});
     }
     return http.Response('', 404);
@@ -149,6 +160,63 @@ void main() {
       expect(const PublicAttachment(name: 'Notice', resourceId: 'r', size: 1, mime: '.pdf').kind, 'PDF', reason: 'no extension: the listed type');
       expect([bytesText(0), bytesText(850), bytesText(40 * 1024), bytesText((1.2 * mb).round())], ['', '1 KB', '40 KB', '1.2 MB']);
       expect(pa('a.pdf', 1, order: 9).downloadUrl, 'https://sam.gov/api/prod/opps/v3/opportunities/resources/files/r9/download');
+    });
+  });
+
+  group('the caps hold on the bytes that arrive, not the listed sizes', () {
+    final big = List<int>.filled(7 * mb, 32);
+    MockClient files({required bool declared}) => MockClient.streaming((req, _) async {
+          final body = [for (var i = 0; i < big.length; i += 64 * 1024) big.sublist(i, math.min(i + 64 * 1024, big.length))];
+          return http.StreamedResponse(Stream.fromIterable(body), 200, contentLength: declared ? big.length : null, headers: {'content-type': 'application/pdf'});
+        });
+
+    for (final declared in [true, false]) {
+      test('four PDFs listed as 0 bytes, 7 MB each (${declared ? 'with' : 'without'} a length): 20 MB in all still holds', () async {
+        final got = await SamPublic(client: files(declared: declared)).download([for (var i = 4; i > 0; i--) pa('f$i.pdf', 0, order: i)]);
+        expect(got.files, hasLength(2));
+        expect([for (final f in got.listed) fileStatus(f)], ['Ember reads it', 'Ember reads it', 'Not read: past 20 MB in all', 'Not read: past 20 MB in all']);
+      });
+    }
+
+    test('a file listed small but over 8 MB is too big, not "wouldn\'t download"', () async {
+      final got = await SamPublic(client: files(declared: false)).download([pa('f.pdf', 10)], maxBytes: 1 * mb);
+      expect([got.files.length, got.tooBig, got.failed], [0, 1, 0]);
+    });
+  });
+
+  test('a file skipped for the 20 MB total doesn\'t use one of the 4 slots', () {
+    final plan = SamPublic.plan([pa('a.pdf', 7 * mb, order: 5), pa('b.pdf', 7 * mb, order: 4), pa('c.pdf', 7 * mb, order: 3), pa('d.pdf', mb, order: 2), pa('e.pdf', mb, order: 1)]);
+    expect([for (final f in plan) f.read], [true, true, false, true, true]);
+  });
+
+  test('which file is left out of questions goes by SAM.gov id, not name', () {
+    final b = AttachmentBundle(text: '', pdfs: [
+      SamAttachment('SF30.pdf', List<int>.filled(5 * mb, 0), 'application/pdf', id: 'a'),
+      SamAttachment('SF30.pdf', List<int>.filled(2 * mb, 0), 'application/pdf', id: 'b'),
+    ]);
+    expect(b.notSentToAskIds, {'b'});
+  });
+
+  group('downloads that fail after an earlier listing (went offline)', () {
+    test('no key: not kept, and it says SAM.gov wasn\'t reached', () async {
+      final sam = Sam();
+      final s = state(sam);
+      await s.listFiles(notice);
+      sam.offline = true;
+      final b = await s.attachmentsFor(notice);
+      expect(b.reached, isFalse);
+      expect(b.notes.single, contains("Couldn't reach SAM.gov to download the attachments"));
+      await Future<void>.delayed(Duration.zero);
+      expect(s.attachmentsKnown(notice.id), isNull, reason: 'the next brief tries again');
+    });
+
+    test('with a key: the key route is the fallback', () async {
+      final sam = Sam();
+      final s = state(sam)..keys = const Keys(sam: 'k');
+      await s.listFiles(notice);
+      sam.offline = true;
+      final b = await s.attachmentsFor(notice);
+      expect([b.reached, sam.keyDownloads, b.names.single], [true, 1, 'Key_Solicitation.pdf']);
     });
   });
 
@@ -251,6 +319,15 @@ void main() {
       expect(s.filesListed('n40'), isNotNull);
     });
 
+    test('a listing arriving doesn\'t rebuild every screen (only fileListings ticks)', () async {
+      final s = state(Sam());
+      var rebuilt = 0;
+      s.addListener(() => rebuilt++);
+      await s.listFiles(notice);
+      await Future<void>.delayed(Duration.zero);
+      expect([rebuilt, s.fileListings.value], [0, 1]);
+    });
+
     test('made-up demo notices never ask SAM.gov', () {
       final sam = Sam();
       expect(state(sam).listFiles(Notice.fromJson({'id': 'demo-01', 'title': 'x', 'demo': true})), isNull);
@@ -305,7 +382,12 @@ void main() {
       final sam = Sam(failList: 1);
       await open(tester, sam);
       expect(find.textContaining("Couldn't reach SAM.gov's list of files"), findsOneWidget);
+      sam.hold = Completer<void>();
       await tester.tap(find.text('Try again'));
+      await settle(tester);
+      expect(find.text('Checking SAM.gov for files…'), findsOneWidget, reason: 'the retry shows it is working');
+      expect(find.textContaining("Couldn't reach"), findsNothing);
+      sam.hold!.complete();
       await settle(tester);
       expect(find.text('Solicitation.pdf'), findsOneWidget);
       expect(sam.listings, 2);
@@ -340,6 +422,18 @@ void main() {
       await settle(tester);
       expect(find.textContaining('Get bid brief · up to'), findsNothing);
       expect(find.textContaining(RegExp(r'Get bid brief · (about \d+¢|under 1¢)')), findsOneWidget);
+    });
+
+    testWidgets('files from the key route: says so, doesn\'t claim they\'re all the files', (tester) async {
+      final sam = Sam(failList: 99);
+      final s = await open(tester, sam);
+      s.keys = const Keys(sam: 'k');
+      await tester.runAsync(() => s.attachmentsFor(notice));
+      await settle(tester);
+      expect(find.text('Key_Solicitation.pdf'), findsOneWidget);
+      expect(find.textContaining('These came through your SAM.gov key'), findsOneWidget);
+      expect(find.textContaining('Ember reads it when'), findsNothing);
+      expect(find.textContaining('Tap a file'), findsNothing, reason: 'no public links for these');
     });
 
     testWidgets('no public files', (tester) async {

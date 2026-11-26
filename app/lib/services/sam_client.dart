@@ -1,15 +1,21 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
 import 'quote_check.dart';
 
 class SamAttachment {
-  const SamAttachment(this.name, this.bytes, this.contentType);
+  const SamAttachment(this.name, this.bytes, this.contentType, {this.id = ''});
 
   final String name;
   final List<int> bytes;
   final String contentType;
+
+  /// SAM.gov's resourceId, when it came from the public listing (names can repeat).
+  final String id;
 
   bool get isPdf => contentType.contains('pdf') || name.toLowerCase().endsWith('.pdf');
 
@@ -280,8 +286,8 @@ class SamPublic {
       if (!a.readable) return SkipReason.format;
       if (a.size > maxBytes) return SkipReason.tooBig;
       if (picked >= maxFiles) return SkipReason.older;
+      if (total + a.size > maxTotal) return SkipReason.tooBig; // doesn't use a slot
       picked++;
-      if (total + a.size > maxTotal) return SkipReason.tooBig;
       total += a.size;
       return null;
     }
@@ -289,7 +295,10 @@ class SamPublic {
     return [for (final a in listed) ListedFile(a, why(a))];
   }
 
-  /// Downloads the files [plan] picks. One that won't download is marked failed.
+  /// Downloads the files [plan] picks. Listed sizes can be missing or wrong, so
+  /// the caps are kept on the bytes that actually arrive: a file is dropped (too
+  /// big) as soon as it would pass [maxBytes] or [maxTotal], without holding the
+  /// rest of it. One that won't download is marked failed.
   Future<PublicDownload> download(
     List<PublicAttachment> listed, {
     int maxFiles = kMaxFiles,
@@ -298,18 +307,20 @@ class SamPublic {
   }) async {
     final files = <SamAttachment>[];
     final out = <ListedFile>[];
+    var total = 0;
     for (final f in plan(listed, maxFiles: maxFiles, maxBytes: maxBytes, maxTotal: maxTotal)) {
       if (!f.read) {
         out.add(f);
         continue;
       }
       try {
-        final r = await _http.get(Uri.parse(f.file.downloadUrl)).timeout(const Duration(seconds: 45));
-        if (r.statusCode != 200 || r.bodyBytes.length > maxBytes) {
-          out.add(ListedFile(f.file, SkipReason.failed));
+        final got = await _fetchCapped(f.file.downloadUrl, math.min(maxBytes, maxTotal - total)).timeout(const Duration(seconds: 45));
+        if (got == null) {
+          out.add(ListedFile(f.file, SkipReason.tooBig));
           continue;
         }
-        files.add(SamAttachment(f.file.name, r.bodyBytes, r.headers['content-type'] ?? ''));
+        total += got.$1.length;
+        files.add(SamAttachment(f.file.name, got.$1, got.$2, id: f.file.resourceId));
         out.add(f);
       } catch (_) {
         out.add(ListedFile(f.file, SkipReason.failed));
@@ -324,5 +335,26 @@ class SamPublic {
       unreadable: count(SkipReason.format),
       listed: out,
     );
+  }
+
+  /// The body and content type, or null once it passes [limit] bytes (the rest
+  /// isn't read). Throws on a non-200 answer or a broken connection.
+  Future<(Uint8List, String)?> _fetchCapped(String url, int limit) async {
+    final r = await _http.send(http.Request('GET', Uri.parse(url)));
+    if (r.statusCode != 200) {
+      unawaited(r.stream.listen(null).cancel()); // don't download what won't be kept
+      throw SamPublicException('a download returned ${r.statusCode}', status: r.statusCode);
+    }
+    final declared = r.contentLength;
+    if (declared != null && declared > limit) {
+      unawaited(r.stream.listen(null).cancel()); // don't download what won't be kept
+      return null;
+    }
+    final b = BytesBuilder(copy: false);
+    await for (final chunk in r.stream) {
+      b.add(chunk);
+      if (b.length > limit) return null; // leaving the loop cancels the download
+    }
+    return (b.takeBytes(), r.headers['content-type'] ?? '');
   }
 }

@@ -91,6 +91,9 @@ void main() {
             fail('$e $where');
           }
           expect(find.byType(ErrorWidget), findsNothing);
+          if (sc['screen'] == 'notice' && data == 'live') {
+            expect(find.text('SOW.pdf'), findsOneWidget, reason: 'a real notice lists its SAM.gov files');
+          }
           bool hasButton(SemanticsNode n) {
             var found = false;
             n.visitChildren((c) {

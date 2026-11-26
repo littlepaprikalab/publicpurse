@@ -67,6 +67,9 @@ class AttachmentBundle {
   int get askPdfTokens => askPdfs.fold(0, (a, f) => a + f.bytes.length) ~/ 62;
   List<String> get notSentToAsk => [for (final f in pdfs) if (!askPdfs.contains(f)) f.name];
 
+  /// The same, by SAM.gov resourceId (two amendments can both have "SF30.pdf").
+  Set<String> get notSentToAskIds => {for (final f in pdfs) if (!askPdfs.contains(f) && f.id.isNotEmpty) f.id};
+
   static List<Map<String, dynamic>> _parts(List<SamAttachment> files) => [
         for (final f in files)
           {
@@ -92,7 +95,7 @@ Future<AttachmentBundle> fetchAttachments(Notice n, {SamPublic? pub, SamClient? 
   var files = <SamAttachment>[];
   var outcomes = <ListedFile>[];
   if (!n.demo) {
-    var done = false;
+    var done = false, downloadsFailed = false;
     if (pub != null) {
       progress?.call('Checking SAM.gov for attachments');
       try {
@@ -103,6 +106,12 @@ Future<AttachmentBundle> fetchAttachments(Notice n, {SamPublic? pub, SamClient? 
           final readable = listed.where((a) => a.readable).length;
           progress?.call(readable > 4 ? 'Downloading the 4 newest of $readable attachments from SAM.gov' : 'Downloading $readable attachment${readable == 1 ? '' : 's'} from SAM.gov');
           final got = await pub.download(listed);
+          if (got.files.isEmpty && got.failed > 0) {
+            // Listed but nothing came down (offline, or the listing is from earlier):
+            // not a result to keep. Try the key route; else say SAM.gov wasn't reached.
+            downloadsFailed = true;
+            throw const SamPublicException('no attachment would download');
+          }
           files = got.files;
           outcomes = got.listed;
           if (got.tooBig > 0) notes.add('Skipped ${got.tooBig} attachment${got.tooBig == 1 ? '' : 's'} too large for the phone (over 8 MB, or 20 MB in all).');
@@ -145,7 +154,9 @@ Future<AttachmentBundle> fetchAttachments(Notice n, {SamPublic? pub, SamClient? 
     if (!done) {
       notes.add(pub == null
           ? 'Only the description was read: this version of the app can\'t fetch SAM.gov attachments.'
-          : 'Couldn\'t reach SAM.gov\'s attachment listing, so only the description was read. A SAM.gov key in Settings adds a second way in.');
+          : downloadsFailed
+              ? 'Couldn\'t reach SAM.gov to download the attachments, so only the description was read.'
+              : 'Couldn\'t reach SAM.gov\'s attachment listing, so only the description was read. A SAM.gov key in Settings adds a second way in.');
     }
   }
   final textFiles = files.where((a) => a.isText).toList();
