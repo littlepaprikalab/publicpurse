@@ -1,8 +1,9 @@
 // End-to-end checks from docs/BUILD_PLAN.md (M4, M5) against a fake Ember.
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:io';
 
-import 'package:flutter/semantics.dart' show SemanticsData, SemanticsNode;
+import 'package:flutter/semantics.dart' show SemanticsAction, SemanticsData, SemanticsNode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -329,7 +330,7 @@ void main() {
     }
   });
 
-  group('Notice: screen reader', () {
+  group('Screen reader', () {
     /// Every node a screen reader can reach, in tree order.
     List<SemanticsData> nodes(WidgetTester tester) {
       final out = <SemanticsData>[];
@@ -353,7 +354,7 @@ void main() {
     };
 
     for (final skin in Skin.values) {
-      testWidgets('${skin.name}: one stop per part, and only section titles are headings', (tester) async {
+      testWidgets('${skin.name} notice: one stop per part, and only section titles are headings', (tester) async {
         tester.view.physicalSize = const Size(1170, 15000);
         final sem = tester.ensureSemantics();
         final s = (await tester.runAsync(() => makeState(fakeEmber(reply: (_, _) => {}))))!;
@@ -370,6 +371,34 @@ void main() {
         final agency = all.where((d) => d.label == 'Agency').single;
         expect(agency.value, 'Federal office building');
         expect(agency.flagsCollection.isReadOnly, isTrue);
+        sem.dispose();
+      });
+    }
+    const briefHeaders = {
+      Skin.pro: ['Bid brief', 'Findings', 'Action items\n0 of 3 done'],
+      Skin.fun: ['Your brief', 'Your 3 moves\n0 of 3 done', 'What Ember found'],
+    };
+
+    for (final skin in Skin.values) {
+      testWidgets('${skin.name} brief: the memo reads part by part, not as one long stop', (tester) async {
+        tester.view.physicalSize = const Size(1170, 15000);
+        final sem = tester.ensureSemantics();
+        final s = (await tester.runAsync(() => makeState(fakeEmber(reply: (_, _) => {}), key: false)))!;
+        await tester.pumpWidget(host(s, BriefScreen(notice: s.byId('demo-01')!), skin: skin));
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+        await settle(tester);
+        final all = nodes(tester);
+        expect([for (final d in all) if (d.flagsCollection.isHeader) d.label], briefHeaders[skin]);
+        expect(all.map((d) => d.label.length).reduce(math.max), lessThan(300), reason: 'it was one 1,358-character stop');
+        if (skin == Skin.pro) {
+          expect(all.where((d) => d.label == "TO\nMaria, owner · Maria's Clean Co."), hasLength(1), reason: 'a memo line with its value');
+          expect(all.where((d) => d.label == 'Ember recommends MAYBE'), hasLength(1));
+        }
+        expect(all.where((d) => d.label == 'High risk: Site visit is in 8 days'), hasLength(1), reason: 'a risk with its level');
+        expect(all.where((d) => d.label.contains('Mandatory site visit December 3, 2026\nThe notice says: A site visit will be held')),
+            hasLength(1), reason: 'a finding with its quote, in one stop');
+        final item = all.where((d) => d.label.startsWith('Attend mandatory site visit')).single;
+        expect(item.hasAction(SemanticsAction.tap), isTrue, reason: 'checklist items still tick');
         sem.dispose();
       });
     }

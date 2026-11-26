@@ -102,8 +102,8 @@ class _NoticeScreenState extends State<NoticeScreen> {
         // Each part is its own screen-reader stop; without this Flutter merges every line of the
         // header, then of the body, into two long stops that read as headings.
         children: [
-          _parts(t.isPro ? _proHeader(s, n) : _funHeader(s, n)),
-          _parts(MaxWidth(
+          SeparateStops(child: t.isPro ? _proHeader(s, n) : _funHeader(s, n)),
+          SeparateStops(child: MaxWidth(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -124,9 +124,6 @@ class _NoticeScreenState extends State<NoticeScreen> {
       bottomNavigationBar: _actions(s, n),
     );
   }
-
-  /// Keeps the lines below from merging into one stop for a screen reader.
-  static Widget _parts(Widget child) => Semantics(container: true, explicitChildNodes: true, child: child);
 
   // ---------------------------------------------------------------- headers
 

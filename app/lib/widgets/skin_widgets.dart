@@ -237,7 +237,8 @@ class Sticker extends StatelessWidget {
           border: Border.all(color: t.ink, width: t.borderWidth),
           boxShadow: [BoxShadow(color: t.ink, offset: const Offset(2, 2))],
         ),
-        child: Text(text.toUpperCase(), style: t.display(size, weight: FontWeight.w800, color: t.onColor(bg)).copyWith(letterSpacing: 0.5)),
+        // Capitals are for looks; a screen reader gets the words as written.
+        child: Text(text.toUpperCase(), semanticsLabel: text, style: t.display(size, weight: FontWeight.w800, color: t.onColor(bg)).copyWith(letterSpacing: 0.5)),
       ),
     );
   }
@@ -545,6 +546,18 @@ class ScreenHeader extends StatelessWidget {
 }
 
 /// An amber message: warnings, errors, "check this". Never red.
+/// Keeps each line, card and row below its own screen-reader stop. Without it,
+/// Flutter merges everything in one list item into a single long stop, and one
+/// `Semantics(header: true)` inside makes that whole stop read as a heading.
+/// Group what belongs together with `MergeSemantics` (a label and its value).
+class SeparateStops extends StatelessWidget {
+  const SeparateStops({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Semantics(container: true, explicitChildNodes: true, child: child);
+}
+
 class AmberNote extends StatelessWidget {
   const AmberNote(this.text, {super.key, this.action, this.onAction, this.icon = Icons.info_outline});
   final String text;

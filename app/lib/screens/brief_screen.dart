@@ -251,25 +251,27 @@ class _BriefScreenState extends State<BriefScreen> {
     final risks = _risks(s, b);
     return ListView(padding: EdgeInsets.fromLTRB(20, 18, 20, 32 + MediaQuery.paddingOf(context).bottom), children: [
       MaxWidth(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        child: SeparateStops(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Container(
             padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
             decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(2), border: Border.all(color: t.line), boxShadow: t.shadow()),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: [
-                Expanded(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text.rich(TextSpan(style: t.display(17).copyWith(letterSpacing: 3.5), children: [
-                      const TextSpan(text: 'PUBLIC PURSE '),
-                      TextSpan(text: 'MEMO', style: TextStyle(color: t.accentDark)),
-                    ])),
+              MergeSemantics(
+                child: Row(children: [
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text.rich(TextSpan(style: t.display(17).copyWith(letterSpacing: 3.5), children: [
+                        const TextSpan(text: 'PUBLIC PURSE '),
+                        TextSpan(text: 'MEMO', style: TextStyle(color: t.accentDark)),
+                      ])),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Text('${dateShort(b.createdAt ?? s.today)}, ${(b.createdAt ?? s.today).year}', style: t.mono(12, color: t.muted)),
-              ]),
+                  const SizedBox(width: 8),
+                  Text('${dateShort(b.createdAt ?? s.today)}, ${(b.createdAt ?? s.today).year}', style: t.mono(12, color: t.muted)),
+                ]),
+              ),
               const SizedBox(height: 10),
               Container(height: 5, decoration: BoxDecoration(border: Border(top: BorderSide(color: t.primary, width: 2), bottom: BorderSide(color: t.primary)))),
               const SizedBox(height: 12),
@@ -291,50 +293,64 @@ class _BriefScreenState extends State<BriefScreen> {
               if (risks.isNotEmpty) ...[
                 const SizedBox(height: 14),
                 for (final r in risks)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Row(children: [
-                      _riskTag(r.level),
-                      const SizedBox(width: 10),
-                      Expanded(child: Text(r.text, style: t.body(15))),
-                    ]),
+                  Semantics(
+                    container: true,
+                    label: _riskLabel(r),
+                    excludeSemantics: true,
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(children: [
+                        _riskTag(r.level),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text(r.text, style: t.body(15))),
+                      ]),
+                    ),
                   ),
               ],
             ]),
           ),
           const SizedBox(height: 26),
-          Text('Findings', style: t.display(24)),
+          Semantics(header: true, child: Text('Findings', style: t.display(24))),
           const SizedBox(height: 10),
           if (b.findings.isEmpty) Text('Ember didn\'t list findings for this notice.', style: t.body(15, color: t.muted)),
           for (final (i, f) in b.findings.indexed) ...[
             if (i > 0) Container(height: 1, color: t.line),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                SizedBox(width: 30, child: Text('${i + 1}', style: t.mono(15, weight: FontWeight.w600, color: t.accentDark))),
-                Expanded(child: _finding(f)),
-              ]),
+            // One stop per finding: its number, what Ember found, the quote, any "check this".
+            MergeSemantics(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  SizedBox(width: 30, child: Text('${i + 1}', style: t.mono(15, weight: FontWeight.w600, color: t.accentDark))),
+                  Expanded(child: _finding(f)),
+                ]),
+              ),
             ),
           ],
           const SizedBox(height: 22),
           _actions(s, b),
           const SizedBox(height: 18),
           _footer(s, b),
-        ]),
+        ])),
       ),
     ]);
   }
 
+  /// "TO  Maria, owner": one stop, the field and its value.
   Widget _memoLine(String k, Widget v) {
     final t = context.t;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(width: 64, child: Padding(padding: const EdgeInsets.only(top: 3), child: Text(k, style: t.mono(13, color: t.muted)))),
-        Expanded(child: v),
-      ]),
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(width: 64, child: Padding(padding: const EdgeInsets.only(top: 3), child: Text(k, style: t.mono(13, color: t.muted)))),
+          Expanded(child: v),
+        ]),
+      ),
     );
   }
+
+  /// "High risk: Site visit is in 8 days", for screen readers (the tag shows the level).
+  static String _riskLabel(Risk r) => '${r.level.name[0].toUpperCase()}${r.level.name.substring(1)} risk: ${r.text}';
 
   Widget _riskTag(RiskLevel l) {
     final t = context.t;
@@ -385,7 +401,9 @@ class _BriefScreenState extends State<BriefScreen> {
       Text(f.text, style: t.isPro ? t.body(17, weight: FontWeight.w500) : t.display(17, weight: FontWeight.w700)),
       if (f.quote != null && (f.verified || f.fromAttachment)) ...[
         const SizedBox(height: 4),
-        Text('“${f.quote}”', style: t.isPro ? t.display(16, weight: FontWeight.w400, style: FontStyle.italic, color: t.muted) : t.body(15).copyWith(backgroundColor: t.lemon)),
+        Text('“${f.quote}”',
+            semanticsLabel: 'The notice says: ${f.quote}',
+            style: t.isPro ? t.display(16, weight: FontWeight.w400, style: FontStyle.italic, color: t.muted) : t.body(15).copyWith(backgroundColor: t.lemon)),
       ],
       if (f.fromAttachment)
         Padding(padding: const EdgeInsets.only(top: 4), child: Text('From the attachment; check it', style: t.body(13, weight: FontWeight.w600, color: t.warn))),
@@ -408,10 +426,14 @@ class _BriefScreenState extends State<BriefScreen> {
         ),
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        Expanded(child: Text(t.isPro ? 'Action items' : 'Your ${b.actions.length} moves', style: t.display(24))),
-        Text('$count of ${b.actions.length}', style: t.isPro ? t.mono(14, color: t.muted) : t.display(16)),
-      ]),
+      Semantics(
+        header: true,
+        container: true,
+        child: Row(children: [
+          Expanded(child: Text(t.isPro ? 'Action items' : 'Your ${b.actions.length} moves', style: t.display(24))),
+          Text('$count of ${b.actions.length}', semanticsLabel: '$count of ${b.actions.length} done', style: t.isPro ? t.mono(14, color: t.muted) : t.display(16)),
+        ]),
+      ),
       if (t.isFun) ...[
         const SizedBox(height: 12),
         Container(
@@ -459,7 +481,7 @@ class _BriefScreenState extends State<BriefScreen> {
     final verdictColor = switch (b.verdict) { Verdict.bid => t.mint, Verdict.maybe => t.lemon, Verdict.pass => t.surface };
     return ListView(padding: EdgeInsets.fromLTRB(20, 8, 20, 32 + MediaQuery.paddingOf(context).bottom), children: [
       MaxWidth(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        child: SeparateStops(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           SkinCard(
             color: b.verdict == Verdict.maybe ? t.pink : t.lemon,
             padding: const EdgeInsets.fromLTRB(18, 22, 18, 20),
@@ -483,15 +505,22 @@ class _BriefScreenState extends State<BriefScreen> {
           _actions(s, b),
           const SizedBox(height: 6),
           Wrap(spacing: 10, runSpacing: 12, children: [
-            for (final (i, r) in risks.indexed) Sticker(r.text, color: [t.coral, t.pink, t.lemon, t.violet][i % 4], angle: i.isEven ? -3 : 2, size: 12),
+            for (final (i, r) in risks.indexed)
+              Semantics(
+                container: true,
+                label: _riskLabel(r),
+                excludeSemantics: true,
+                child: Sticker(r.text, color: [t.coral, t.pink, t.lemon, t.violet][i % 4], angle: i.isEven ? -3 : 2, size: 12),
+              ),
           ]),
           const SizedBox(height: 22),
-          Text('What Ember found', style: t.display(22)),
+          Semantics(header: true, child: Text('What Ember found', style: t.display(22))),
           const SizedBox(height: 10),
-          for (final f in b.findings) Padding(padding: const EdgeInsets.only(bottom: 12), child: SkinCard(padding: const EdgeInsets.all(14), child: _finding(f))),
+          for (final f in b.findings)
+            Padding(padding: const EdgeInsets.only(bottom: 12), child: MergeSemantics(child: SkinCard(padding: const EdgeInsets.all(14), child: _finding(f)))),
           const SizedBox(height: 8),
           _footer(s, b),
-        ]),
+        ])),
       ),
     ]);
   }
