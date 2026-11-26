@@ -84,7 +84,7 @@ class Filters {
       final due = n.due;
       if (due == null) return false;
       final today = now ?? DateTime.now();
-      final days = due.difference(DateTime(today.year, today.month, today.day)).inDays;
+      final days = daysBetween(today, due);
       if (days < 0 || days > dueWithinDays) return false;
     }
     return true;

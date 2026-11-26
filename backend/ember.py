@@ -100,26 +100,38 @@ class EmberClient:
     def __init__(self, api_key: str | None = None, ledger: CostLedger | None = None):
         from openai import OpenAI  # imported here so tests don't need the package
 
+        # max_retries=0: the loop in _create is the only retry policy (no SDK retries on top).
         self.client = OpenAI(
             api_key=api_key or os.environ["MODEL_API_KEY"],
             base_url=os.environ.get("EMBER_BASE_URL", "https://api.meta.ai/v1"),
+            max_retries=0,
+            timeout=float(os.environ.get("EMBER_TIMEOUT", "120")),
         )
         self.model = os.environ.get("EMBER_MODEL", "muse-ember-1.0")
         self.effort_override = os.environ.get("EMBER_REASONING_EFFORT") or None
         self.json_mode = os.environ.get("EMBER_JSON_MODE", "1") != "0"
         self.ledger = ledger or CostLedger()
 
+    @staticmethod
+    def _transient(e: Exception) -> bool:
+        """Rate limits, 5xx, timeouts and dropped connections are worth a retry; nothing else is."""
+        status = getattr(e, "status_code", None)
+        if status is not None:
+            return status == 429 or status >= 500
+        name = type(e).__name__
+        return name in ("APIConnectionError", "APITimeoutError", "ConnectionError", "TimeoutError")
+
     def _create(self, kwargs: dict):
         last_err: Exception | None = None
         for attempt in range(4):
             try:
                 return self.client.chat.completions.create(**kwargs)
-            except Exception as e:  # rate limits, timeouts, 5xx
-                if getattr(e, "status_code", None) in (400, 401, 403, 404):
+            except Exception as e:
+                if not self._transient(e):
                     raise RuntimeError(f"Ember refused the call: {e}") from e
                 last_err = e
                 time.sleep(2**attempt)
-        raise RuntimeError(f"Ember call failed: {last_err}")
+        raise RuntimeError(f"Ember call failed after retries: {last_err}")
 
     def json(self, system: str, user, max_tokens: int = 2000, effort: str = "low", cache_key: str | None = None) -> dict:
         """One call that must return a JSON object. [user] is text or a list of content parts.

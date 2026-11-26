@@ -86,16 +86,35 @@ def clean_text(s: str) -> str:
     return re.sub(r"\n\s*\n+", "\n\n", s).strip()
 
 
+def parse_datetime(s: str) -> datetime | None:
+    """Full timestamp when the file has one (to order same-day versions), else midnight."""
+    s = (s or "").strip()
+    if not s:
+        return None
+    try:
+        return datetime.fromisoformat(s.replace("Z", "+00:00")).replace(tzinfo=None)
+    except ValueError:
+        d = parse_date(s)
+        return datetime(d.year, d.month, d.day) if d else None
+
+
+def _rows(path: str | Path, encoding: str):
+    with open(path, encoding=encoding, newline="") as f:
+        yield from csv.reader(f)
+
+
 def read_notices(path: str | Path) -> list[dict]:
+    """Streams the CSV (the national file is ~230 MB). Tries UTF-8, then cp1252."""
     csv.field_size_limit(min(sys.maxsize, 2**31 - 1))
-    raw = Path(path).read_bytes()
     for enc in ("utf-8-sig", "cp1252", "latin-1"):
         try:
-            text = raw.decode(enc)
-            break
+            return _read(_rows(path, enc))
         except UnicodeDecodeError:
             continue
-    rows = csv.reader(io.StringIO(text, newline=""))
+    raise ValueError(f"Could not decode {path}")
+
+
+def _read(rows) -> list[dict]:
     header = next(rows)
     cols = detect_columns(header)
     idx = {f: header.index(h) for f, h in cols.items()}
@@ -109,6 +128,7 @@ def read_notices(path: str | Path) -> list[dict]:
         if not row:
             continue
         desc = get(row, "description")
+        posted_raw = get(row, "posted")
         out.append(
             {
                 "notice_id": get(row, "notice_id"),
@@ -117,7 +137,8 @@ def read_notices(path: str | Path) -> list[dict]:
                 "agency": " / ".join(x for x in (get(row, "agency"), get(row, "office")) if x),
                 "type": get(row, "type"),
                 "set_aside": get(row, "set_aside"),
-                "posted": parse_date(get(row, "posted")),
+                "posted": parse_date(posted_raw),
+                "posted_at": parse_datetime(posted_raw),
                 "deadline": parse_date(get(row, "deadline")),
                 "naics": get(row, "naics"),
                 "city": get(row, "pop_city"),
@@ -173,7 +194,8 @@ def filter_open(
 
     out = []
     for versions in groups.values():
-        versions.sort(key=lambda r: (r["posted"] or date.min, r["notice_id"]))
+        # Full timestamps, so two versions posted the same day keep their real order.
+        versions.sort(key=lambda r: (r.get("posted_at") or datetime.min, r["notice_id"]))
         r = versions[-1]
         if not r["active"] or not biddable(r["type"]):
             continue

@@ -434,6 +434,8 @@ class _CheckCell extends StatelessWidget {
       checked: checked,
       button: true,
       label: label,
+      container: true,
+      onTap: onTap,
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,

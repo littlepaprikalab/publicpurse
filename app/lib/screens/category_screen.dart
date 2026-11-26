@@ -55,6 +55,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
                 Expanded(
                   child: Semantics(
                     button: true,
+                    container: true,
                     selected: v == _view,
                     child: InkWell(
                       onTap: () => setState(() => _view = v),
@@ -215,7 +216,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
       return d != null && d <= radius;
     }).toList();
     final nearest = nearestOutside(notices, p.copyWith(radiusMi: radius));
-    final unplaced = notices.where((n) => !n.hasPlace).length;
+    final unplaced = notices.where((n) => !knownPlace(n)).length;
 
     // Bands: in your city, under ~60% of the radius, up to the radius, outside.
     final mid = ((radius * 0.6) / 5).round() * 5;
@@ -285,7 +286,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
       ]),
       if (unplaced > 0) ...[
         const SizedBox(height: 10),
-        Text('$unplaced ${unplaced == 1 ? 'notice names' : 'notices name'} no place, so ${unplaced == 1 ? 'it isn\'t' : 'they aren\'t'} on the map.', style: t.body(13, color: t.muted)),
+        Text('$unplaced ${unplaced == 1 ? 'notice names' : 'notices name'} no place of work (some list only the contracting office), so ${unplaced == 1 ? 'it isn\'t' : 'they aren\'t'} on the map.', style: t.body(13, color: t.muted)),
       ],
       const SizedBox(height: 20),
       if (within.isNotEmpty) ...[
@@ -309,7 +310,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
     final note = [
       if (tooSoon > 0) '$tooSoon close before you could reasonably prepare.',
       if (next > 0) 'Next week\'s $next ${next == 1 ? 'is the one' : 'are the ones'} to start on now.',
-      if (quiet.count == 0 || quiet.count * 3 < bins.sublist(2, 5).fold<int>(0, (a, b) => a + b.count)) 'The week of ${dateShort(today.add(Duration(days: quiet.from)))} is quiet.',
+      if (quiet.count == 0 || quiet.count * 3 < bins.sublist(2, 5).fold<int>(0, (a, b) => a + b.count)) 'The week of ${dateShort(addDays(today, quiet.from))} is quiet.',
     ].join(' ');
     final undated = notices.where((n) => n.due == null).length;
     final soonest = notices.where((n) => (n.daysLeft(today) ?? -1) >= kMinDaysToPrep).toList()

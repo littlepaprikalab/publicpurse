@@ -43,7 +43,7 @@ String? catchNote(Notice n, DateTime today) {
   if (!hasCatch) return null;
   final sv = n.siteVisit;
   if (sv != null && !sv.isBefore(today)) {
-    final d = sv.difference(today).inDays;
+    final d = daysBetween(today, sv);
     return d <= 14 ? 'This is the catch.\nBook ${dateShort(sv)} today.' : 'This is the catch.\nVisit is ${dateShort(sv)}.';
   }
   if (n.needsClearance) return 'This is the catch:\nclearance first.';
@@ -125,10 +125,13 @@ class _NoticeScreenState extends State<NoticeScreen> {
     final caseNo = (n.solNumber.isNotEmpty ? n.solNumber : n.id).toUpperCase();
     final kicker = [n.stageLabel, if (n.setAside.isNotEmpty) setAsideShort(n.setAside)].join(' · ').toUpperCase();
     final summarySpan = _scaleInSummary(n);
-    Widget navBtn(IconData icon, String label, VoidCallback onTap, {bool on = false}) => Semantics(
-          button: true,
+    // Only the save button is a toggle; any value for `toggled` (even false) makes a switch.
+    Widget navBtn(IconData icon, String label, VoidCallback onTap, {bool? on}) => Semantics(
+          button: on == null,
           label: label,
           toggled: on,
+          container: true,
+          onTap: onTap,
           excludeSemantics: true,
           child: InkWell(
             onTap: onTap,
@@ -394,7 +397,8 @@ class _NoticeScreenState extends State<NoticeScreen> {
       ];
     }
     if (t.isFun) {
-      final ev = n.evidence;
+      // Shown as "in the notice's words" only if they really are (checked here, like Pro's markup).
+      final ev = [for (final e in n.evidence) if (quoteFound(e.quote, n.description)) e];
       String label(String f) => switch (f) {
             'scale' => 'Size, in the notice\'s words',
             'barriers' => 'Watch out, in the notice\'s words',

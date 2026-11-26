@@ -64,7 +64,10 @@ class _SkinCardState extends State<SkinCard> {
     }
     return Semantics(
       button: true,
+      container: true,
       label: widget.semanticLabel,
+      onTap: widget.onTap,
+      excludeSemantics: widget.semanticLabel != null,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTapDown: (_) => setState(() => _down = true),
@@ -151,6 +154,7 @@ class _SkinButtonState extends State<SkinButton> {
     if (quiet) {
       return Semantics(
         button: true,
+        container: true,
         enabled: enabled,
         child: InkWell(
           onTap: enabled ? widget.onPressed : null,
@@ -177,6 +181,7 @@ class _SkinButtonState extends State<SkinButton> {
         : const <BoxShadow>[];
     return Semantics(
       button: true,
+      container: true,
       enabled: enabled,
       label: widget.busy ? '${widget.label}, working' : null,
       child: GestureDetector(
@@ -330,6 +335,7 @@ class SkinChip extends StatelessWidget {
     final fg = selected ? t.onColor(on) : t.ink;
     return Semantics(
       button: true,
+      container: true,
       selected: selected,
       child: GestureDetector(
         onTap: onTap,
@@ -383,6 +389,7 @@ class Segmented<T> extends StatelessWidget {
       final bg = sel ? (t.isFun ? (funSelected ?? t.ink) : t.primary) : Colors.transparent;
       final cell = Semantics(
         button: true,
+        container: true,
         selected: sel,
         child: GestureDetector(
           onTap: () => onChanged(v),
@@ -437,6 +444,7 @@ class SquareIconButton extends StatelessWidget {
     final s = t.isFun ? size + 6 : size;
     return Semantics(
       button: true,
+      container: true,
       label: badge > 0 ? '$label, $badge new' : label,
       child: GestureDetector(
         onTap: onTap,

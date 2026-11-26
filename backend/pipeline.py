@@ -102,6 +102,8 @@ def _hash(*parts: str) -> str:
 
 
 def _norm(s: str) -> str:
+    """Matches the app's normalizeForMatch (quote_check.dart): case, curly quotes, any whitespace."""
+    s = s.replace("\ufeff", " ").replace("\u200b", " ")
     return " ".join(s.lower().replace("’", "'").replace("‘", "'").replace("“", '"').replace("”", '"').split())
 
 
@@ -134,7 +136,7 @@ def verify_evidence(evidence: object, text: str) -> tuple[list[dict], list[str]]
         if not isinstance(e, dict):
             continue
         q, field = str(e.get("quote") or "").strip(), str(e.get("field") or "").strip()
-        if len(q) >= 4 and _norm(q) in hay:
+        if len(_norm(q)) >= 4 and _norm(q) in hay:  # length checked after normalizing, as in the app
             kept.append({"field": field, "quote": q})
         elif field:
             dropped.append(field)
@@ -180,11 +182,12 @@ class Budgeted:
 def sort_titles(ember, rows: list[dict], categories: list[str], cache: dict, batch: int = 100, workers: int = 4) -> dict[str, str]:
     """Returns id -> category, using and updating the cache (keyed by the stable id)."""
     allowed = set(categories) | {"Unclear"}
+    sig = _hash(*categories)  # a changed category list re-sorts everything
     result: dict[str, str] = {}
     todo = []
     for r in rows:
-        key = _hash(r["title"])
-        if cache.get(r["id"], {}).get("key") == key:
+        key = _hash(r["title"], sig)
+        if cache.get(r["id"], {}).get("key") == key and cache[r["id"]].get("category") in allowed:
             result[r["id"]] = cache[r["id"]]["category"]
         else:
             todo.append((r, key))
@@ -201,7 +204,8 @@ def sort_titles(ember, rows: list[dict], categories: list[str], cache: dict, bat
             print(f"  sort batch failed: {e}", file=sys.stderr)
             return []
         labels = {}
-        for item in reply.get("labels", []) if isinstance(reply, dict) else []:
+        items = reply.get("labels") if isinstance(reply, dict) else None
+        for item in items if isinstance(items, list) else []:
             if isinstance(item, dict) and isinstance(item.get("i"), int):
                 cat = item.get("category")
                 labels[item["i"]] = cat if cat in allowed else "Unclear"
@@ -268,7 +272,7 @@ def enrich(ember, rows: list[dict], categories: list[str], sorted_cats: dict, ca
     out: dict[str, dict] = {}
     todo = []
     for r in rows:
-        key = _hash(r["title"], r["description"][:DESC_LIMIT], ENRICH_SYSTEM)
+        key = _hash(r["title"], r["description"][:DESC_LIMIT], system)
         if cache.get(r["id"], {}).get("key") == key:
             out[r["id"]] = cache[r["id"]]["fields"]
         else:
@@ -285,7 +289,14 @@ def enrich(ember, rows: list[dict], categories: list[str], sorted_cats: dict, ca
         except Exception as e:
             print(f"  enrich failed for {r['notice_id']}: {e}", file=sys.stderr)
             return r, key, None
-        fields = clean_fields(reply, r, categories, sorted_cats.get(r["id"], "Unclear"))
+        if not isinstance(reply, dict):
+            print(f"  enrich got a non-object reply for {r['notice_id']}", file=sys.stderr)
+            return r, key, None
+        try:
+            fields = clean_fields(reply, r, categories, sorted_cats.get(r["id"], "Unclear"))
+        except Exception as e:  # an odd field shape: skip this one, keep the run going
+            print(f"  enrich reply for {r['notice_id']} was malformed: {e}", file=sys.stderr)
+            return r, key, None
         # Check quotes against the description only: that's the text the app shows and re-checks.
         kept, unverified = verify_evidence(reply.get("evidence"), desc)
         fields["evidence"] = kept
@@ -331,6 +342,8 @@ def summarize_categories(ember, notices: list[dict], cache: dict, max_items: int
         except Exception as e:
             print(f"  summary failed for {cat}: {e}", file=sys.stderr)
             continue
+        if not isinstance(reply, dict):
+            continue
         summary = clean_summary(reply, len(items))
         out[cat] = summary
         cache[cat] = {"key": key, "summary": summary}
@@ -343,11 +356,13 @@ def clean_summary(reply: dict, n_items: int) -> dict:
     if re.search(r"\d", one):  # numbers come from code, never from Ember
         one = ""
     themes, seen = [], set()
-    for t in reply.get("themes") or []:
+    raw = reply.get("themes")
+    for t in raw if isinstance(raw, list) else []:
         if not isinstance(t, dict):
             continue
         name = str(t.get("name") or "").strip()[:40]
-        items = {i for i in (t.get("items") or []) if isinstance(i, int) and 0 <= i < n_items and i not in seen}
+        got = t.get("items")
+        items = {i for i in (got if isinstance(got, list) else []) if isinstance(i, int) and 0 <= i < n_items and i not in seen}
         seen |= items
         if name and items:
             themes.append([name, len(items)])
@@ -356,6 +371,21 @@ def clean_summary(reply: dict, n_items: int) -> dict:
 
 
 # ---------------------------------------------------------------- output
+
+
+_ACRONYMS = {"JBSA", "AFB", "NAS", "JRB", "VA", "USCG", "NASA", "DLA", "ARS", "NPS", "USDA"}
+
+
+def nice_city(s: str) -> str:
+    """'JBSA RANDOLPH' -> 'JBSA Randolph' (title case, acronyms kept)."""
+    return " ".join(w if w.upper() in _ACRONYMS else w.capitalize() for w in (s or "").split())
+
+
+def ember_named_place(fields: dict | None) -> bool:
+    """Ember named a city and state, and its city quote checked out."""
+    f = fields or {}
+    quoted = any(e.get("field") == "city" for e in f.get("evidence", []))
+    return bool(f.get("city") and f.get("state") and quoted and "city" not in f.get("unverified", []))
 
 
 def to_app_notice(r: dict, category: str, fields: dict | None, place: tuple | None = None) -> dict:
@@ -382,14 +412,18 @@ def to_app_notice(r: dict, category: str, fields: dict | None, place: tuple | No
         "enriched": False,
     }
     if r.get("place_from_office"):
-        n["city"], n["state"], n["place_note"] = r["office_city"].title(), r["office_state"], "office"
+        n["city"], n["state"], n["place_note"] = nice_city(r["office_city"]), r["office_state"], "office"
     if fields:
-        n.update({k: v for k, v in fields.items() if k != "work_type"})
+        office = r.get("place_from_office")
+        named = ember_named_place(fields)
+        skip = {"work_type"} | ({"city", "state"} if office and not named else set())
+        n.update({k: v for k, v in fields.items() if k not in skip})
         n["work_type"] = fields.get("work_type", "other")
         n["description"] = r["description"][:DESC_LIMIT]
         n["enriched"] = True
-        if r.get("place_from_office") and fields.get("city") and fields["city"] != r["office_city"]:
-            n.pop("place_note", None)  # the notice itself named the place
+        if office and named:
+            n.pop("place_note", None)  # the notice itself named the place (quote verified)
+    n["place_source"] = "office" if n.get("place_note") == "office" else ("ember" if r.get("place_from_office") else "sam")
     if place:
         n["lat"], n["lon"] = place[0], place[1]
     return n
@@ -480,6 +514,13 @@ def cmd_build(args, ember_factory=EmberClient) -> dict:
 
     DATA.mkdir(exist_ok=True)
     ledger = CostLedger(DATA / "ledger.json")
+    try:
+        return _build(args, categories, groups, state, national, cap, rows, today, open_all, home, pick, ledger, ember_factory)
+    finally:
+        ledger.save()  # even when a run stops partway (an error, Ctrl-C), its spend is recorded
+
+
+def _build(args, categories, groups, state, national, cap, rows, today, open_all, home, pick, ledger, ember_factory) -> dict:
     spent_before = ledger.usd
     ember = Budgeted(ember_factory(ledger=ledger), cap)
     sort_cache = load_json(DATA / "sort_cache.json", {})
@@ -507,10 +548,13 @@ def cmd_build(args, ember_factory=EmberClient) -> dict:
     notices = []
     for r in home:
         f = fields.get(r["id"])
+        if r.get("place_from_office") and ember_named_place(f) and state and f["state"] != state:
+            continue  # the notice says the work is in another state: not part of this edition
         place = None
         if locator:
             if r.get("place_from_office"):
-                city, st = (f or {}).get("city") or r["office_city"], r["office_state"]
+                named = ember_named_place(f)
+                city, st = (f["city"], f["state"]) if named else (r["office_city"], r["office_state"])
             else:
                 city, st = r["city"] or (f or {}).get("city", ""), r["state"]
             place = locator.locate(city, st, r.get("zip", ""))

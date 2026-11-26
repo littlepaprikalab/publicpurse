@@ -144,28 +144,31 @@ class _AskSheetState extends State<AskSheet> {
 
   Future<void> _draft(int i) async {
     final s = AppScope.read(context);
+    final id = n.id;
     final turn = _turns[i];
+    // Saves straight to state, so a draft that arrives after the sheet closes isn't lost.
+    void save() => s.saveAskHistory(id, [for (final x in _turns) if (!x.saved) x]);
     final ember = s.ember('Officer question: ${_short(turn.question)}');
     if (ember == null) {
       setState(() => _turns[i] = turn.withDraft(templateDraft(n, turn.question, business: s.profile.business), template: true));
       _persist();
       return;
     }
+    final cancel = EmberCancel();
+    _cancel = cancel;
     setState(() => _drafting = true);
     try {
-      final (draft, cost) = await AskService(ember).officerDraft(n, turn.question, business: s.profile.business);
-      if (!mounted) return;
-      setState(() => _turns[i] = turn.withDraft(draft, cost: cost));
+      final (draft, cost) = await AskService(ember).officerDraft(n, turn.question, business: s.profile.business, cancel: cancel);
+      _turns[i] = turn.withDraft(draft, cost: cost);
     } on EmberException catch (e) {
-      if (!mounted) return;
+      if (e.canceled) return;
       // Fall back to the plain template so the owner still has something to send.
-      setState(() {
-        _turns[i] = turn.withDraft(templateDraft(n, turn.question, business: s.profile.business), template: true);
-        _error = '${e.friendly} Here\'s a plain draft instead.';
-      });
+      _turns[i] = turn.withDraft(templateDraft(n, turn.question, business: s.profile.business), template: true);
+      if (mounted) setState(() => _error = '${e.friendly} Here\'s a plain draft instead.');
     } finally {
+      if (identical(_cancel, cancel)) _cancel = null;
+      save();
       if (mounted) setState(() => _drafting = false);
-      _persist();
     }
   }
 
@@ -312,6 +315,8 @@ class _AskSheetState extends State<AskSheet> {
     return Semantics(
       button: true,
       label: '$q${saved ? ', saved answer' : ''}',
+      container: true,
+      onTap: () => _ask(q),
       excludeSemantics: true,
       child: GestureDetector(
         onTap: () => _ask(q),
@@ -350,6 +355,8 @@ class _AskSheetState extends State<AskSheet> {
       child: Semantics(
         button: true,
         label: 'Earlier: ${turn.question}. Tap to show the answer.',
+        container: true,
+        onTap: () => setState(() => _open.add(i)),
         excludeSemantics: true,
         child: InkWell(
           onTap: () => setState(() => _open.add(i)),
@@ -554,6 +561,8 @@ class _AskSheetState extends State<AskSheet> {
     final send = Semantics(
       button: true,
       label: 'Ask',
+      container: true,
+      onTap: () => _ask(_input.text),
       excludeSemantics: true,
       child: GestureDetector(
         onTap: () => _ask(_input.text),

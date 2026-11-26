@@ -138,6 +138,8 @@ class _SavedScreenState extends State<SavedScreen> {
     return Semantics(
       button: true,
       label: 'Amended: $title. $sub',
+      container: true,
+      onTap: open,
       excludeSemantics: true,
       child: InkWell(
         onTap: open,
@@ -187,6 +189,8 @@ class _SavedScreenState extends State<SavedScreen> {
     return Semantics(
       button: true,
       label: '$n new notices fit your profile, posted since yesterday',
+      container: true,
+      onTap: open,
       excludeSemantics: true,
       child: InkWell(
         onTap: open,
@@ -239,7 +243,7 @@ class _SavedScreenState extends State<SavedScreen> {
     for (final item in saved) {
       final n = s.byId(item.id);
       final due = n?.due ?? item.due;
-      final d = due?.difference(s.today).inDays;
+      final d = due == null ? null : daysBetween(s.today, due);
       final listed = n != null;
       final drafted = s.hasOfficerDraft(item.id);
       final tags = <(String, TagTone)>[
@@ -256,7 +260,10 @@ class _SavedScreenState extends State<SavedScreen> {
         background: Container(color: t.warnTint, alignment: Alignment.centerRight, padding: const EdgeInsets.only(right: 20), child: Text('Remove', style: t.body(15, weight: FontWeight.w700, color: t.warn))),
         child: Semantics(
           button: true,
+          container: true,
           label: sem,
+          onTap: listed ? () => openNotice(context, n) : null,
+          onLongPress: () => s.unsave(item.id),
           excludeSemantics: true,
           onLongPressHint: 'Remove from watchlist',
           child: InkWell(

@@ -71,7 +71,8 @@ String noticeFieldsText(Notice n) => [
       n.noticeType,
       n.solNumber,
       n.naics,
-      if (n.placeNote != 'office') ...[n.place, '${n.city}, ${_stateName(n.state)}', '${n.city} ${n.state}'],
+      // The place counts only when it came from the SAM.gov form itself.
+      if (n.placeSource == 'sam' || (n.placeSource.isEmpty && n.placeNote != 'office')) ...[n.place, '${n.city}, ${_stateName(n.state)}', '${n.city} ${n.state}'],
       if (n.due != null) n.due!.toIso8601String().substring(0, 10),
     ].where((x) => x.trim().isNotEmpty).join('\n');
 
@@ -150,4 +151,28 @@ String templateDraft(Notice n, String question, {String business = ''}) {
   final q = question.trim().replaceAll(RegExp(r'[?.]+$'), '');
   return 'Dear $to,\n\nRegarding $ref: the notice doesn\'t say, so could you please clarify: ${q[0].toLowerCase()}${q.substring(1)}?\n\n'
       'Thank you,\n${business.isEmpty ? '[Your name]' : business}';
+}
+
+/// Checks a stored answer's quotes again against the notice as it is now.
+/// A quote that's no longer there is dropped, like at answer time.
+AskTurn reverifyTurn(AskTurn t, Notice n) {
+  if (t.quotes.isEmpty) return t;
+  final fields = noticeFieldsText(n);
+  final kept = [for (final q in t.quotes) if (q.fromAttachment || quoteFound(q.quote, n.description) || quoteFound(q.quote, fields)) q];
+  if (kept.length == t.quotes.length) return t;
+  return AskTurn(
+    question: t.question,
+    status: t.status,
+    answer: t.answer,
+    quotes: kept,
+    estimate: t.estimate,
+    followUps: t.followUps,
+    officerDraft: t.officerDraft,
+    droppedQuotes: t.droppedQuotes + t.quotes.length - kept.length,
+    costUsd: t.costUsd,
+    at: t.at,
+    saved: t.saved,
+    templateDraft: t.templateDraft,
+    filtered: t.filtered,
+  );
 }

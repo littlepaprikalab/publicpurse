@@ -87,8 +87,10 @@ class SweetSpotChart extends StatelessWidget {
                 top: cy - r,
                 child: Semantics(
                   button: true,
+                  container: true,
+                  onTap: () => onTap(p.notice),
                   label:
-                      '${rank >= 0 ? 'Pick ${rank + 1}: ' : ''}${p.notice.summary}, ${daysLeftText(p.notice.daysLeft(DateTime.now()))} left, newcomer score ${p.score}',
+                      '${rank >= 0 ? 'Pick ${rank + 1}: ' : ''}${p.notice.summary}, ${p.days >= kChartMaxDays ? '$kChartMaxDays or more days' : daysLeftText(p.days)} left, newcomer score ${p.score}',
                   excludeSemantics: true,
                   child: GestureDetector(
                     onTap: () => onTap(p.notice),
@@ -243,7 +245,7 @@ class WeekBarsChart extends StatelessWidget {
     if (b.from == 0) return 'This\nweek';
     if (b.from == 7) return 'Next\nweek';
     if (b.to < 0) return 'Later';
-    final a = today.add(Duration(days: b.from)), z = today.add(Duration(days: b.to));
+    final a = addDays(today, b.from), z = addDays(today, b.to);
     return '${dateShort(a)}–\n${a.month == z.month ? z.day : dateShort(z)}';
   }
 
@@ -378,7 +380,7 @@ class NearMap extends StatelessWidget {
       return const AmberNote('Add your city in Settings → Your business to see distances.');
     }
     final towns = <String, _Town>{};
-    for (final n in notices.where((n) => n.hasPlace)) {
+    for (final n in notices.where(knownPlace)) {
       final key = n.city.isEmpty ? '${n.lat},${n.lon}' : n.city.toLowerCase();
       final town = towns.putIfAbsent(key, () => _Town(n.city.isEmpty ? 'Unnamed' : n.city, n.lat!, n.lon!));
       town.count++;

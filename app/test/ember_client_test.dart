@@ -89,7 +89,7 @@ void main() {
     expect(calls, 2);
   });
 
-  test('cancel stops waiting and charges nothing', () async {
+  test('cancel stops waiting; a reply that still arrives is billed, so it is metered', () async {
     final hold = Completer<http.Response>();
     final metered = <EmberUsage>[];
     final ember = EmberClient(apiKey: 'k', onUsage: metered.add, client: MockClient((_) => hold.future));
@@ -97,8 +97,29 @@ void main() {
     final call = ember.json(system: 's', user: 'u', cancel: cancel);
     cancel.cancel();
     await expectLater(call, throwsA(isA<EmberException>().having((e) => e.canceled, 'canceled', isTrue)));
+    expect(metered, isEmpty, reason: 'nothing billed yet');
     hold.complete(_reply('{"late": true}'));
-    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(metered, hasLength(1), reason: 'the server billed it, so the meter counts it');
+  });
+
+  test('a timeout stops waiting but still meters a late reply', () async {
+    final hold = Completer<http.Response>();
+    final metered = <EmberUsage>[];
+    final ember = EmberClient(apiKey: 'k', onUsage: metered.add, client: MockClient((_) => hold.future));
+    await expectLater(
+      ember.json(system: 's', user: 'u', timeout: const Duration(milliseconds: 20)),
+      throwsA(isA<EmberException>().having((e) => e.message, 'message', contains('too long'))),
+    );
+    hold.complete(_reply('{"late": true}'));
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(metered, hasLength(1));
+  });
+
+  test('a failed connection is not metered', () async {
+    final metered = <EmberUsage>[];
+    final ember = EmberClient(apiKey: 'k', onUsage: metered.add, client: MockClient((_) async => throw Exception('offline')));
+    await expectLater(ember.json(system: 's', user: 'u'), throwsA(isA<EmberException>()));
     expect(metered, isEmpty);
   });
 }

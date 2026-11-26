@@ -48,8 +48,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final s = AppScope.of(context);
     if (s.loading && s.notices.isEmpty) return Scaffold(backgroundColor: t.isPro ? t.surface : t.bg, body: const SafeArea(child: Skeleton()));
     final today = s.today;
-    final fits = goodFits(s.notices, s.profile, today);
-    final sh = shelves(s.notices, s.profile, today);
+    final fits = s.fits;
+    final sh = s.shelves;
     return Scaffold(
       backgroundColor: t.isPro ? t.surface : t.bg,
       body: RefreshIndicator(
@@ -96,6 +96,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       ]),
       const SizedBox(height: 6),
       Container(height: 1, color: t.primary),
+      if (s.usingDemo) _realDataLink(s),
       if (s.dataAgeDays > 2) ...[
         const SizedBox(height: 10),
         AmberNote('This data is from ${dateShort(snap.dataDate)}, ${s.dataAgeDays} days ago. Deadlines may have moved; check SAM.gov before you act.'),
@@ -153,9 +154,25 @@ class _ExploreScreenState extends State<ExploreScreen> {
     ];
   }
 
+  /// Demo mode is labeled where it matters, with a way out to the real data.
+  Widget _realDataLink(AppState s) {
+    final t = context.t;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton(
+        style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(kTap, kTap), alignment: Alignment.centerLeft),
+        onPressed: () => s.setSource(DataSource.live),
+        child: Text.rich(TextSpan(style: t.body(13, color: t.muted), children: [
+          const TextSpan(text: 'These notices are made up for the demo. '),
+          TextSpan(text: 'Use the real ${s.snapshot.editionName.isEmpty ? 'Texas' : s.snapshot.editionName} snapshot →', style: t.body(13, weight: FontWeight.w700, color: t.isPro ? t.primary : t.ink).copyWith(decoration: TextDecoration.underline)),
+        ])),
+      ),
+    );
+  }
+
   Widget _nothingFits(AppState s, DateTime today) {
     final t = context.t;
-    final hint = bestChange(s.notices, s.profile, today);
+    final hint = bestChange(s.notices, s.profile, today, groupOf: {for (final c in s.snapshot.categories) c.name: c.group});
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('Nothing fits today', style: t.isPro ? t.display(30) : t.display(34)),
       const SizedBox(height: 8),
@@ -179,6 +196,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
       child: Semantics(
         button: true,
         label: '$n $label',
+        container: true,
+        onTap: onTap,
         excludeSemantics: true,
         child: InkWell(
           onTap: onTap,
@@ -248,6 +267,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
         Semantics(
           button: true,
           label: '${c.name}: ${c.open} open${c.weekChangePct == null ? '' : ', ${pctLabel(c.weekChangePct).replaceAll('▲', 'up').replaceAll('▼', 'down')} this week'}',
+          container: true,
+          onTap: () => openCategory(context, c.name),
           excludeSemantics: true,
           child: InkWell(
             onTap: () => openCategory(context, c.name),
@@ -326,6 +347,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
           if (s.usingDemo) Sticker('Demo data', color: t.pink, angle: -2, size: 11),
           if (s.dataAgeDays > 2) Sticker('Data ${s.dataAgeDays} days old', color: t.lemon, angle: 2, size: 11),
         ]),
+        if (s.usingDemo) _realDataLink(s),
         if (s.loadError != null) ...[const SizedBox(height: 8), AmberNote(s.loadError!)],
       ],
       const SizedBox(height: 18),
@@ -384,7 +406,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   Widget _funNothing(AppState s, DateTime today) {
     final t = context.t;
-    final hint = bestChange(s.notices, s.profile, today);
+    final hint = bestChange(s.notices, s.profile, today, groupOf: {for (final c in s.snapshot.categories) c.name: c.group});
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('Nothing fits today', style: t.display(30)),
       const SizedBox(height: 6),
@@ -536,22 +558,45 @@ class NoticeListScreen extends StatelessWidget {
         ScreenHeader(title: title, kicker: '${notices.length} notices', trailing: t.isFun ? Sticker('${notices.length}', angle: 3) : null),
         if (t.isPro) Container(height: 1, color: t.line),
         Expanded(
-          child: ListView(
+          // Built lazily: a search with no filters can list thousands of notices.
+          child: ListView.builder(
             padding: EdgeInsets.fromLTRB(20, 16, 20, listBottom(context)),
-            children: [
-              MaxWidth(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  ?header,
-                  if (note != null) ...[Text(note!, style: t.body(14, color: t.muted)), const SizedBox(height: 14)],
-                  if (notices.isEmpty)
-                    Padding(padding: const EdgeInsets.symmetric(vertical: 40), child: Text('Nothing here right now.', textAlign: TextAlign.center, style: t.body(16, color: t.muted)))
-                  else
-                    RowGroup(children: [
-                      for (final n in notices) NoticeRow(notice: n, today: s.today, profile: s.profile, onTap: () => openNotice(context, n)),
-                    ]),
-                ]),
-              ),
-            ],
+            itemCount: notices.length + 1,
+            itemBuilder: (context, i) {
+              if (i == 0) {
+                return MaxWidth(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    ?header,
+                    if (note != null) ...[Text(note!, style: t.body(14, color: t.muted)), const SizedBox(height: 14)],
+                    if (notices.isEmpty)
+                      Padding(padding: const EdgeInsets.symmetric(vertical: 40), child: Text('Nothing here right now.', textAlign: TextAlign.center, style: t.body(16, color: t.muted))),
+                  ]),
+                );
+              }
+              final n = notices[i - 1];
+              final row = NoticeRow(notice: n, today: s.today, profile: s.profile, onTap: () => openNotice(context, n));
+              if (t.isFun) return MaxWidth(child: row);
+              // Pro: rows read as one card, with hairlines between.
+              final first = i == 1, last = i == notices.length;
+              // (Rounded corners come from clipping: a border with mixed sides can't take a radius.)
+              return MaxWidth(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(first ? t.cardRadius : 0), bottom: Radius.circular(last ? t.cardRadius : 0)),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: t.surface,
+                      border: Border(
+                        left: BorderSide(color: t.line),
+                        right: BorderSide(color: t.line),
+                        top: first ? BorderSide(color: t.line) : BorderSide.none,
+                        bottom: BorderSide(color: t.line),
+                      ),
+                    ),
+                    child: row,
+                  ),
+                ),
+              );
+            },
           ),
         ),
       ]),

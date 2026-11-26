@@ -15,9 +15,14 @@ double milesBetween(double lat1, double lon1, double lat2, double lon2) {
   return 2 * r * math.asin(math.sqrt(h.toDouble()));
 }
 
-/// Miles from the business to the notice, or null when either has no place.
+/// Miles from the business to the place of work, or null when either has no
+/// place. A notice placed only by its contracting office has no known place of
+/// work (the office may be far from the job), so it never counts as near.
 double? distanceTo(Notice n, Profile p) =>
-    (n.hasPlace && p.hasPlace) ? milesBetween(p.lat!, p.lon!, n.lat!, n.lon!) : null;
+    (knownPlace(n) && p.hasPlace) ? milesBetween(p.lat!, p.lon!, n.lat!, n.lon!) : null;
+
+/// The notice says where the work is (not just where the contracting office is).
+bool knownPlace(Notice n) => n.hasPlace && n.placeNote != 'office';
 
 /// The rules for "good fit", in the order "How matching works" lists them.
 const kMinDaysToPrep = 7;
@@ -129,10 +134,11 @@ class SpotPoint {
 }
 
 class SweetSpot {
-  const SweetSpot(this.points, this.top3);
+  const SweetSpot(this.points, this.top3, {this.inSpotCount});
   final List<SpotPoint> points;
   final List<Notice> top3;
-  int get inSpot => points.where((p) => p.inSpot).length;
+  final int? inSpotCount;
+  int get inSpot => inSpotCount ?? points.where((p) => p.inSpot).length;
 }
 
 /// x = days left (cap 50), y = newcomer score, size = job size.
@@ -156,7 +162,19 @@ SweetSpot sweetSpot(Iterable<Notice> notices, Profile p, DateTime today) {
   }
 
   eligible.sort(byTop);
-  return SweetSpot(pts, eligible.take(3).toList());
+  final top = eligible.take(3).toList();
+  // Past a few hundred dots the chart stops being readable (and costs frames):
+  // keep everything in the spot, then an even sample of the rest. The badge still counts all.
+  const cap = 400;
+  if (pts.length > cap) {
+    final inSpot = pts.where((p) => p.inSpot).toList();
+    final rest = pts.where((p) => !p.inSpot).toList();
+    final room = (cap - inSpot.length).clamp(0, rest.length);
+    final step = rest.length / (room == 0 ? 1 : room);
+    final sample = [for (var i = 0; i < room; i++) rest[(i * step).floor()]];
+    return SweetSpot([...inSpot, ...sample], top, inSpotCount: inSpot.length);
+  }
+  return SweetSpot(pts, top);
 }
 
 // ---------------------------------------------------------------- due when
@@ -268,7 +286,9 @@ List<String> mapLegend(List<int> th) => [
 
 /// "Nothing fits today": the single change that would add the most fits.
 /// Returns (label, extra count) or null when no change helps.
-(String, int)? bestChange(Iterable<Notice> notices, Profile p, DateTime today, {Iterable<String> allLines = const []}) {
+/// A line of work is suggested only from the same group as the business's lines
+/// ([groupOf] maps a category to its group), so a cleaner isn't told to add consulting.
+(String, int)? bestChange(Iterable<Notice> notices, Profile p, DateTime today, {Map<String, String> groupOf = const {}}) {
   final live = openNotices(notices, today);
   final base = live.where((n) => checkFit(n, p, today).ok).length;
   final options = <(String, int)>[];
@@ -281,9 +301,11 @@ List<String> mapLegend(List<int> th) => [
       break;
     }
   }
+  final myGroups = {for (final l in p.lines) groupOf[l] ?? ''}..remove('');
   final counts = <String, int>{};
   for (final n in live) {
     if (p.lines.contains(n.category)) continue;
+    if (groupOf.isNotEmpty && !myGroups.contains(groupOf[n.category])) continue;
     if (checkFit(n, p, today, lines: {...p.lines, n.category}).ok) counts[n.category] = (counts[n.category] ?? 0) + 1;
   }
   if (counts.isNotEmpty) {
@@ -299,7 +321,7 @@ List<String> mapLegend(List<int> th) => [
 // ---------------------------------------------------------------- misc
 
 int newThisWeek(Iterable<Notice> notices, DateTime today) =>
-    notices.where((n) => n.firstPosted != null && dayOf(today).difference(n.firstPosted!).inDays <= 6).length;
+    notices.where((n) => n.firstPosted != null && daysBetween(n.firstPosted!, today) <= 6).length;
 
 /// Consecutive days (ending today) the app was opened.
 int streak(Iterable<DateTime> openedDays, DateTime today) {
@@ -308,7 +330,7 @@ int streak(Iterable<DateTime> openedDays, DateTime today) {
   var n = 0;
   while (days.contains(d)) {
     n++;
-    d = d.subtract(const Duration(days: 1));
+    d = addDays(d, -1);
   }
   return n;
 }

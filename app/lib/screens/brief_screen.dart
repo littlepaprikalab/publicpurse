@@ -55,7 +55,10 @@ class _BriefScreenState extends State<BriefScreen> {
   }
 
   /// Cached brief, else a fresh Ember read (with a key), else a saved one, else fields only.
+  bool get _running => _cancel != null;
+
   Future<void> _load({bool force = false}) async {
+    if (_running) return; // one paid call at a time
     final s = AppScope.read(context);
     if (!force) {
       final cached = s.cachedBrief(n);
@@ -99,6 +102,7 @@ class _BriefScreenState extends State<BriefScreen> {
     } on EmberException catch (e) {
       if (!mounted) return;
       if (e.canceled) {
+        setState(() => _cancel = null);
         if (_brief == null) Navigator.of(context).maybePop();
         return;
       }
@@ -151,12 +155,16 @@ class _BriefScreenState extends State<BriefScreen> {
             ]),
     );
     Widget body;
-    if (b == null && _error == null) {
+    if (_running || (b == null && _error == null)) {
       body = _loading();
     } else if (b == null) {
       body = _errorView();
     } else {
-      body = t.isPro ? _pro(s, b) : _fun(s, b);
+      final view = t.isPro ? _pro(s, b) : _fun(s, b);
+      // A failed re-run keeps the brief on screen, with the reason above it.
+      body = _error == null
+          ? view
+          : Column(children: [Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 0), child: AmberNote(_error!)), Expanded(child: view)]);
     }
     return Scaffold(
       backgroundColor: t.bg,
@@ -338,7 +346,7 @@ class _BriefScreenState extends State<BriefScreen> {
   List<Risk> _risks(AppState s, Brief b) {
     final out = <Risk>[];
     final sv = n.siteVisit;
-    if (sv != null && !sv.isBefore(s.today)) out.add(Risk(sv.difference(s.today).inDays <= 10 ? RiskLevel.high : RiskLevel.medium, 'Site visit is in ${daysLeftText(sv.difference(s.today).inDays)}'));
+    if (sv != null && !sv.isBefore(s.today)) out.add(Risk(daysBetween(s.today, sv) <= 10 ? RiskLevel.high : RiskLevel.medium, 'Site visit is in ${daysLeftText(daysBetween(s.today, sv))}'));
     final d = n.daysLeft(s.today);
     if (d != null && d < kMinDaysToPrep) out.add(Risk(RiskLevel.high, 'Due in ${daysLeftText(d)}: tight to prepare'));
     for (final r in b.risks) {
@@ -504,6 +512,8 @@ class _CheckRow extends StatelessWidget {
     return Semantics(
       checked: done,
       label: '${item.text}${by == null ? '' : ', ${isToday ? 'today' : when}'}${item.detail.isEmpty ? '' : '. ${item.detail}'}',
+      container: true,
+      onTap: () => onChanged(!done),
       excludeSemantics: true,
       child: InkWell(
         onTap: () => onChanged(!done),

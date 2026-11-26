@@ -143,6 +143,8 @@ class PickRow extends StatelessWidget {
     return Semantics(
       button: true,
       label: sem,
+      container: true,
+      onTap: onTap,
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
@@ -217,7 +219,9 @@ class NoticeRow extends StatelessWidget {
     }
     return Semantics(
       button: true,
+      container: true,
       label: sem,
+      onTap: onTap,
       excludeSemantics: true,
       child: InkWell(onTap: onTap, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14), child: body)),
     );

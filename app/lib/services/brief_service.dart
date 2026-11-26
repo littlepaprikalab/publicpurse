@@ -108,12 +108,12 @@ class BriefService {
           },
       ];
       try {
-        result = await e.json(system: system, user: parts, maxTokens: 6000, cacheKey: 'notice-${n.id}', cancel: cancel);
+        result = await e.json(system: system, user: parts, maxTokens: 6000, cacheKey: 'notice-${n.id}', cancel: cancel, timeout: const Duration(seconds: 150));
         sentPdfs = true;
         notes.add('Read ${pdfs.length} PDF attachment(s). Quotes from PDFs can\'t be checked on the phone; they say "from the attachment".');
       } on EmberException catch (err) {
         final code = err.statusCode ?? 0;
-        if (err.canceled || code < 400 || code >= 500 || err.isAuth) rethrow;
+        if (err.canceled || code < 400 || code >= 500 || err.isAuth || err.isRateLimit || err.isFiltered) rethrow;
         notes.add('Ember wouldn\'t take the PDF files, so this brief uses the description only.');
         result = await e.json(system: system, user: userText, maxTokens: 6000, cacheKey: 'notice-${n.id}', cancel: cancel);
       }
@@ -142,7 +142,8 @@ Brief fieldsBrief(Notice n, DateTime today) {
           ? Verdict.bid
           : Verdict.maybe;
   final findings = <Finding>[
-    for (final e in n.evidence) Finding(text: _fieldLabel(e.field, n), quote: e.quote),
+    for (final e in n.evidence)
+      if (quoteFound(e.quote, n.description)) Finding(text: _fieldLabel(e.field, n), quote: e.quote) else Finding(text: _fieldLabel(e.field, n), verified: false),
     for (final f in n.unverified) Finding(text: '${f.replaceAll('_', ' ')}: Ember\'s reading couldn\'t be checked', verified: false),
   ];
   final days = n.daysLeft(today);
@@ -150,7 +151,7 @@ Brief fieldsBrief(Notice n, DateTime today) {
     if (n.siteVisit != null && !n.siteVisit!.isBefore(today)) ActionItem(text: 'Register for the site visit', by: today, detail: 'Visit is ${_md(n.siteVisit!)}'),
     if (n.questionsDue != null && !n.questionsDue!.isBefore(today)) ActionItem(text: 'Send any questions', by: n.questionsDue, detail: 'Questions due ${_md(n.questionsDue!)}'),
     ActionItem(text: 'Read the full notice and attachments', by: today),
-    if (n.due != null) ActionItem(text: 'Decide go or no-go', by: n.due!.subtract(Duration(days: (days ?? 0) > 10 ? 7 : 1))),
+    if (n.due != null) ActionItem(text: 'Decide go or no-go', by: addDays(n.due!, (days ?? 0) > 10 ? -7 : -1)),
   ];
   return Brief(
     verdict: verdict,
@@ -178,3 +179,34 @@ String _fieldLabel(String field, Notice n) => switch (field) {
 
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 String _md(DateTime d) => '${_months[d.month - 1]} ${d.day}';
+
+/// Checks a stored brief's quotes again against the notice as it is now.
+Brief reverifyBrief(Brief b, Notice n) {
+  final fields = noticeFieldsText(n);
+  var changed = false;
+  final findings = [
+    for (final f in b.findings)
+      if (f.verified && f.quote != null && !quoteFound(f.quote!, n.description) && !quoteFound(f.quote!, fields))
+        (() {
+          changed = true;
+          return Finding(text: f.text, verified: false);
+        })()
+      else
+        f,
+  ];
+  if (!changed) return b;
+  return Brief(
+    verdict: b.verdict,
+    headline: b.headline,
+    why: b.why,
+    note: b.note,
+    findings: findings,
+    risks: b.risks,
+    actions: b.actions,
+    notes: b.notes,
+    costUsd: b.costUsd,
+    saved: b.saved,
+    fromFields: b.fromFields,
+    createdAt: b.createdAt,
+  );
+}

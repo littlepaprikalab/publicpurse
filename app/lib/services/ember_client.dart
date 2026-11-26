@@ -167,7 +167,7 @@ class EmberClient {
 
     // One retry for "busy" answers (429, 5xx). Never retry a bad key.
     for (var attempt = 0;; attempt++) {
-      final resp = await _post(body, timeout, cancel);
+      final resp = await _post(body, timeout, cancel, attempt);
       final text = utf8.decode(resp.bodyBytes, allowMalformed: true);
       final code = resp.statusCode;
       if (code >= 200 && code < 300) return _parse(text);
@@ -180,35 +180,60 @@ class EmberClient {
     }
   }
 
-  Future<http.Response> _post(String body, Duration timeout, EmberCancel? cancel) async {
-    // A private client per call, so Cancel can close it without touching others.
+  Future<http.Response> _post(String body, Duration timeout, EmberCancel? cancel, int attempt) async {
+    // A private client per call, so a cancel or timeout can't disturb other calls.
     final client = _http ?? http.Client();
     final ownsClient = _http == null;
-    final request = client
-        .post(
-          Uri.parse('$baseUrl/chat/completions'),
-          headers: {
-            'Authorization': 'Bearer $apiKey',
-            'Content-Type': 'application/json',
-          },
-          body: body,
-        )
-        .timeout(timeout);
+    final request = client.post(
+      Uri.parse('$baseUrl/chat/completions'),
+      headers: {
+        'Authorization': 'Bearer $apiKey',
+        'Content-Type': 'application/json',
+      },
+      body: body,
+    );
+    const canceled = #canceled, timedOut = #timedOut;
+    final first = Completer<Object?>();
+    void settle(Object? v) {
+      if (!first.isCompleted) first.complete(v);
+    }
+
+    // A real Timer, cancelled as soon as the reply lands (no stray timers).
+    final timer = Timer(timeout, () => settle(timedOut));
+    request.then(settle, onError: (Object e, StackTrace st) {
+      if (!first.isCompleted) first.completeError(e, st);
+    });
+    cancel?.whenCanceled.then((_) => settle(canceled));
+    Object? winner;
     try {
-      if (cancel == null) return await request;
-      final winner = await Future.any<Object?>([request, cancel.whenCanceled.then((_) => null)]);
-      if (winner is http.Response) return winner;
-      if (ownsClient) client.close();
-      throw EmberException('Canceled', canceled: true);
-    } on EmberException {
-      rethrow;
-    } on TimeoutException {
-      throw EmberException('Ember took too long to answer');
+      winner = await first.future;
     } catch (e) {
+      if (ownsClient) client.close();
       throw EmberException('Could not reach Ember: $e');
     } finally {
-      if (ownsClient && !(cancel?.isCanceled ?? false)) client.close();
+      timer.cancel();
     }
+    if (winner is http.Response) {
+      if (ownsClient) client.close();
+      return winner;
+    }
+    // Canceled or too slow: stop waiting, but let the request finish. The
+    // server bills it anyway, so whatever usage it reports reaches the meter.
+    unawaited(request.then((r) {
+      if (r.statusCode >= 200 && r.statusCode < 300) {
+        try {
+          final j = jsonDecode(utf8.decode(r.bodyBytes, allowMalformed: true));
+          if (j is Map && j['usage'] is Map) {
+            final u = EmberUsage.fromJson(Map<String, dynamic>.from(j['usage'] as Map));
+            if (!u.isEmpty) onUsage?.call(u);
+          }
+        } catch (_) {}
+      }
+    }, onError: (_) {}).whenComplete(() {
+      if (ownsClient) client.close();
+    }));
+    if (winner == canceled) throw EmberException('Canceled', canceled: true);
+    throw EmberException('Ember took too long to answer');
   }
 
   EmberResult _parse(String text) {

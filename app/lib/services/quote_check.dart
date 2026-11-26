@@ -4,6 +4,7 @@ String normalizeForMatch(String s) => s
     .toLowerCase()
     .replaceAll(RegExp('[‘’]'), "'")
     .replaceAll(RegExp('[“”]'), '"')
+    .replaceAll(RegExp('[\u200b\ufeff]'), ' ')
     .replaceAll(RegExp(r'\s+'), ' ')
     .trim();
 

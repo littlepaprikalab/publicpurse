@@ -170,6 +170,8 @@ class _ProTabBar extends StatelessWidget {
                   button: true,
                   selected: tab == current,
                   label: tab == AppTab.saved && badge > 0 ? '${tab.label}, $badge new alerts' : tab.label,
+                  container: true,
+                  onTap: () => onTap(tab),
                   excludeSemantics: true,
                   child: InkWell(
                     onTap: () => onTap(tab),
@@ -256,6 +258,8 @@ class _FunTabBar extends StatelessWidget {
                 button: true,
                 selected: tab == current,
                 label: tab == AppTab.saved && badge > 0 ? '${tab.label}, $badge new alerts' : tab.label,
+                container: true,
+                onTap: () => onTap(tab),
                 excludeSemantics: true,
                 child: GestureDetector(
                   onTap: () => onTap(tab),

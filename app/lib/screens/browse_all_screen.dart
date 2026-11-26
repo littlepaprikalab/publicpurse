@@ -106,6 +106,8 @@ class _BrowseAllScreenState extends State<BrowseAllScreen> {
             button: true,
             expanded: _open == g,
             label: '$g: ${_total(groups[g]!, count)} open',
+            container: true,
+            onTap: () => setState(() => _open = _open == g ? '' : g),
             excludeSemantics: true,
             child: InkWell(
               onTap: () => setState(() => _open = _open == g ? '' : g),
@@ -151,6 +153,8 @@ class _BrowseAllScreenState extends State<BrowseAllScreen> {
     return Semantics(
       button: true,
       label: '${c.name}${mine ? ', your line' : ''}: $n open. $line',
+      container: true,
+      onTap: () => openCategory(context, c.name),
       excludeSemantics: true,
       child: InkWell(
         onTap: () => openCategory(context, c.name),
@@ -202,6 +206,8 @@ class _BrowseAllScreenState extends State<BrowseAllScreen> {
               Semantics(
                 button: true,
                 label: '${c.name}: ${count(c)} open',
+                container: true,
+                onTap: () => openCategory(context, c.name),
                 excludeSemantics: true,
                 child: InkWell(
                   onTap: () => openCategory(context, c.name),

@@ -178,6 +178,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           button: true,
           selected: sel,
           label: '${k.label} look: $desc',
+          container: true,
+          onTap: () => s.setSkin(k),
           excludeSemantics: true,
           child: GestureDetector(
             onTap: () => s.setSkin(k),

@@ -80,6 +80,7 @@ class LocalStore {
   static const kData = 'data_source';
   static const kSaved = 'saved';
   static const kLedger = 'ledger';
+  static const kSpent = 'spent_usd';
   static const kSeen = 'seen_snapshot';
   static const kAlerts = 'alerts';
   static const kOpenDays = 'open_days';

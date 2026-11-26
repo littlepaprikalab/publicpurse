@@ -344,3 +344,92 @@ def test_locator(tmp_path):
     assert loc.locate("Nowhere", "TX", "78205-1234")[2] == "zip"
     assert loc.locate("Nowhere", "TX") is None
     assert 490 < miles((29.46, -98.52), (31.85, -106.43)) < 510  # straight line, not the drive
+
+
+def test_odd_replies_do_not_crash_the_build(tmp_path, monkeypatch):
+    monkeypatch.setattr(pipeline, "DATA", tmp_path / "data")
+
+    class Odd(FakeEmber):
+        def json(self, system, user, max_tokens=2000, **kw):
+            super().json(system, user, max_tokens, **kw)
+            if "sort U.S." in system:
+                return {"labels": None}
+            if "fill in fields" in system:
+                return {"barriers": 3, "evidence": "nope", "newcomer_friendly": "high"}
+            return {"one_liner": 7, "themes": [{"name": "x", "items": 3}]}
+
+    out = pipeline.cmd_build(_build_args(tmp_path, write_csv(tmp_path / "f.csv", ROWS)), ember_factory=lambda ledger: Odd(ledger))
+    assert {n["notice_id"] for n in out["notices"]} == {"n1", "n3"}
+    assert (tmp_path / "data" / "ledger.json").exists()
+
+
+def test_ledger_is_saved_when_a_run_stops(tmp_path, monkeypatch):
+    monkeypatch.setattr(pipeline, "DATA", tmp_path / "data")
+
+    class Boom(FakeEmber):
+        def json(self, system, user, max_tokens=2000, **kw):
+            super().json(system, user, max_tokens, **kw)
+            if "describe one line" in system:
+                raise KeyboardInterrupt
+            return FakeEmber.json(self, system, user, max_tokens, **kw)
+
+    with pytest.raises(KeyboardInterrupt):
+        pipeline.cmd_build(_build_args(tmp_path, write_csv(tmp_path / "f.csv", ROWS)), ember_factory=lambda ledger: Boom(ledger))
+    assert json.loads((tmp_path / "data" / "ledger.json").read_text())["calls"] > 0
+
+
+def test_same_day_versions_keep_their_order(tmp_path):
+    rows = read_notices(write_csv(tmp_path / "f.csv", [
+        ["v2", "Z--PAINT", "P-9", "VA", "", "2026-11-20 16:05:00", "Award Notice", "", "", "238320", "Waco", "TX", "Yes", "", ""],
+        ["v1", "Z--PAINT", "P-9", "VA", "", "2026-11-20 09:00:00", "Solicitation", "", "2026-12-20", "238320", "Waco", "TX", "Yes", "", "x"],
+    ]))
+    # The award came later the same day, so the solicitation is closed (whatever the ids sort to).
+    assert filter_open(rows, date(2026, 11, 25)) == []
+
+
+def test_changing_categories_resorts(tmp_path, monkeypatch):
+    monkeypatch.setattr(pipeline, "DATA", tmp_path / "data")
+    csv = write_csv(tmp_path / "f.csv", ROWS)
+    made = []
+
+    def factory(ledger):
+        made.append(FakeEmber(ledger))
+        return made[-1]
+
+    pipeline.cmd_build(_build_args(tmp_path, csv), ember_factory=factory)
+    cats = tmp_path / "cats.json"
+    cats.write_text(json.dumps({"Building services": ["Custodial", "Grounds", "Window washing"]}))
+    pipeline.cmd_build(_build_args(tmp_path, csv, categories=str(cats)), ember_factory=factory)
+    assert any("sort U.S." in sysmsg for sysmsg, _ in made[1].calls)
+
+
+def test_office_placed_notices_need_a_verified_place(tmp_path, monkeypatch):
+    monkeypatch.setattr(pipeline, "DATA", tmp_path / "data")
+    header_rows = ROWS + [
+        ["o1", "S--JANITORIAL GA BASE", "O-1", "ARMY", "", "2026-11-20", "Solicitation", "", "2026-12-20", "561720", "", "", "Yes", "", "Work at Fort Benning, Georgia. approximately 42,000 square feet"],
+    ]
+    csv = write_csv(tmp_path / "f.csv", header_rows)
+
+    class Places(FakeEmber):
+        def json(self, system, user, max_tokens=2000, **kw):
+            reply = super().json(system, user, max_tokens, **kw)
+            if "fill in fields" in system and "Fort Benning" in user:
+                reply.update(city="Fort Benning", state="GA", evidence=[{"field": "city", "quote": "Fort Benning, Georgia"}])
+            return reply
+
+    # The office is in Texas, but the notice itself (quote verified) puts the work in Georgia.
+    monkeypatch.setattr(pipeline, "home_slice", lambda rows, st: [dict(r, place_from_office=True, office_city="San Antonio", office_state="TX") if r["notice_id"] == "o1" else r for r in rows if r["state"] == "TX" or r["notice_id"] == "o1"])
+    out = pipeline.cmd_build(_build_args(tmp_path, csv, state="TX"), ember_factory=lambda ledger: Places(ledger))
+    assert "o1" not in {n["notice_id"] for n in out["notices"]}
+    assert pipeline.ember_named_place({"city": "X", "state": "TX", "evidence": [], "unverified": []}) is False
+
+
+def test_only_transient_errors_are_retried():
+    from ember import EmberClient
+
+    class E(Exception):
+        def __init__(self, status):
+            self.status_code = status
+
+    assert EmberClient._transient(E(429)) and EmberClient._transient(E(503))
+    assert not EmberClient._transient(E(400)) and not EmberClient._transient(E(422)) and not EmberClient._transient(TypeError())

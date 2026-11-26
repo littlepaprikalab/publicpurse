@@ -11,6 +11,8 @@ import '../models/memory.dart';
 import '../models/notice.dart';
 import '../models/profile.dart';
 import '../services/alerts.dart';
+import '../services/ask_service.dart' show reverifyTurn;
+import '../services/brief_service.dart' show reverifyBrief;
 import '../services/ember_client.dart';
 import '../services/insights.dart' as ins;
 import '../services/local_store.dart';
@@ -53,7 +55,7 @@ class AppState extends ChangeNotifier {
   Keys keys = const Keys();
   Profile profile = Profile.example;
   Skin skin = Skin.pro;
-  DataSource source = DataSource.live;
+  DataSource source = DataSource.demo;
   String dataUrl = '';
   double budgetUsd = 10;
 
@@ -78,18 +80,24 @@ class AppState extends ChangeNotifier {
   bool get hasEmberKey => keys.ember.isNotEmpty;
   bool get hasSamKey => keys.sam.isNotEmpty;
   bool get usingDemo => snapshot.demo || source == DataSource.demo;
-  double get spentUsd => ledger.fold(0.0, (a, e) => a + e.usd);
+  /// The running total (persisted separately; the itemized ledger is capped).
+  double spentUsd = 0;
   int get unreadAlerts => alerts.where((a) => !a.read && byId(a.id) != null).length;
 
   /// Days between the data date and today; the masthead warns past 2.
-  int get dataAgeDays => snapshot.dataDate == null || usingDemo ? 0 : realToday.difference(snapshot.dataDate!).inDays;
+  int get dataAgeDays => snapshot.dataDate == null || usingDemo ? 0 : daysBetween(snapshot.dataDate!, realToday);
 
-  Notice? byId(String id) {
-    for (final n in notices) {
-      if (n.id == id) return n;
-    }
-    return null;
-  }
+  Map<String, Notice> _index = {};
+  Notice? byId(String id) => _index[id];
+
+  // Insights are recomputed only when the data, the profile or the day changes,
+  // not on every save, tick or spend update.
+  final Map<String, Object> _memo = {};
+  T _m<T extends Object>(String key, T Function() compute) =>
+      _memo.putIfAbsent('$key|${identityHashCode(snapshot)}|${identityHashCode(profile)}|$today', compute) as T;
+
+  List<Notice> get fits => _m('fits', () => ins.goodFits(notices, profile, today));
+  ins.Shelves get shelves => _m('shelves', () => ins.shelves(notices, profile, today));
 
   // ---------------------------------------------------------------- start up
 
@@ -100,7 +108,8 @@ class AppState extends ChangeNotifier {
   /// Keys, the city table and the data. Call after [loadMemoryNow].
   Future<void> init() async {
     try {
-      keys = await _keysStore.load();
+      // A debug link (persist == false) runs without keys: screenshots never spend.
+      keys = persist ? await _keysStore.load() : const Keys();
     } catch (_) {
       keys = const Keys();
     }
@@ -116,7 +125,8 @@ class AppState extends ChangeNotifier {
   void _loadMemory() {
     profile = store.read(LocalStore.kProfile, (j) => Profile.fromJson(asMap(j)), Profile.example);
     skin = store.read(LocalStore.kSkin, (j) => Skin.values.byName('$j'), Skin.pro);
-    source = store.read(LocalStore.kData, (j) => DataSource.values.byName('${asMap(j)['source']}'), DataSource.live);
+    // The made-up demo by default: the whole story, every saved answer. One tap switches to real data.
+    source = store.read(LocalStore.kData, (j) => DataSource.values.byName('${asMap(j)['source']}'), DataSource.demo);
     dataUrl = store.read(LocalStore.kData, (j) => '${asMap(j)['url'] ?? ''}', '');
     if (source == DataSource.url && dataUrl.isEmpty) source = DataSource.live;
     budgetUsd = store.read(LocalStore.kBudget, (j) => (j as num).toDouble().clamp(1, 1000), 10.0);
@@ -129,6 +139,10 @@ class AppState extends ChangeNotifier {
       ..clear()
       ..addAll(store.read(LocalStore.kLedger, (j) => asList(j).map(LedgerEntry.fromJson).whereType<LedgerEntry>().toList(),
           <LedgerEntry>[]));
+    final itemized = ledger.fold(0.0, (a, e) => a + e.usd);
+    // Older installs had only the ledger; never let the total be less than what's itemized.
+    spentUsd = store.read(LocalStore.kSpent, (j) => (j as num).toDouble(), itemized);
+    if (spentUsd < itemized) spentUsd = itemized;
     alerts = store.read(LocalStore.kAlerts, (j) => asList(j).map(AlertItem.fromJson).whereType<AlertItem>().toList(), <AlertItem>[]);
     openedDays = store.read(LocalStore.kOpenDays,
         (j) => asList(j).map((e) => DateTime.tryParse('$e')).whereType<DateTime>().toList(), <DateTime>[]);
@@ -137,7 +151,7 @@ class AppState extends ChangeNotifier {
   void _recordOpen() {
     final d = realToday;
     if (!openedDays.contains(d)) {
-      openedDays = [...openedDays.where((x) => d.difference(x).inDays < 60), d];
+      openedDays = [...openedDays.where((x) => daysBetween(x, d) < 60), d];
       _write(LocalStore.kOpenDays, [for (final x in openedDays) x.toIso8601String().substring(0, 10)]);
     }
   }
@@ -146,7 +160,10 @@ class AppState extends ChangeNotifier {
 
   /// Loads the chosen data. If it fails, falls back to the bundled snapshot,
   /// then to the made-up demo, so the app always has something to show.
+  int _loadSeq = 0;
+
   Future<void> loadData() async {
+    final seq = ++_loadSeq;
     loading = true;
     loadError = null;
     notifyListeners();
@@ -154,16 +171,21 @@ class AppState extends ChangeNotifier {
     for (final s in tries) {
       try {
         final snap = await _fetch(s);
+        if (seq != _loadSeq) return; // a newer load (another source) started; drop this one
         if (snap.notices.isEmpty) throw const FormatException('the file has no notices');
         snapshot = snap;
+        _index = {for (final n in snap.notices) n.id: n};
         if (s != source) loadError = 'Couldn\'t load ${source.label.toLowerCase()}, so this is the ${s.label.toLowerCase()}.';
         _updateAlerts(s);
         break;
       } catch (e) {
+        if (seq != _loadSeq) return;
         loadError = 'Couldn\'t load ${s.label.toLowerCase()}: $e';
       }
     }
+    if (seq != _loadSeq) return;
     loading = false;
+    _memo.clear();
     notifyListeners();
   }
 
@@ -215,6 +237,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> setProfile(Profile p) async {
     profile = p;
+    _memo.clear();
     notifyListeners();
     _write(LocalStore.kProfile, p.toJson());
   }
@@ -251,14 +274,18 @@ class AppState extends ChangeNotifier {
     if (usd <= 0) return;
     ledger.add(LedgerEntry(_clock(), what, usd));
     if (ledger.length > 500) ledger.removeRange(0, ledger.length - 500);
+    spentUsd += usd;
     notifyListeners();
     _write(LocalStore.kLedger, [for (final e in ledger) e.toJson()]);
+    _write(LocalStore.kSpent, spentUsd);
   }
 
   Future<void> resetSpend() async {
     ledger.clear();
+    spentUsd = 0;
     notifyListeners();
     _write(LocalStore.kLedger, const []);
+    _write(LocalStore.kSpent, 0);
   }
 
   // ---------------------------------------------------------------- briefs and answers
@@ -284,11 +311,20 @@ class AppState extends ChangeNotifier {
   }
 
   bool hasSavedBrief(String id) => _savedBriefs.containsKey(id);
-  Brief? savedBrief(String id) => Brief.fromCache(_savedBriefs[id], saved: true);
+  Brief? savedBrief(String id) {
+    final b = Brief.fromCache(_savedBriefs[id], saved: true);
+    final n = byId(id);
+    return b == null || n == null ? b : reverifyBrief(b, n);
+  }
 
   /// Saved answers for a notice, keyed by question (demo mode).
-  List<AskTurn> savedAnswers(String id) =>
-      [for (final a in _savedAnswers[id] ?? const <Object?>[]) ?AskTurn.fromJson(a, saved: true)];
+  List<AskTurn> savedAnswers(String id) {
+    final n = byId(id);
+    return [
+      for (final a in _savedAnswers[id] ?? const <Object?>[])
+        if (AskTurn.fromJson(a, saved: true) case final t?) n == null ? t : reverifyTurn(t, n),
+    ];
+  }
 
   /// A cached brief, only if the notice text and the profile are unchanged.
   Brief? cachedBrief(Notice n) {
@@ -302,11 +338,20 @@ class AppState extends ChangeNotifier {
   String briefHash(Notice n) => fnv('${n.posted}|${n.due}|${n.description}|${profile.toPromptText()}');
 
   /// Questions and answers for one notice, oldest first.
-  List<AskTurn> askHistory(String id) =>
-      store.read('${LocalStore.askPrefix}$id', (j) => [for (final a in asList(j)) ?AskTurn.fromJson(a)], <AskTurn>[]);
+  final Map<String, List<AskTurn>> _askCache = {};
+
+  /// Questions and answers for one notice, oldest first. Quotes are checked
+  /// again against the notice as it is now (it may have been amended).
+  List<AskTurn> askHistory(String id) {
+    final turns = _askCache[id] ??= store.read('${LocalStore.askPrefix}$id', (j) => [for (final a in asList(j)) ?AskTurn.fromJson(a)], <AskTurn>[]);
+    final n = byId(id);
+    return n == null ? turns : [for (final t in turns) reverifyTurn(t, n)];
+  }
 
   void saveAskHistory(String id, List<AskTurn> turns) {
-    _write('${LocalStore.askPrefix}$id', [for (final a in turns.length > 40 ? turns.sublist(turns.length - 40) : turns) a.toJson()]);
+    final kept = turns.length > 40 ? turns.sublist(turns.length - 40) : turns;
+    _askCache[id] = kept;
+    _write('${LocalStore.askPrefix}$id', [for (final a in kept) a.toJson()]);
     notifyListeners();
   }
 

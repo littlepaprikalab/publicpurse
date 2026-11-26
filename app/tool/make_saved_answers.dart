@@ -66,12 +66,12 @@ Future<void> main(List<String> args) async {
   Future<void> work((Notice, DateTime) item) async {
     final (n, today) = item;
     if (spent.usd >= maxUsd) return;
+    final have = [for (final a in (answers[n.id] as List? ?? const [])) AskTurn.fromJson(a)].whereType<AskTurn>().toList();
     try {
       if (!briefs.containsKey(n.id)) {
         final b = await BriefService(ember: ember).run(n, profile: ptext, today: today);
         briefs[n.id] = b.toJson();
       }
-      final have = [for (final a in (answers[n.id] as List? ?? const [])) AskTurn.fromJson(a)].whereType<AskTurn>().toList();
       for (final q in suggestedQuestions(n).take(3)) {
         if (spent.usd >= maxUsd) break;
         if (have.any((a) => a.question == q)) continue;
@@ -88,13 +88,15 @@ Future<void> main(List<String> args) async {
           have.add(AskTurn(question: q, status: AskStatus.partly, answer: '', filtered: true));
         }
       }
-      answers[n.id] = [for (final a in have) a.toJson()..remove('at')];
       done++;
     } catch (e) {
       failed++;
       stderr.writeln('${n.id}: $e');
+    } finally {
+      // Keep every answer already paid for, even if a later one failed.
+      answers[n.id] = [for (final a in have) a.toJson()..remove('at')];
+      save();
     }
-    save();
   }
 
   // Six at a time.
@@ -108,10 +110,33 @@ Future<void> main(List<String> args) async {
       }(),
   ]);
   save();
+  _addToLedger(spent);
   final nAnswers = answers.values.fold<int>(0, (a, l) => a + (l as List).length);
   final notStated = answers.values.expand((l) => l as List).where((a) => (a as Map)['status'] == 'notStated').length;
   final unverified = briefs.values.fold<int>(0, (a, b) => a + ((b as Map)['findings'] as List).where((f) => (f as Map)['verified'] == false).length);
   print('done $done, failed $failed. ${briefs.length} briefs ($unverified findings flagged "check this"), '
       '$nAnswers answers ($notStated not stated). This run cost \$${spent.usd.toStringAsFixed(4)} '
       '(in ${spent.input}, cached ${spent.cached}, out ${spent.output}).');
+}
+
+/// Adds this run's spend to the pipeline's ledger, so the total covers every Ember call.
+void _addToLedger(EmberUsage u) {
+  if (u.isEmpty) return;
+  final f = File('../backend/data/ledger.json');
+  try {
+    final j = f.existsSync() ? jsonDecode(f.readAsStringSync()) as Map<String, dynamic> : <String, dynamic>{};
+    int n(String k) => (j[k] as num?)?.toInt() ?? 0;
+    final input = n('input_tokens') + u.input, cached = n('cached_tokens') + u.cached, output = n('output_tokens') + u.output;
+    final usd = (input - cached) * kPriceInput + cached * kPriceCachedInput + output * kPriceOutput;
+    f.writeAsStringSync(const JsonEncoder.withIndent(' ').convert({
+      'calls': n('calls'),
+      'input_tokens': input,
+      'cached_tokens': cached,
+      'output_tokens': output,
+      'usd': double.parse(usd.toStringAsFixed(6)),
+      'note': 'includes app/tool/make_saved_answers.dart runs (call counts only from the pipeline)',
+    }));
+  } catch (e) {
+    stderr.writeln('could not update the ledger: $e');
+  }
 }

@@ -21,7 +21,7 @@ List<AlertItem> diffSnapshots({
   if (seen != null && seen.source == source && dayOf(seen.dataDate) == dayOf(date)) return const [];
   final firstLook = seen == null || seen.source != source;
   bool cares(Notice n) => savedIds.contains(n.id) || profile.lines.contains(n.category);
-  bool recent(DateTime? d) => d != null && dayOf(date).difference(d).inDays <= 1;
+  bool recent(DateTime? d) => d != null && daysBetween(d, date) <= 1;
 
   final out = <AlertItem>[];
   for (final n in now.notices) {

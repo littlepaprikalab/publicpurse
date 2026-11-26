@@ -23,6 +23,13 @@ DateTime? _day(Object? v) {
 
 DateTime dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
 
+/// Whole calendar days from [a] to [b], ignoring the time of day. Computed in
+/// UTC, so a daylight-saving change (a 23- or 25-hour day) can't drop a day.
+int daysBetween(DateTime a, DateTime b) => DateTime.utc(b.year, b.month, b.day).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
+
+/// [d] plus [n] calendar days (not n x 24 hours).
+DateTime addDays(DateTime d, int n) => DateTime(d.year, d.month, d.day + n);
+
 /// A contract notice after the pipeline (or the demo file) organized it.
 class Notice {
   const Notice({
@@ -41,6 +48,7 @@ class Notice {
     this.lat,
     this.lon,
     this.placeNote = '',
+    this.placeSource = '',
     this.due,
     this.posted,
     this.firstPosted,
@@ -88,6 +96,10 @@ class Notice {
 
   /// "office" when the notice named no place and the contracting office's city is shown.
   final String placeNote;
+
+  /// Where the place came from: "sam" (the notice's form), "ember" (read from
+  /// the text, quote verified) or "office". Empty in older files.
+  final String placeSource;
   final DateTime? due;
 
   /// Date of the latest version (the "modified" date for alerts).
@@ -141,7 +153,7 @@ class Notice {
   }
 
   /// Whole days from [today] to the deadline; null when there's no deadline.
-  int? daysLeft(DateTime today) => due?.difference(dayOf(today)).inDays;
+  int? daysLeft(DateTime today) => due == null ? null : daysBetween(today, due!);
 
   String? quoteFor(String field) {
     for (final e in evidence) {
@@ -184,6 +196,7 @@ class Notice {
         lat: lat,
         lon: lon,
         placeNote: placeNote,
+        placeSource: placeSource,
         due: due ?? this.due,
         posted: posted ?? this.posted,
         firstPosted: firstPosted ?? this.firstPosted,
@@ -228,6 +241,7 @@ class Notice {
       lat: num_('lat'),
       lon: num_('lon'),
       placeNote: s('place_note'),
+      placeSource: s('place_source'),
       due: _day(j['due']),
       posted: _day(j['posted']),
       firstPosted: _day(j['first_posted']),

@@ -110,6 +110,12 @@ void main() {
       expect(sizeBucket(const Notice(id: 'x', title: '', summary: '', category: '', valueUsd: 2e6)), 2);
     });
 
+    test('day math is in calendar days', () {
+      expect(daysBetween(DateTime(2026, 3, 7), DateTime(2026, 3, 9)), 2); // spans the US spring change
+      expect(daysBetween(DateTime(2026, 10, 31, 23, 59), DateTime(2026, 11, 2, 0, 1)), 2);
+      expect(addDays(DateTime(2026, 3, 8), -1), DateTime(2026, 3, 7));
+    });
+
     test('streak counts days in a row', () {
       expect(streak([DateTime(2026, 11, 23), DateTime(2026, 11, 24), DateTime(2026, 11, 25)], today), 3);
       expect(streak([DateTime(2026, 11, 22), DateTime(2026, 11, 25)], today), 1);
