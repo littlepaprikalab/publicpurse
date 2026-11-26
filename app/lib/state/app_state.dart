@@ -361,7 +361,7 @@ class AppState extends ChangeNotifier {
   Future<AttachmentBundle> attachmentsFor(Notice n, {void Function(String)? progress}) {
     final pending = _fetching[n.id];
     if (pending != null) return pending;
-    final f = fetchAttachments(n, pub: samPublic, sam: sam, progress: progress);
+    final f = fetchAttachments(n, pub: samPublic, sam: sam, listing: _listed[n.id], progress: progress);
     _fetching[n.id] = f;
     while (_fetching.length > 3) {
       final old = _fetching.keys.first;
@@ -383,6 +383,42 @@ class AppState extends ChangeNotifier {
 
   /// What's been fetched for a notice this session, if anything.
   AttachmentBundle? attachmentsKnown(String id) => _bundles[id];
+
+  // SAM.gov's list of a notice's files (names and sizes; nothing downloaded),
+  // fetched when the Notice screen opens, once per notice per session. No key,
+  // no Ember. Brief and Ask reuse it instead of asking again.
+  final Map<String, Future<List<PublicAttachment>>> _listing = {};
+  final Map<String, List<PublicAttachment>> _listed = {};
+
+  /// Null where there's nothing to ask: the web build (no CORS) and made-up demo notices.
+  /// A failed listing isn't kept, so the next call asks again.
+  Future<List<PublicAttachment>>? listFiles(Notice n) {
+    if (n.demo) return null;
+    final pub = samPublic;
+    if (pub == null) return null;
+    return _listing.putIfAbsent(n.id, () {
+      final f = pub.list(n.samId);
+      f.then((l) {
+        _listed[n.id] = l;
+        notifyListeners();
+      }, onError: (Object _) {
+        _listing.remove(n.id);
+      });
+      return f;
+    });
+  }
+
+  /// The notice's files as listed, if known this session.
+  List<PublicAttachment>? filesListed(String id) => _listed[id];
+
+  /// The PDF tokens a brief would send, once the files are downloaded or listed.
+  int? attachmentTokens(String id) {
+    final known = _bundles[id];
+    if (known != null) return known.pdfTokens;
+    final listed = _listed[id];
+    if (listed == null) return null;
+    return AttachmentBundle.tokensFor(SamPublic.plan(listed).where((f) => f.read && f.file.kind == 'PDF').fold<int>(0, (a, f) => a + f.file.size));
+  }
 
   void addSpend(String what, double usd) {
     if (usd <= 0) return;

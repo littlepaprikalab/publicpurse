@@ -160,6 +160,10 @@ an occasional pencil note; Fun: stickers and chunky cards).
 - Invalid or missing key: the action explains and links to Settings → Keys. Demo answers stay available.
 - A quote that fails the check: the item stays, labeled "Check this" in amber, without the quote.
 - SAM.gov limit reached: the brief continues from the description and says "Attachments not read today".
+- Notice files (below "Also in the file"; Pro "Attachments", Fun "Files on SAM.gov"): "Checking SAM.gov for files…"
+  while the listing loads; an amber "Couldn't reach SAM.gov's list of files." with Try again; "SAM.gov lists no
+  public files for this notice."; on web, a line and Open on SAM.gov; on a made-up demo notice, a line saying it has none.
+  "Ember reads it" is in the good color; reasons a file isn't read are muted, not amber.
 - Search Ember failure: falls back to keywords and says so under the filter chips (the prototype already does this).
 
 **Where (city and radius)**

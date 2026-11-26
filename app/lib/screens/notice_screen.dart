@@ -14,6 +14,7 @@ import '../theme/skin.dart';
 import '../ui.dart';
 import '../widgets/format.dart';
 import '../widgets/marked_text.dart';
+import '../widgets/notice_files.dart';
 import '../widgets/past_awards.dart';
 import '../widgets/pencil.dart';
 import '../widgets/skin_widgets.dart';
@@ -116,6 +117,8 @@ class _NoticeScreenState extends State<NoticeScreen> {
                 ],
                 const SizedBox(height: 22),
                 ..._more(s, n),
+                const SizedBox(height: 26),
+                NoticeFiles(notice: n),
               ]),
             ),
           )),
@@ -649,7 +652,7 @@ class _NoticeScreenState extends State<NoticeScreen> {
     final t = context.t;
     final bottom = MediaQuery.paddingOf(context).bottom;
     final canFetch = s.samPublic != null || s.sam != null;
-    final known = s.attachmentsKnown(n.id)?.pdfTokens;
+    final known = s.attachmentTokens(n.id);
     final cost = s.hasEmberKey
         ? briefPriceLabel(n, knownTokens: known, canFetch: canFetch)
         : s.hasSavedBrief(n.id)

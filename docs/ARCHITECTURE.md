@@ -31,6 +31,11 @@ Flutter app (no server)
     follow-ups hit the prompt cache (measured: $0.0058 first question, $0.0006 the next); because the files
     go with every question, Ask sends PDFs up to 6 MB (the brief reads up to 20 MB) and clips text like Brief.
     Before the files are known, the brief button shows the most it could cost ("up to 4¢")
+  - the Notice screen lists the notice's files when it opens: SAM.gov's public listing only (names and sizes;
+    no key, no download, no Ember), once per notice per session. Each row says whether Ember reads it or why not
+    (Word/Excel, over 8 MB or 20 MB in all, past the 4 newest, wouldn't download), by the same rule the download
+    follows (`SamPublic.plan`), and opens the file from SAM.gov. Brief and Ask reuse the listing, and once it's
+    known the brief's price is estimated from the listed PDF sizes. Not on web (CORS) or for made-up demo notices
   - keys in flutter_secure_storage; profile, saved notices, ask history, spend ledger in local storage
 ```
 
