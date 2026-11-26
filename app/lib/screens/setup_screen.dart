@@ -110,7 +110,13 @@ class _SetupScreenState extends State<SetupScreen> {
   Future<void> _finish({bool skip = false}) async {
     final state = AppScope.read(context);
     if (!skip) {
-      _resolveCity();
+      // Wait for the typed city to be placed: saving first would drop it.
+      await _resolveCity();
+      if (!mounted) return;
+      // Strict: a typed city that still needs its state stays on screen with its note,
+      // rather than saving a city that can never be on the map. (If the city list
+      // itself failed to load, there's nothing to check against, so it saves.)
+      if (_city.text.trim().isNotEmpty && !_p.hasPlace && !state.places.isEmpty) return;
       final largest = int.tryParse(_largest.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? _p.largestJobUsd;
       _p = _p.copyWith(business: _business.text.trim(), name: _name.text.trim(), largestJobUsd: largest);
     }

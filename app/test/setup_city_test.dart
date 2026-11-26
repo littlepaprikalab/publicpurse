@@ -61,4 +61,36 @@ void main() {
     expect(find.textContaining('needs its state'), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('Finish saves a typed city with its state, and stays put when it still needs one', (tester) async {
+    tester.view.physicalSize = const Size(390 * 3, 1600 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final s = (await tester.runAsync(_state))!;
+    await tester.pumpWidget(PublicPurseApp(state: s, link: const DebugLink(params: {'screen': 'setup', 'skin': 'pro', 'data': 'demo'})));
+    await tester.pump(const Duration(milliseconds: 300));
+    final city = find.byWidgetPredicate((w) => w is TextField && w.decoration?.hintText == 'City, ST');
+    final before = s.profile.city;
+
+    Future<void> finish() async {
+      await tester.tap(find.text('Show my opportunities'));
+      for (var i = 0; i < 3; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+    }
+
+    // Typed without its state, then Finish: nothing saved, the note says what's needed.
+    await tester.enterText(city, 'Austin');
+    await finish();
+    expect(find.textContaining('"Austin" is in'), findsOneWidget);
+    expect(s.profile.city, before);
+    expect(s.profile.setupDone, isFalse, reason: 'still on Set up');
+
+    // Typed with its state but never submitted, then Finish: the city is saved, not dropped.
+    await tester.enterText(city, 'Austin, TX');
+    await finish();
+    expect((s.profile.city, s.profile.state, s.profile.hasPlace, s.profile.setupDone), ('Austin', 'TX', true, true));
+    expect(tester.takeException(), isNull);
+  });
 }
