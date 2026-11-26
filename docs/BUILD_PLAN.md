@@ -1,5 +1,20 @@
 # Build plan
 
+## Status (Nov 26, 2026)
+
+| Milestone | State | Notes |
+|---|---|---|
+| M0 Get it compiling | done | API verified with tiny calls; findings in `CLAUDE.md` |
+| M1 Real data | done | 162 Texas notices (after amendment dedupe), nationwide counts, $0.25 |
+| M2 Skins and shell | done | Pro and Fun from `tokens.json`, fonts bundled |
+| M3 Browse | done | Explore, Browse all, category hub (4 views), Where |
+| M4 Notice and Brief | done | pencil markup on verified spans, memo + stamp, checklist, PDF, share |
+| M5 Ask Ember | done | the four `ASK_EMBER.md` cases are tests; saved answers for every demo notice |
+| M6 Saved and alerts | done | snapshot diff; the demo's amended notice raises an alert |
+| M7 Polish | done except the owner's steps | accessibility, states, airplane mode and README done; **record the video and submit** remain |
+
+Nothing from the cut list was cut. Total Ember spend so far: $0.46.
+
 Deadline: **Wed Dec 2, 2026, 9 PM ET**. Budget: **$10** of Ember credits; aim to finish under $5 and keep
 the rest for the live demo. Do the milestones in order; each ends with the Definition of done in `CLAUDE.md`.
 

@@ -769,7 +769,7 @@ class BarRows extends StatelessWidget {
                         clipBehavior: Clip.antiAlias,
                         child: FractionallySizedBox(
                           widthFactor: rows[i].$2 / max,
-                          child: Container(color: t.isPro ? t.primary : t.blue),
+                          child: Container(color: t.isPro ? t.primary : [t.blue, t.coral, t.mint, t.violet, t.pink][i % 5]),
                         ),
                       ),
                     ),

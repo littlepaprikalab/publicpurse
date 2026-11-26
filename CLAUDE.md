@@ -38,6 +38,8 @@ that is already done. Locally, install Flutter 3.47 or newer yourself.
 ```bash
 tool/check.sh            # analyze + flutter test + pytest; prints one line per step, details only on failure
 tool/check.sh test       # or: analyze | test | py
+node tool/walk.js OUT    # after `flutter build web --no-web-resources-cdn`: the main flow by accessible labels
+node tool/shoot.js OUT "Pro-Explore=skin=pro&screen=explore&data=demo"   # screenshots via debug links
 
 # app
 cd app && flutter pub get
@@ -48,7 +50,13 @@ flutter build web                # web: Ember works (CORS allowed); SAM.gov atta
 cd backend && pip install -r requirements.txt
 python pipeline.py build --csv PATH/ContractOpportunitiesFullCSV.csv --state TX --dry-run   # free cost estimate
 python probe_ember.py            # re-checks the API facts below, < $0.001
+python make_demo.py              # rebuilds the made-up demo set (app/assets/sample_notices.json)
+cd ../app && dart run tool/make_saved_answers.dart --max-usd 0.6   # saved briefs/answers for demo mode (real calls)
 ```
+
+Debug links (web): `?skin=fun&screen=category&cat=Custodial&view=near&data=demo` opens any screen
+(`setup explore browse category notice brief ask askofficer where saved settings`). Link runs never
+write to the device and never load the keys.
 
 **Keep test output short.** Use `tool/check.sh`, or `flutter test -r failures-only` and `pytest -q`. Tests
 must not print: no `print()` / `debugPrint()` in tests, and assert on values instead of dumping them.

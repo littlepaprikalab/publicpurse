@@ -2,42 +2,104 @@
 
 **Find your share of federal work.**
 
-Public Purse helps a small business find federal contracts it can actually win. Muse Ember reads every
-open SAM.gov notice overnight. The app shows the handful worth your evening, marks up the fine print that
-decides whether you can bid, writes a go/no-go brief, and answers follow-up questions, each with quotes
-from the notice itself.
+Public Purse helps a small business find federal contracts it can actually win. Muse Ember reads open
+SAM.gov notices overnight. The app shows the handful worth your evening, marks up the fine print that
+decides whether you can bid, writes a go/no-go brief, and answers follow-up questions — each backed by
+quotes from the notice that the app checks itself.
 
 Built for the Muse Ember Hackathon (Cerebral Valley), November to December 2026.
 
-## Status
+Public Purse is an independent tool, not affiliated with SAM.gov or any government agency.
+Not legal or pricing advice: you decide, price and submit.
 
-Kickoff. The specs and designs are complete. `app/` and `backend/` hold the prototype from the design phase.
-Start with **`CLAUDE.md`**, then `docs/BUILD_PLAN.md`.
+## Try it
+
+```bash
+cd app
+flutter pub get
+flutter run                                   # Android/iOS device or emulator
+flutter build web --no-web-resources-cdn      # web; works offline once loaded
+```
+
+No key needed. The app opens on clearly labeled **made-up demo data** (72 notices around San Antonio)
+with saved Ember briefs and answers, so the whole flow works offline. One tap on Explore (or Settings →
+Data) switches to the **real Texas snapshot** from SAM.gov (162 open notices, Nov 25, 2026). Paste a Meta
+Model API key in Settings → Keys to run live briefs and questions; the key stays in the device's secure
+storage and is sent only to `api.meta.ai`.
+
+The demo persona is Maria's Clean Co., a women-owned custodial business in San Antonio (editable in Set up).
+
+## How Ember is used
+
+**Ember reads, code counts.** Ember turns notice text into fields, summaries and answers; code does every
+count, rank, distance, chart and match.
+
+| Ember's job | When | Effort | Cost |
+|---|---|---|---|
+| Sort titles into 34 plain-English lines of work | pipeline, 100 per call | minimal | ~$0.001 per 100 |
+| Read a notice: summary, size, value, place, barriers, site visit, newcomer score, with quotes | pipeline | low | ~$0.0006 each |
+| Category one-liner and themes (Ember lists which notices fit each theme; code counts them) | pipeline | low | tiny |
+| Turn a search into filters (keywords without a key) | on search | minimal | under 0.1¢ |
+| Bid brief: BID / MAYBE / PASS, quoted findings, risks, dated moves | on "Get bid brief" | low | under 1¢ (more with PDFs) |
+| Answer a question about one notice, or draft a question for the contracting officer | on Ask | low / minimal | ~0.1¢ |
+
+**Receipts or it didn't happen.** Every quote Ember gives is checked against the notice text (and its
+SAM.gov form fields) in Python and again in Dart. A quote that isn't found is dropped and the item says
+"Check this". Ember's red pencil on the Notice screen is drawn only on verified spans. Stored briefs and
+answers are re-checked when shown, in case the notice was amended.
+
+**Cost guard.** Ember runs only on a user action, never in a loop over notices. Each action shows its cost
+before and after; Settings has a running spend meter. The pipeline has `--dry-run`, `--max-usd`, and
+caches keyed by content.
+
+What we verified about the Meta Model API (`backend/probe_ember.py`): OpenAI-compatible chat completions,
+`muse-ember-1.0`, JSON mode, PDF file parts, and prompt caching with `prompt_cache_key`. Ember is a
+reasoning model, so every call sets `reasoning_effort` and leaves room in `max_tokens`. Its content
+filter occasionally declines a notice; the app says so plainly and never invents an answer.
+
+## Spend
+
+**$0.46 of the $10 credit**, all of it logged in `backend/data/ledger.json`:
 
 | | |
 |---|---|
-| `docs/PRODUCT.md` | Who it's for, the core loop, every screen |
-| `docs/ARCHITECTURE.md` | Data flow, schemas, what Ember does vs. what code does |
-| `docs/DESIGN.md`, `design/` | Two skins (Pro and Fun), tokens, 24 screen mocks |
-| `docs/ASK_EMBER.md` | Follow-up questions about a notice |
-| `docs/BUILD_PLAN.md` | Milestones to Dec 2 |
-| `docs/OPEN_QUESTIONS.md` | Decisions still open, with defaults |
+| API checks (M0) | ~$0.002 |
+| Texas snapshot + nationwide sort + category summaries (M1) | $0.25 |
+| Saved demo answers: 76 briefs, 226 answers (M5) | $0.21 |
 
-## Run it
+## Data
+
+`backend/pipeline.py` turns SAM.gov's public bulk CSV into `notices.json`. What the real file taught us:
+amendments are new rows under the same solicitation number (old versions stay active), so we group them
+and give each solicitation a stable id; only biddable notice types count; two thirds of open notices name
+no place of work, and a contracting office's city is not the place of work. See `docs/ARCHITECTURE.md`.
 
 ```bash
-# app (demo mode needs no keys)
-cd app
-flutter create . --project-name public_purse --platforms android,ios,web
-flutter pub get && flutter test && flutter run
-
-# data pipeline
-cd backend
-pip install -r requirements.txt && python -m pytest -q
-python pipeline.py build --csv ~/Downloads/ContractOpportunitiesFullCSV.csv --state TX --dry-run
+cd backend && pip install -r requirements.txt
+python pipeline.py build --csv ContractOpportunitiesFullCSV.csv --state TX --national --dry-run
+python pipeline.py build --csv ContractOpportunitiesFullCSV.csv --state TX --national --enrich-limit 200 --max-usd 0.60
+cp data/notices.json ../app/assets/notices.json
 ```
 
-The app calls Ember directly with the key you paste into Settings, kept in the device's secure storage.
-There's no server. Don't share builds with a key in them.
+## Checks
 
-Public Purse is an independent tool, not affiliated with SAM.gov or any government agency.
+```bash
+tool/check.sh                      # flutter analyze, flutter test, pytest (one line each; details only on failure)
+node tool/walk.js /tmp/walk        # drives the web build by accessible labels, offline and with corrupted storage too
+node tool/shoot.js /tmp/shots "Pro-Explore=skin=pro&screen=explore&data=demo"   # screenshots for design checks
+```
+
+Tests cover the data contract (both bundled files load and every quote passes the app's own check), the
+matching rules, alerts, self-healing storage, the Ember client (retries, cancel, timeouts, billing), the
+milestone checks (a fabricated quote shows "Check this"; the four Ask Ember cases), and a smoke test that
+opens all 13 screens in both skins with both data sets.
+
+## Repo
+
+| | |
+|---|---|
+| `app/` | Flutter app (Android, iOS, web) |
+| `backend/` | SAM.gov CSV → Ember → `notices.json`; `make_demo.py` for the made-up demo set |
+| `design/` | tokens, mocks and screen pictures for the Pro and Fun skins |
+| `docs/` | product, architecture, design, Ask Ember, build plan, open questions |
+| `tool/` | quiet checks, screenshots, the UX walk |

@@ -105,19 +105,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ],
                   _business(s),
                   const SizedBox(height: 28),
-                  heading('Look'),
-                  const SizedBox(height: 12),
+                  // Fun puts each section's title inside its card.
+                  if (t.isPro) ...[heading('Look'), const SizedBox(height: 12)],
                   _look(s),
                   const SizedBox(height: 28),
                   if (t.isPro) ...[heading('Spend'), const SizedBox(height: 12)],
                   _spend(s),
                   const SizedBox(height: 28),
-                  heading('Keys'),
-                  const SizedBox(height: 12),
+                  if (t.isPro) ...[heading('Keys'), const SizedBox(height: 12)],
                   _keys(s),
                   const SizedBox(height: 28),
-                  heading('Data'),
-                  const SizedBox(height: 12),
+                  if (t.isPro) ...[heading('Data'), const SizedBox(height: 12)],
                   _data(s),
                   const SizedBox(height: 28),
                   Text(kNotAffiliated, style: t.body(13, color: t.muted)),
@@ -316,6 +314,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     Text label(String x) => Text(t.isPro ? x.toUpperCase() : x, style: t.isPro ? t.label() : t.body(16, weight: FontWeight.w700));
     return SkinCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (t.isFun) ...[Text('Keys', style: t.display(24)), const SizedBox(height: 12)],
         label('Meta Model API key'),
         const SizedBox(height: 8),
         TextField(
@@ -353,6 +352,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final snap = s.snapshot;
     return SkinCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (t.isFun) ...[Text('Data', style: t.display(24)), const SizedBox(height: 12)],
         Segmented<DataSource>(
           expand: true,
           options: const [(DataSource.live, 'Texas snapshot'), (DataSource.demo, 'Made-up demo')],

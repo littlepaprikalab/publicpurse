@@ -77,6 +77,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final snap = s.snapshot;
     final edition = (snap.editionName.isEmpty ? 'Texas' : snap.editionName).toUpperCase();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      // Read as one line, not six fragments: "Public Purse, The Morning Bulletin, Texas edition, data from ..."
+      Semantics(
+        container: true,
+        label: 'Public Purse, The Morning Bulletin. ${edition[0]}${edition.substring(1).toLowerCase()} edition, data from ${dateLong(snap.dataDate)}${s.usingDemo ? ', made-up demo data' : ''}.',
+        child: const SizedBox.shrink(),
+      ),
       const SizedBox(height: 12),
       Row(children: [
         Icon(Icons.shopping_basket_outlined, size: 16, color: t.accentDark),
@@ -105,9 +111,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
       const SizedBox(height: 18),
       Text("TODAY'S LEAD", style: t.label(color: t.accentDark)),
       const SizedBox(height: 10),
-      if (fits.isEmpty) _nothingFits(s, today) else ..._lead(s, fits, today),
+      // Sections are separate nodes, so a screen reader can move between them.
+      Semantics(
+        container: true,
+        child: fits.isEmpty ? _nothingFits(s, today) : Column(crossAxisAlignment: CrossAxisAlignment.start, children: _lead(s, fits, today)),
+      ),
       const SizedBox(height: 22),
-      Text('BY THE NUMBERS', style: t.label()),
+      Semantics(header: true, child: Text('BY THE NUMBERS', style: t.label())),
       const SizedBox(height: 6),
       Container(
         decoration: BoxDecoration(border: Border(top: BorderSide(color: t.primary, width: 2), bottom: BorderSide(color: t.line))),
@@ -124,7 +134,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       const SizedBox(height: 20),
       _searchField(),
       const SizedBox(height: 22),
-      _linesTable(s),
+      Semantics(container: true, child: _linesTable(s)),
     ]);
   }
 

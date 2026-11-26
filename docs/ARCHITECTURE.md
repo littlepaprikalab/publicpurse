@@ -48,6 +48,7 @@ Flutter app (no server)
     "agency": "…", "notice_type": "Solicitation", "set_aside": "Women-owned small business (WOSB)",
     "naics": "561720", "city": "San Antonio", "state": "TX", "lat": 29.46, "lon": -98.52,
     "place_note": "office (only when the notice named no place and this is the contracting office)",
+    "place_source": "sam | ember (read from the text, city quote verified) | office",
     "posted": "2026-11-18 (latest version)", "first_posted": "2026-11-10", "amended": true,
     "due": "2026-12-12", "sam_url": "https://sam.gov/opp/…/view",
     "contact_name": "…", "contact_email": "…",
@@ -76,20 +77,23 @@ What the real file taught us (Nov 25 CSV, 73,086 rows):
   from the CSV (rows posted by then and still open then).
 
 `assets/sample_notices.json` is made-up demo data from `backend/make_demo.py` (every notice `"demo": true`),
-in the same shape; demo dates shift forward so they never go stale.
+in the same shape. Demo mode runs frozen on its data date (Nov 25, 2026), so the made-up text, its fields
+and the saved Ember answers in `assets/demo_answers.json` always agree. Real data counts from the real day
+and warns when it's more than 2 days old.
 
 ## What code computes
 
 | View | Rule (tune in code, keep it explainable) |
 |---|---|
-| Good fits for you (the "7") | category in profile AND within radius AND set-aside is open or one you hold AND days left ≥ 7 |
+| Good fits for you (the "7") | category in profile AND within radius of the **place of work** (a contracting office's city doesn't count) AND set-aside is open or one you hold AND days left ≥ 7 (or no deadline yet) |
+| Nothing fits | the single change that adds the most fits: a bigger radius, or a line of work in the same group as yours |
 | Newcomer-friendly shelf | `newcomer_friendly ≥ 4` and no clearance |
 | Due within 14 days | `due − today ≤ 14` |
 | Sweet spot | x = days left (cap 50), y = newcomer score, dot size = scale bucket; sweet spot = days ≥ 14 and score ≥ 4 |
 | Top 3 picks | in the sweet spot, sorted by score, then distance, then days left |
 | Near you | distance from the profile city to the notice city, using an offline Census gazetteer lookup (city, state → lat/long) |
 | Due when | count by week from today; week 1 is "too soon to prep" |
-| Across US / Where | count by state, 5 bins (under 10, 10–24, 25–49, 50–79, 80+) |
+| Across US / Where | count by state, 5 bins (under 10, 10–24, 25–49, 50–79, 80+) when the busiest state has 80+; smaller data gets proportional bins so differences still show, and the legend prints the real ranges |
 | Weekly change | this snapshot vs. the one 7 days earlier, per category |
 | Alerts | diff today's snapshot against the last one the app saw: new matches; same id with a later modified date = amended |
 | Spend | sum of `usage` from each Ember reply × list prices |

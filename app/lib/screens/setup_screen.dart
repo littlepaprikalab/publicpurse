@@ -230,12 +230,11 @@ class _SetupScreenState extends State<SetupScreen> {
             decoration: BoxDecoration(color: t.surface, border: Border(top: BorderSide(color: t.line))),
             padding: EdgeInsets.fromLTRB(20, 12, 20, 12 + bottom),
             child: Row(children: [
-              if (!widget.editing) SkinButton(label: 'Skip, just browse', kind: ButtonKind.quiet, onPressed: () => _finish(skip: true)),
-              const Spacer(),
-              Flexible(
-                flex: 4,
-                child: SkinButton(label: widget.editing ? 'Save' : 'Show my opportunities', onPressed: _finish, height: 52),
-              ),
+              if (!widget.editing) ...[
+                SkinButton(label: 'Skip, just browse', kind: ButtonKind.quiet, onPressed: () => _finish(skip: true)),
+                const SizedBox(width: 16),
+              ],
+              Expanded(child: SkinButton(label: widget.editing ? 'Save' : 'Show my opportunities', onPressed: _finish, height: 52)),
             ]),
           )
         : Padding(
