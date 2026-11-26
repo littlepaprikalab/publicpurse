@@ -2,6 +2,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/semantics.dart' show SemanticsData, SemanticsNode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -324,6 +325,52 @@ void main() {
         await settle(tester);
         expect(find.textContaining('The notice goes on'), findsOneWidget);
         expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
+  group('Notice: screen reader', () {
+    /// Every node a screen reader can reach, in tree order.
+    List<SemanticsData> nodes(WidgetTester tester) {
+      final out = <SemanticsData>[];
+      void visit(SemanticsNode n) {
+        out.add(n.getSemanticsData());
+        n.visitChildren((c) {
+          visit(c);
+          return true;
+        });
+      }
+
+      visit(tester.binding.renderViews.first.owner!.semanticsOwner!.rootSemanticsNode!);
+      return out;
+    }
+
+    const headers = {
+      Skin.pro: ['Nightly cleaning of a 42,000 sq ft federal office', 'At a glance', "What Ember marked\nin the notice's own words",
+        'Past awards like this', 'MOST RECENT', 'Also in the file'],
+      Skin.fun: ['Nightly cleaning of a 42,000 sq ft federal office', "Receipts from Ember\nin the notice's own words",
+        'Who won before', 'Most recent', 'More details'],
+    };
+
+    for (final skin in Skin.values) {
+      testWidgets('${skin.name}: one stop per part, and only section titles are headings', (tester) async {
+        tester.view.physicalSize = const Size(1170, 15000);
+        final sem = tester.ensureSemantics();
+        final s = (await tester.runAsync(() => makeState(fakeEmber(reply: (_, _) => {}))))!;
+        await tester.pumpWidget(host(s, NoticeScreen(notice: s.byId('demo-01')!), skin: skin));
+        await settle(tester);
+        final all = nodes(tester);
+        expect([for (final d in all) if (d.flagsCollection.isHeader) d.label], headers[skin],
+            reason: 'a heading flag on a merged block made the whole screen read as one heading');
+        expect(all.where((d) => d.label.contains('Response due') && d.label.contains('Past awards')), isEmpty);
+        expect(all.where((d) => d.label.contains('As posted') && d.label.contains('CASE FILE')), isEmpty);
+        // At a glance: one stop per fact.
+        expect(all.where((d) => d.label == (skin == Skin.pro ? 'Time left 17 days' : 'Clearance: None needed')), hasLength(1));
+        // Also in the file: the name and its value in one stop, the value still selectable.
+        final agency = all.where((d) => d.label == 'Agency').single;
+        expect(agency.value, 'Federal office building');
+        expect(agency.flagsCollection.isReadOnly, isTrue);
+        sem.dispose();
       });
     }
   });

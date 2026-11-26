@@ -85,6 +85,11 @@ Every chart needs a `Semantics` label that states the numbers ("Deadlines by wee
   `HandNote` (Pro), `TabBar` (Pro: bottom bar with top indicator; Fun: floating pill).
 - Screens share logic and switch only the presentation by skin, through a few `if (skin == Skin.fun)` branches
   or two small widget variants per screen. Don't fork whole screens.
+- Screen readers: Flutter merges every line inside one list item into a single stop, and a
+  `Semantics(header: true)` without `container: true` flags that whole stop as a heading. Wrap a long block
+  in `Semantics(container: true, explicitChildNodes: true)` so each line, card and row is its own stop (the
+  Notice screen does this for its header and its body); mark section titles `Semantics(header: true)`; use
+  `MergeSemantics` for a label and its value ("Agency", then the agency). Check with a semantics test.
 
 ## Copy voice
 

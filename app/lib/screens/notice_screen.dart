@@ -99,9 +99,11 @@ class _NoticeScreenState extends State<NoticeScreen> {
       backgroundColor: t.bg,
       body: ListView(
         padding: EdgeInsets.only(bottom: 120 + MediaQuery.paddingOf(context).bottom),
+        // Each part is its own screen-reader stop; without this Flutter merges every line of the
+        // header, then of the body, into two long stops that read as headings.
         children: [
-          if (t.isPro) _proHeader(s, n) else _funHeader(s, n),
-          MaxWidth(
+          _parts(t.isPro ? _proHeader(s, n) : _funHeader(s, n)),
+          _parts(MaxWidth(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -116,12 +118,15 @@ class _NoticeScreenState extends State<NoticeScreen> {
                 ..._more(s, n),
               ]),
             ),
-          ),
+          )),
         ],
       ),
       bottomNavigationBar: _actions(s, n),
     );
   }
+
+  /// Keeps the lines below from merging into one stop for a screen reader.
+  static Widget _parts(Widget child) => Semantics(container: true, explicitChildNodes: true, child: child);
 
   // ---------------------------------------------------------------- headers
 
@@ -298,7 +303,7 @@ class _NoticeScreenState extends State<NoticeScreen> {
     }
 
     return [
-      Text('At a glance', style: t.display(22)),
+      Semantics(header: true, child: Text('At a glance', style: t.display(22))),
       const SizedBox(height: 12),
       Container(
         decoration: BoxDecoration(color: t.surface, border: Border.all(color: t.formLine)),
@@ -566,19 +571,22 @@ class _NoticeScreenState extends State<NoticeScreen> {
     ];
     if (rows.isEmpty) return const [];
     return [
-      Text(t.isPro ? 'Also in the file' : 'More details', style: t.display(t.isPro ? 20 : 22)),
+      Semantics(header: true, child: Text(t.isPro ? 'Also in the file' : 'More details', style: t.display(t.isPro ? 20 : 22))),
       const SizedBox(height: 10),
       SkinCard(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         child: Column(children: [
           for (final (i, r) in rows.indexed) ...[
             if (i > 0) Container(height: 1, color: t.isPro ? t.line : t.ink.withValues(alpha: 0.15)),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                SizedBox(width: 130, child: Text(r.$1, style: t.body(13, weight: FontWeight.w600, color: t.muted))),
-                Expanded(child: SelectableText(r.$2, style: t.body(14))),
-              ]),
+            // One stop per row: "Agency", then its value (still selectable, to copy an email).
+            MergeSemantics(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  SizedBox(width: 130, child: Text(r.$1, style: t.body(13, weight: FontWeight.w600, color: t.muted))),
+                  Expanded(child: SelectableText(r.$2, style: t.body(14))),
+                ]),
+              ),
             ),
           ],
         ]),
