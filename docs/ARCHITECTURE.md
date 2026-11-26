@@ -12,15 +12,25 @@ backend/pipeline.py  (runs on a laptop)
   2. Ember: sort titles into ~40 plain-English categories (batches of 100, cached by hash)
   3. Ember: enrich a chosen slice (summary, scale, city, barriers, clearance, newcomer score, quotes)
   4. code:  verify every quote against the notice text; drop the ones that aren't there
-  5. Ember: one summary per category (one-liner, themes)          ← to build (M1)
-  6. write data/notices.json (+ ledger with the exact spend)
+  5. Ember: one summary per category (one-liner, themes; code counts)
+  6. code:  past awards (--awards, or the `awards` subcommand): for each trade (NAICS) and state the notices
+            have, plus each trade nationwide, USAspending.gov contract awards (public, no key) and the CSV's
+            own SAM.gov award notices; ranges and possible incumbents computed in code, no Ember
+  7. write data/notices.json (+ ledger with the exact spend)
         │
         ▼  bundled into the app as assets/notices.json for the demo; optionally a URL set in Settings
         │
 Flutter app (no server)
   - computes every view from notices.json: counts, shelves, sweet spot, distances, week bins, tile map
   - Ember on user actions only: search → filters, Get bid brief, Ask Ember, officer question
-  - optional SAM.gov API key: fetches the full description and up to 4 attachments at brief / ask time
+  - attachments at brief or ask time: up to 4 public files from SAM.gov's own listing, no key (phones only;
+    browsers are blocked by CORS), with the official API and the user's SAM.gov key as the fallback. Newest
+    first (amendments), PDFs and text only (Word/Excel aren't downloaded or counted against the 4). Downloaded
+    once per notice per session and shared by Brief and Ask; Cancel stops the wait at once and the download
+    finishes in the background for next time. Ask sends the notice and files first and the question last, so
+    follow-ups hit the prompt cache (measured: $0.0058 first question, $0.0006 the next); because the files
+    go with every question, Ask sends PDFs up to 6 MB (the brief reads up to 20 MB) and clips text like Brief.
+    Before the files are known, the brief button shows the most it could cost ("up to 4¢")
   - keys in flutter_secure_storage; profile, saved notices, ask history, spend ledger in local storage
 ```
 
@@ -28,46 +38,108 @@ Flutter app (no server)
 
 ```json
 {
-  "generated_at": "2026-11-25T08:00:00+00:00",
-  "source": "SAM.gov Contract Opportunities, 2,271 open notices",
-  "cost_usd": 0.84,
-  "counts": {"rows": 70000, "open": 2271, "enriched": 400},
-  "categories": [{"name": "Custodial", "group": "Building services", "one_liner": "Mostly nightly office cleaning; 14 close this week", "themes": [["Office and building cleaning", 52]]}],
+  "generated_at": "2026-11-25T23:30:00+00:00",
+  "data_date": "2026-11-25",
+  "edition": {"state": "TX", "name": "Texas"},
+  "source": "SAM.gov Contract Opportunities, 10,226 open solicitations",
+  "cost_usd": 0.23,
+  "counts": {"rows": 73086, "open": 10226, "home": 163, "enriched": 160, "placed": 161},
+  "week_ago_date": "2026-11-18",
+  "national": {"total": 10226, "place_stated": 2853},
+  "categories": [{"name": "Custodial", "group": "Building services", "open": 9, "week_ago": 8, "naics": "561720",
+                  "one_liner": "Cleaning and facilities support for government sites",
+                  "themes": [["Janitorial services", 5]], "national": 63, "states": {"TX": 9, "VT": 2}}],
   "notices": [{
-    "id": "SAM notice id",
+    "id": "s-1a2b3c4d5e6f (stable across amendments)",
+    "notice_id": "latest SAM.gov NoticeId", "sol_number": "W9126G27Q0011",
     "title": "S--JANITORIAL SVCS FED OFC BLDG SAN ANTONIO",
     "summary": "Nightly cleaning of a 42,000 sq ft federal office",
     "category": "Custodial",
     "agency": "…", "notice_type": "Solicitation", "set_aside": "Women-owned small business (WOSB)",
-    "naics": "561720", "city": "San Antonio", "state": "TX",
-    "posted": "2026-11-18", "due": "2026-12-12", "sam_url": "https://sam.gov/opp/…/view",
-    "enriched": true,
-    "work_type": "service", "scale": "42,000 sq ft, 1 site, 12 months",
+    "naics": "561720", "city": "San Antonio", "state": "TX", "lat": 29.46, "lon": -98.52,
+    "place_note": "office (only when the notice named no place and this is the contracting office)",
+    "place_source": "sam | ember (read from the text, city quote verified) | office",
+    "posted": "2026-11-18 (latest version)", "first_posted": "2026-11-10", "amended": true,
+    "due": "2026-12-12", "sam_url": "https://sam.gov/opp/…/view",
+    "contact_name": "…", "contact_email": "…",
+    "enriched": true, "work_type": "service",
+    "scale": "42,000 sq ft, 1 site, 12 months", "value": "$250,000 per year", "value_usd": 250000,
     "needs_clearance": false, "barriers": ["Mandatory site visit"], "newcomer_friendly": 4,
-    "description": "full text when available (needed for quote checks and Ember's markup)",
+    "site_visit": "2026-12-03", "questions_due": "2026-12-01",
+    "description": "the first 6,000 characters: exactly the text Ember read, so the app can re-check quotes",
     "evidence": [{"field": "scale", "quote": "approximately 42,000 square feet"}],
     "unverified": ["city"]
   }]
 }
 ```
 
-The prototype writes everything except `categories[]` and `description`. Adding them is part of M1.
-`assets/sample_notices.json` (12 made-up notices, `"demo": true`) uses the same shape; demo dates shift
-forward so they never go stale.
+What the real file taught us (Nov 25 CSV, 73,086 rows):
+- **Amendments are new rows** with a new NoticeId under the same Sol#, and old versions stay Active. The
+  pipeline groups by agency + Sol#, keeps the latest version, drops the group if the latest is an award,
+  and gives it a stable `id`. Without this, counts were inflated about 2x.
+- Only biddable types count as open (no Award Notice, Justification, surplus sales). A notice with no deadline
+  counts only if posted in the last 60 days.
+- Two thirds of open notices name no place of performance. Across US counts only those that do
+  (`national.place_stated`); home-state notices placed only by their office are marked `place_note: "office"`.
+- `value`, `site_visit` and `questions_due` are kept only when their quote checks out.
+- `categories[].one_liner` is Ember's words with no numbers; theme counts and every other number are code.
+- `week_ago` comes from `data/history/` when a snapshot from 7 days earlier exists, else it's rebuilt
+  from the CSV (rows posted by then and still open then).
+- `awards` (optional): `by_state["561720|TX"]` and `national["561720"]`, each `{count, per_year: [p25, median, p75]
+  | null, per_year_n, months_median, recent: [...], partial?}` (nationwide has no `recent`). Keyed by each
+  notice's own state, so any edition works. A notice may carry `incumbent`: a running contract that may be
+  the one it replaces. A broken `awards` block only loses the awards.
+
+### Past awards (`backend/awards.py`)
+- USAspending `POST /api/v2/search/spending_by_award/` and `/spending_by_award_count/` (verified Nov 26, 2026:
+  no key, CORS open). Contracts only (types A–D), place of performance = the state (or the US), last 3 years,
+  the 200 most recent plus the full count. NAICS filters take 2, 4 or 6 digits: a 5-digit code uses its
+  4-digit parent; 3-digit codes are skipped. Only U.S. states are looked up (a foreign place of work has
+  none). Lookups are cached in `data/awards_cache.json` by trade and state, reused for a week, and dropped
+  after 30 days unrefreshed, so a daily run refetches nothing new and the file doesn't grow forever.
+  After 5 failed lookups in a row the run stops calling USAspending and uses what's cached (marked partial).
+  The Texas file needs 91 + 91 lookups, about 4 minutes the first time and seconds after; a national edition
+  (1,739 trade+state pairs and 448 codes in the Nov 25 CSV) about 50 minutes the first time, then weekly.
+  `build --awards` writes the Ember-built notices.json first, so a slow or offline USAspending never holds
+  back (or loses) the paid part.
+- "Award Amount" is what's been paid so far (0 for a new order); "Base and All Options Value" is the full
+  value with options when reported. A year's worth = the full value (else paid so far) × 12 / months; under
+  3 months says little and is left out. Ranges need 3+ awards; too few in a state falls back to nationwide.
+- SAM.gov award notices fill USAspending's lag (defense awards appear ~90 days late). They count only in
+  their place of work's state (never the office's), are matched to USAspending by award number, and only
+  ones newer than the oldest record fetched are added, so nothing counts twice. "Multiple" awards are skipped.
+  Most award notices (10,582 of 11,506 in the Nov 25 CSV) name no place of work, so in practice they fill
+  the nationwide numbers more than a state's.
+- Possible incumbent: same department (for Defense, the same sub-agency: Army ~ Army, since all of Defense
+  matches too much), within 30 miles (award zip → Census ZCTA), a 6+ month contract still running or ended
+  in the last 90 days, and its description shares two work words with the notice's own title (not Ember's
+  summary), or one trade word like "janitorial" ~ "custodial"; the notice's city name doesn't count. On the
+  Nov 25 Texas file: 11 of 162. It's a lead, so the app shows the contract's own description and a link, and
+  says "ended" when the contract has.
+
+`assets/sample_notices.json` is made-up demo data from `backend/make_demo.py` (every notice `"demo": true`),
+in the same shape. Demo mode runs frozen on its data date (Nov 25, 2026), so the made-up text, its fields
+and the saved Ember answers in `assets/demo_answers.json` always agree. Real data counts from the real day
+and warns when it's more than 2 days old.
 
 ## What code computes
 
 | View | Rule (tune in code, keep it explainable) |
 |---|---|
-| Good fits for you (the "7") | category in profile AND within radius AND set-aside is open or one you hold AND days left ≥ 7 |
+| Good fits for you (the "7") | category in profile AND within radius of the **place of work** (a contracting office's city doesn't count) AND set-aside is open or one you hold AND days left ≥ 7 (or no deadline yet) |
+| Nothing fits | the single change that adds the most fits: a bigger radius, or a line of work in the same group as yours |
 | Newcomer-friendly shelf | `newcomer_friendly ≥ 4` and no clearance |
 | Due within 14 days | `due − today ≤ 14` |
 | Sweet spot | x = days left (cap 50), y = newcomer score, dot size = scale bucket; sweet spot = days ≥ 14 and score ≥ 4 |
 | Top 3 picks | in the sweet spot, sorted by score, then distance, then days left |
-| Near you | distance from the profile city to the notice city, using an offline Census gazetteer lookup (city, state → lat/long) |
+| Near you | distance from the profile city to the notice city, using an offline Census gazetteer lookup (city, state → lat/long) for every U.S. place (`assets/places.json`, about 32,150 entries, 1.1 MB, parsed off the UI thread alongside the data). Strict: a city counts only with its state, picked from the suggestions or typed with it ("Dayton, OH", "Dayton Ohio"); a name alone is never filled in, even in the data's state or when only one state has it, and the app asks for the state ("Springfield" is in 22 states; "Kalamazoo" needs its state: pick "Kalamazoo, MI"). Any common way of writing the state works ("Dayton, OH", "Dayton, Ohio", "Dayton Ohio", "Washington, D.C.", "…, USA"); accents and apostrophes fold ("Canon City" = "Cañon City", "OFallon" = "O'Fallon"); a Census name with another in parentheses keeps both ("Paso Robles"), and Boise and Barrow are aliases; Puerto Rico counts as a state. Set up's Finish waits for the city and stays put with the note (scrolled into view, focused, read out) whenever a typed city isn't on the map: a known name without its state, or a name the list doesn't have (pick the nearest listed town, or leave the city blank). A city with no position would fail every radius check, so it never saves. A saved city with its state but no position is placed once the table loads. Prompts to Ember carry the location only when it's on the map, plus the distance to the notice computed by code. Consolidated city-counties keep the city's name (Nashville, Louisville, Indianapolis, Honolulu, Lexington, Athens, Augusta) |
+| Explore: your area | the line under the lead count is the business's city and radius (the profile, same as Set up); changing it saves and good fits recount from it |
+| Search: where | only the where bar: a city with its state (picked from the national city table) and 25 / 50 / 100 mi or any distance. The search box reads the work only (what, clearance, newcomer, deadline): no city, state or "near me" is read from the words, by keywords or by Ember (its prompt says to ignore places, and code drops any it names). The bar starts at the business's city, any distance, closest first by 25 / 50 / 100 / 200 mi bands. Within a radius: place of work only (an office's city doesn't count), sorted by best fit, with counts and one-tap links for those farther out and those that don't say where. Near you's "Around <city>" uses the same picker |
 | Due when | count by week from today; week 1 is "too soon to prep" |
-| Across US / Where | count by state, 5 bins (under 10, 10–24, 25–49, 50–79, 80+) |
+| Across US / Where | count by state, 5 bins (under 10, 10–24, 25–49, 50–79, 80+) when the busiest state has 80+; smaller data gets proportional bins so differences still show, and the legend prints the real ranges |
 | Weekly change | this snapshot vs. the one 7 days earlier, per category |
+| Past awards like this | from the pipeline's `awards` block: count in the notice's state since the start date, middle half and median of a year's worth (state, else nationwide), typical length, 5 most recent with links; never a suggested price |
+| Possible incumbent (Notice, Brief risk) | the notice's `incumbent` (rule above), shown as "similar work running nearby" |
 | Alerts | diff today's snapshot against the last one the app saw: new matches; same id with a later modified date = amended |
 | Spend | sum of `usage` from each Ember reply × list prices |
 
@@ -77,8 +149,8 @@ forward so they never go stale.
 |---|---|---|---|
 | Sort titles | `pipeline.py sort_titles` | `SORT_SYSTEM` | `{"labels":[{"i":0,"category":"…"}]}` |
 | Enrich | `pipeline.py enrich` | `ENRICH_SYSTEM` | fields + `evidence[]` |
-| Category summary | to build | see BUILD_PLAN M1 | `{"one_liner","themes":[[name,count]]}`; counts filled in by code |
-| Search → filters | `query_service.dart` | `kQuerySystem` | filter JSON; keyword fallback if Ember fails |
+| Category summary | `pipeline.py summarize_categories` | `SUMMARY_SYSTEM` | `{"one_liner","themes":[{name, items:[i]}]}`; code counts the items |
+| Search → filters | `query_service.dart` | `kQuerySystem` | filter JSON about the work (never a place); keyword fallback if Ember fails |
 | Bid brief | `brief_service.dart` | `kBriefSystem` | verdict, items with quotes, risks, next steps |
 | Ask Ember | to build | `docs/ASK_EMBER.md` | status, answer, quotes, follow-ups |
 | Officer question | to build | "Draft 2–3 polite sentences asking the contracting officer: {question}. Cite the section if known." | text |

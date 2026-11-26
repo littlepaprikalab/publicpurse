@@ -31,19 +31,39 @@ The backend tests pass. **The Flutter code has never been compiled**; expect to 
 
 ## Commands
 
+Cloud sessions run `.claude/hooks/session-start.sh`, which installs Flutter 3.50.1 (pinned) in
+`/opt/flutter-sdk/flutter`, the app's Dart packages and the backend's Python packages, and skips any step
+that is already done. Locally, install Flutter 3.47 or newer yourself.
+
 ```bash
-# app, first time only: adds android/ios/web folders, keeps lib/ test/ pubspec.yaml
-cd app && flutter create . --project-name public_purse --platforms android,ios,web
-flutter pub get
-flutter analyze
-flutter test
+tool/check.sh            # analyze + flutter test + pytest; prints one line per step, details only on failure
+tool/check.sh test       # or: analyze | test | py
+node tool/walk.js OUT    # after `flutter build web --no-web-resources-cdn`: the main flow by accessible labels
+node tool/shoot.js OUT "Pro-Explore=skin=pro&screen=explore&data=demo"   # screenshots via debug links
+
+# app
+cd app && flutter pub get
 flutter run                      # demo mode works with no keys
+flutter build web                # web: Ember works (CORS allowed); SAM.gov attachments don't
 
 # backend
 cd backend && pip install -r requirements.txt
-python -m pytest -q
 python pipeline.py build --csv PATH/ContractOpportunitiesFullCSV.csv --state TX --dry-run   # free cost estimate
+python probe_ember.py            # re-checks the API facts below, < $0.001
+python pipeline.py awards --csv PATH/ContractOpportunitiesFullCSV.csv   # past awards into data/notices.json (free, ~4 min for TX)
+python pipeline.py places        # every U.S. place -> app/assets/places.json (the business's city, offline)
+python make_demo.py              # rebuilds the made-up demo set (app/assets/sample_notices.json)
+cd ../app && dart run tool/make_saved_answers.dart --max-usd 0.6   # saved briefs/answers for demo mode (real calls)
 ```
+
+Debug links (web): `?skin=fun&screen=category&cat=Custodial&view=near&data=demo` opens any screen
+(`setup explore browse category notice brief ask askofficer where saved settings`, and `search&q=easy+cleaning`). Link runs never
+write to the device and never load the keys.
+
+**Keep test output short.** Use `tool/check.sh`, or `flutter test -r failures-only` and `pytest -q`. Tests
+must not print: no `print()` / `debugPrint()` in tests, and assert on values instead of dumping them.
+Material is imported through `app/lib/ui.dart` only (Flutter 3.47 deprecated `package:flutter/material.dart`;
+see the note in that file).
 
 ## Rules that matter
 
@@ -70,14 +90,28 @@ python pipeline.py build --csv PATH/ContractOpportunitiesFullCSV.csv --state TX 
 9. **Not advice.** The brief and answers end with "You decide, price and submit." No legal or pricing
    advice beyond what the notice says.
 
-## Unverified assumptions (check before relying on them)
+## Meta Model API: verified Nov 25, 2026 (`backend/probe_ember.py`)
 
-- Meta Model API: OpenAI-compatible `POST {base}/chat/completions`, base `https://api.meta.ai/v1`,
-  model `muse-ember-1.0`, JSON output, PDF file parts, prompt caching, pricing $0.10 / $0.004 cached /
-  $0.50 per million tokens. Keep every API detail inside `EmberClient` (Dart) and `ember.py` (Python)
-  so a correction is a one-file change.
+- OpenAI-compatible `POST {base}/chat/completions`, base `https://api.meta.ai/v1`, model `muse-ember-1.0`,
+  Bearer key. Errors are `{"error": {"code", "message", ...}}`; a bad key is 401 `invalid_api_key`.
+- **Ember is a reasoning model.** Reasoning tokens count against `max_tokens` and are billed as output.
+  Too small a budget returns empty content with `finish_reason: "length"`. Always send `reasoning_effort`
+  (`minimal | low | medium | high | xhigh | max`; `none` is rejected) and leave room in `max_tokens`.
+- `response_format: {"type": "json_object"}` works. PDF file parts work (~2,500 input tokens for a tiny PDF).
+- Prompt caching works with `prompt_cache_key` (2,164 of 2,271 tokens cached on a repeat).
+- CORS: `api.meta.ai` allows any origin, so web builds can call Ember. `api.sam.gov` does not.
+- Still assumed: prices $0.10 / $0.004 cached / $0.50 per million tokens, and rate limits.
+  Keep every API detail inside `EmberClient` (Dart) and `ember.py` (Python).
+- SAM.gov attachments need no key (verified Nov 26): the website's own endpoints list a notice's files
+  (`sam.gov/api/prod/opps/v3/opportunities/{noticeId}/resources`; no `_embedded` = no files; unknown id = 400)
+  and download them (`.../opportunities/resources/files/{resourceId}/download`, a redirect to S3). They're
+  undocumented and send no CORS header, so `SamPublic` is tried first on phones only, with the official API
+  (user's key) as the fallback. Keep all of it in `sam_client.dart`.
 - SAM.gov public API keys have a low daily request limit. Treat attachment fetches as scarce.
-- Web builds may be blocked by CORS on `api.meta.ai` and `api.sam.gov`. If so, web runs in demo mode only.
+- USAspending.gov (verified Nov 26): `POST https://api.usaspending.gov/api/v2/search/spending_by_award/` and
+  `.../spending_by_award_count/`, no key, CORS open. The sort field must be in `fields`; "Awarding Office" breaks
+  the request; NAICS filters take 2, 4 or 6 digits only; "Award Amount" can be 0 for a new order. Keep it in
+  `backend/awards.py`. Past awards are facts for the user to read, never a price suggestion.
 
 ## Definition of done (every milestone)
 

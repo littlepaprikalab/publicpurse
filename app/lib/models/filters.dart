@@ -1,3 +1,4 @@
+import 'geo.dart';
 import 'notice.dart';
 
 const Object _keep = Object();
@@ -12,20 +13,21 @@ extension SortModeLabel on SortMode {
       };
 }
 
-/// What the user (or Ember, from their words) wants to see.
+/// What the user (or Ember, from their words) wants to see: the work, never the
+/// place. Where comes only from the where control (a city with its state).
 class Filters {
   const Filters({
     this.category,
-    this.state,
     this.stage,
     this.noClearance = false,
     this.newcomerMin = 0,
     this.dueWithinDays = 0,
     this.near,
+    this.nearLat,
+    this.nearLon,
   });
 
   final String? category;
-  final String? state;
 
   /// Notice type, e.g. "Sources sought".
   final String? stage;
@@ -37,46 +39,42 @@ class Filters {
   /// 0 means any deadline.
   final int dueWithinDays;
 
-  /// Lowercase city name to rank first.
+  /// The picked place to rank by distance from ("San Antonio, TX"). Set by code
+  /// from the where control, never read from the search's words.
   final String? near;
+  final double? nearLat;
+  final double? nearLon;
+
+  bool get nearPlaced => nearLat != null && nearLon != null;
 
   static const Filters none = Filters();
 
-  bool get isEmpty =>
-      category == null &&
-      state == null &&
-      stage == null &&
-      !noClearance &&
-      newcomerMin == 0 &&
-      dueWithinDays == 0 &&
-      (near ?? '').isEmpty;
+  bool get isEmpty => category == null && stage == null && !noClearance && newcomerMin == 0 && dueWithinDays == 0;
 
   Filters copyWith({
     Object? category = _keep,
-    Object? state = _keep,
     Object? stage = _keep,
     bool? noClearance,
     int? newcomerMin,
     int? dueWithinDays,
     Object? near = _keep,
+    Object? nearLat = _keep,
+    Object? nearLon = _keep,
   }) {
     return Filters(
       category: identical(category, _keep) ? this.category : category as String?,
-      state: identical(state, _keep) ? this.state : state as String?,
       stage: identical(stage, _keep) ? this.stage : stage as String?,
       noClearance: noClearance ?? this.noClearance,
       newcomerMin: newcomerMin ?? this.newcomerMin,
       dueWithinDays: dueWithinDays ?? this.dueWithinDays,
       near: identical(near, _keep) ? this.near : near as String?,
+      nearLat: identical(nearLat, _keep) ? this.nearLat : nearLat as double?,
+      nearLon: identical(nearLon, _keep) ? this.nearLon : nearLon as double?,
     );
   }
 
-  /// [ignorePlace] skips category and state, for counting where work is.
-  bool matches(Notice n, {bool ignorePlace = false, DateTime? now}) {
-    if (!ignorePlace) {
-      if (category != null && n.category != category) return false;
-      if (state != null && n.state != state) return false;
-    }
+  bool matches(Notice n, {DateTime? now}) {
+    if (category != null && n.category != category) return false;
     if (stage != null && n.noticeType.toLowerCase() != stage!.toLowerCase()) return false;
     if (noClearance && n.needsClearance) return false;
     if (newcomerMin > 0 && n.newcomerFriendly < newcomerMin) return false;
@@ -84,18 +82,15 @@ class Filters {
       final due = n.due;
       if (due == null) return false;
       final today = now ?? DateTime.now();
-      final days = due.difference(DateTime(today.year, today.month, today.day)).inDays;
+      final days = daysBetween(today, due);
       if (days < 0 || days > dueWithinDays) return false;
     }
     return true;
   }
 
-  /// Builds filters from Ember's JSON, keeping only values the data has.
-  factory Filters.fromJson(
-    Map<String, dynamic> j, {
-    List<String> categories = const [],
-    List<String> states = const [],
-  }) {
+  /// Builds filters from Ember's JSON, keeping only values the data has. Any place
+  /// or state Ember names is ignored: where is the where control's job.
+  factory Filters.fromJson(Map<String, dynamic> j, {List<String> categories = const []}) {
     String? pick(Object? v, List<String> allowed) {
       if (v is! String || v.trim().isEmpty) return null;
       final t = v.trim();
@@ -107,34 +102,39 @@ class Filters {
     }
 
     int n(Object? v, int max) => v is num ? v.toInt().clamp(0, max).toInt() : 0;
-    final near = j['near'];
     return Filters(
       category: pick(j['category'], categories),
-      state: pick(j['state'], states),
       stage: pick(j['stage'], const []),
       noClearance: j['needs_clearance'] == false,
       newcomerMin: n(j['newcomer_min'], 5),
       dueWithinDays: n(j['due_within_days'], 365),
-      near: near is String && near.trim().isNotEmpty ? near.trim().toLowerCase() : null,
     );
   }
 
   Map<String, dynamic> toJson() => {
         if (category != null) 'category': category,
-        if (state != null) 'state': state,
         if (stage != null) 'stage': stage,
-        if ((near ?? '').isNotEmpty) 'near': near,
         if (noClearance) 'needs_clearance': false,
         if (newcomerMin > 0) 'newcomer_min': newcomerMin,
         if (dueWithinDays > 0) 'due_within_days': dueWithinDays,
       };
 }
 
+/// Miles bands from the picked place: closest band first, then best fit inside it.
+const kNearBands = [25, 50, 100, 200];
+
 /// Sorts a copy of [list].
 List<Notice> sortNotices(List<Notice> list, Filters f, SortMode mode) {
   final out = List<Notice>.of(list);
-  final near = (f.near ?? '').toLowerCase();
-  int nearScore(Notice n) => near.isNotEmpty && n.city.toLowerCase().contains(near) ? 1 : 0;
+  // With a picked place, rank by distance band (the place of work only; an office's
+  // city doesn't count). Notices that don't say where come last.
+  int nearScore(Notice n) {
+    if (!f.nearPlaced || n.lat == null || n.lon == null || n.placeNote == 'office') return 0;
+    final mi = milesBetween(f.nearLat!, f.nearLon!, n.lat!, n.lon!);
+    final band = kNearBands.indexWhere((b) => mi <= b);
+    return band < 0 ? 1 : kNearBands.length + 1 - band;
+  }
+
   int byDue(Notice a, Notice b) {
     final da = a.due, db = b.due;
     if (da == null && db == null) return 0;

@@ -12,9 +12,10 @@ import 'package:public_purse/services/keyword_parser.dart';
 import 'package:public_purse/services/quote_check.dart';
 
 void main() {
-  final notices = parseNoticesFile(File('assets/sample_notices.json').readAsStringSync());
+  // The 12 hand-written demo notices; make_demo.py adds generated ones after them.
+  final hand = {for (var i = 1; i <= 12; i++) 'demo-${i.toString().padLeft(2, '0')}'};
+  final notices = parseNoticesFile(File('assets/sample_notices.json').readAsStringSync()).where((n) => hand.contains(n.id)).toList();
   final categories = notices.map((n) => n.category).toSet().toList();
-  final states = notices.map((n) => n.state).toSet().toList();
 
   test('demo file loads and every evidence quote is in its description', () {
     expect(notices.length, 12);
@@ -25,27 +26,27 @@ void main() {
     }
   });
 
-  test('keyword parser handles the example searches', () {
+  test('keyword parser reads the work, never the place', () {
     const p = KeywordParser();
-    final f = p.parse('cleaning near San Antonio, no clearance', categories: categories, states: states);
-    expect(f.category, 'Custodial');
-    expect(f.state, 'TX');
-    expect(f.near, 'san antonio');
-    expect(f.noClearance, isTrue);
+    final f = p.parse('cleaning near San Antonio, TX, no clearance', categories: categories);
+    expect((f.category, f.noClearance, f.near, f.nearPlaced), ('Custodial', true, null, false));
 
-    final easy = p.parse('easy wins in Texas', categories: categories, states: states);
-    expect(easy.newcomerMin, 4);
-    expect(easy.state, 'TX');
+    final easy = p.parse('easy wins in Texas', categories: categories);
+    expect((easy.newcomerMin, easy.near), (4, null));
 
-    final hvac = p.parse('HVAC in Oklahoma', categories: categories, states: states);
-    expect(hvac.category, 'HVAC repair');
-    expect(hvac.state, 'OK');
+    final hvac = p.parse('HVAC in Oklahoma', categories: categories);
+    expect((hvac.category, hvac.near), ('HVAC repair', null));
   });
 
-  test('filters and best-fit sort put nearby, easy work first', () {
-    const f = Filters(category: 'Custodial', state: 'TX', noClearance: true, near: 'san antonio');
+  test('filters and best-fit sort put easy work first, then the soonest due', () {
+    const f = Filters(category: 'Custodial', noClearance: true);
     final r = sortNotices(notices.where((n) => f.matches(n)).toList(), f, SortMode.bestFit);
-    expect(r.map((n) => n.id), ['demo-04', 'demo-01', 'demo-02', 'demo-05']);
+    for (var i = 1; i < r.length; i++) {
+      final a = r[i - 1], b = r[i];
+      expect(a.newcomerFriendly >= b.newcomerFriendly, isTrue, reason: '${a.id} before ${b.id}');
+      if (a.newcomerFriendly == b.newcomerFriendly && a.due != null && b.due != null) expect(!a.due!.isAfter(b.due!), isTrue);
+    }
+    expect(r, isNotEmpty);
   });
 
   test('dueWithinDays uses the given day', () {
@@ -58,29 +59,36 @@ void main() {
 
   test('Filters.fromJson keeps only values the data has', () {
     final f = Filters.fromJson(
-      {'category': 'custodial', 'state': 'ZZ', 'needs_clearance': false, 'newcomer_min': 9},
+      {'category': 'custodial', 'state': 'TX', 'near': 'austin', 'needs_clearance': false, 'newcomer_min': 9},
       categories: categories,
-      states: states,
     );
     expect(f.category, 'Custodial');
-    expect(f.state, isNull);
+    expect((f.near, f.nearPlaced), (null, false), reason: 'a place from Ember is ignored: where is the where control');
     expect(f.noClearance, isTrue);
     expect(f.newcomerMin, 5);
   });
 
-  test('brief drops quotes that are not in the source', () {
+  test('brief drops quotes that are not in the source and flags the finding', () {
     final b = Brief.fromEmber({
       'verdict': 'no go',
       'headline': 'Cleaning',
-      'items': [
-        {'label': 'Size', 'value': '42,000 sq ft', 'quote': 'approximately 42,000 square feet'},
-        {'label': 'Bond', 'value': 'Needed', 'quote': 'a bond of one million dollars'},
+      'findings': [
+        {'text': '42,000 sq ft', 'quote': 'approximately 42,000 square feet'},
+        {'text': 'Bond needed', 'quote': 'a bond of one million dollars'},
       ],
-    }, sourceText: notices.first.description);
-    expect(b.verdict, 'NO-GO');
-    expect(b.items[0].verified, isTrue);
-    expect(b.items[1].verified, isFalse);
-    expect(b.items[1].quote, isNull);
+      'actions': [
+        {'text': 'Book the visit', 'by': '2026-12-01'},
+        {'text': 'Too late', 'by': '2027-03-01'},
+      ],
+    }, sourceText: notices.first.description, due: DateTime(2026, 12, 12), today: DateTime(2026, 11, 25));
+    expect(b.verdict, Verdict.pass);
+    expect(b.findings[0].verified, isTrue);
+    expect(b.findings[0].quote, 'approximately 42,000 square feet');
+    expect(b.findings[1].verified, isFalse);
+    expect(b.findings[1].quote, isNull);
+    expect(b.unverified, 1);
+    expect(b.actions[0].by, DateTime(2026, 12, 1));
+    expect(b.actions[1].by, isNull, reason: 'a move after the deadline loses its date');
   });
 
   test('extractJson tolerates code fences and extra words', () {

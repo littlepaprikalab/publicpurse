@@ -1,17 +1,21 @@
 """Organize SAM.gov's daily Contract Opportunities file with Muse Ember.
 
-Steps:
-  1. Read the CSV and keep open notices (plain code, free).
-  2. Sort every notice into a fixed list of plain-English categories,
-     100 titles per Ember call (cheap).
-  3. For a slice you choose, fill structured fields from the description,
-     with exact quotes as evidence. Code checks each quote is really there.
-  4. Write notices.json for the app.
+Steps (Ember reads, code counts):
+  1. code:  read the CSV; keep biddable notices, one per solicitation (amendments
+            are new rows under the same Sol#); split out the home state.
+  2. Ember: sort titles into plain-English categories, 100 per call (cached).
+            With --national, every open notice in the country, for Across US.
+  3. Ember: for the home state, fill structured fields from the description,
+            with exact quotes as evidence (cached).
+  4. code:  check each quote against the description the app stores; drop misses.
+  5. Ember: one summary per category (one-liner and themes); code counts themes.
+  6. code:  place each notice on the map (Census gazetteer), weekly change from
+            data/history, then write notices.json with the ledger's exact spend.
 
 Commands:
   python pipeline.py discover --csv ContractOpportunitiesFullCSV.csv
-  python pipeline.py build --csv ContractOpportunitiesFullCSV.csv --state TX --dry-run
-  python pipeline.py build --csv ContractOpportunitiesFullCSV.csv --state TX --enrich-limit 300
+  python pipeline.py build --csv ContractOpportunitiesFullCSV.csv --state TX --national --dry-run
+  python pipeline.py build --csv ContractOpportunitiesFullCSV.csv --state TX --national --enrich-limit 20
 """
 
 from __future__ import annotations
@@ -20,16 +24,35 @@ import argparse
 import hashlib
 import json
 import random
+import re
 import sys
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from ember import PRICE_INPUT, PRICE_OUTPUT, CostLedger, EmberClient
-from samdata import filter_open, read_notices
+from samdata import filter_open, read_notices, version_key
 
 HERE = Path(__file__).parent
 DATA = HERE / "data"
+
+# Ember reads this much of each description, and the app stores exactly the same
+# text, so every quote that passes here also passes the app's check.
+DESC_LIMIT = 6000
+
+STATE_NAMES = {
+    "AL": "Alabama", "AK": "Alaska", "AZ": "Arizona", "AR": "Arkansas", "CA": "California", "CO": "Colorado",
+    "CT": "Connecticut", "DE": "Delaware", "DC": "District of Columbia", "FL": "Florida", "GA": "Georgia",
+    "HI": "Hawaii", "ID": "Idaho", "IL": "Illinois", "IN": "Indiana", "IA": "Iowa", "KS": "Kansas",
+    "KY": "Kentucky", "LA": "Louisiana", "ME": "Maine", "MD": "Maryland", "MA": "Massachusetts",
+    "MI": "Michigan", "MN": "Minnesota", "MS": "Mississippi", "MO": "Missouri", "MT": "Montana",
+    "NE": "Nebraska", "NV": "Nevada", "NH": "New Hampshire", "NJ": "New Jersey", "NM": "New Mexico",
+    "NY": "New York", "NC": "North Carolina", "ND": "North Dakota", "OH": "Ohio", "OK": "Oklahoma",
+    "OR": "Oregon", "PA": "Pennsylvania", "RI": "Rhode Island", "SC": "South Carolina", "SD": "South Dakota",
+    "TN": "Tennessee", "TX": "Texas", "UT": "Utah", "VT": "Vermont", "VA": "Virginia", "WA": "Washington",
+    "WV": "West Virginia", "WI": "Wisconsin", "WY": "Wyoming", "PR": "Puerto Rico",
+}
 
 SORT_SYSTEM = """You sort U.S. federal contract notices into plain-English categories by title.
 Use ONLY these categories: {categories}.
@@ -46,16 +69,27 @@ Reply with only JSON:
   "category": "one allowed category",
   "work_type": "service" | "goods" | "construction" | "other",
   "scale": "size in a short phrase, e.g. '42,000 sq ft, 1 site, 12 months', or null",
+  "value": "the dollar value if the notice states one, e.g. '$250,000 per year', or null",
   "city": "place of work, or null",
   "state": "two-letter state, or null",
   "needs_clearance": true | false,
   "barriers": ["up to 4 short phrases, e.g. 'Mandatory site visit', 'Bonding required'"],
+  "site_visit_date": "YYYY-MM-DD if a site visit date is stated, else null",
+  "questions_due": "YYYY-MM-DD if a deadline for questions is stated, else null",
   "newcomer_friendly": 1-5,
-  "evidence": [{{"field": "scale" | "needs_clearance" | "barriers" | "city", "quote": "exact words copied from the notice"}}]
+  "evidence": [{{"field": "scale" | "value" | "needs_clearance" | "barriers" | "city" | "site_visit_date" | "questions_due", "quote": "exact words copied from the notice"}}]
 }}
 newcomer_friendly: 5 = small, simple, one local site, no special licenses, clearance or bonding;
 3 = some hurdles; 1 = large, complex, clearance or special certifications needed.
 Every quote must be copied word for word from the notice text."""
+
+SUMMARY_SYSTEM = """You describe one line of U.S. federal contract work for a small-business owner.
+You get short summaries of open notices in one category, numbered.
+Reply with only JSON:
+{"one_liner": "what most of this work is, 8 words or fewer, plain English, no numbers",
+ "themes": [{"name": "2 to 4 word theme", "items": [the numbers of the notices in this theme]}]}
+Use 2 to 4 themes. Put every notice number in exactly one theme.
+Do not count anything and do not write any totals; list the numbers only."""
 
 DISCOVER_SYSTEM = """You design a category list for a search app over U.S. federal contract notices.
 From the sample titles, propose 30 to 45 plain-English categories a small-business owner would recognize
@@ -68,7 +102,30 @@ def _hash(*parts: str) -> str:
 
 
 def _norm(s: str) -> str:
-    return " ".join(s.lower().replace("’", "'").replace("“", '"').replace("”", '"').split())
+    """Matches the app's normalizeForMatch (quote_check.dart): case, curly quotes, any whitespace."""
+    s = s.replace("\ufeff", " ").replace("\u200b", " ")
+    return " ".join(s.lower().replace("’", "'").replace("‘", "'").replace("“", '"').replace("”", '"').split())
+
+
+def stable_id(r: dict) -> str:
+    """Survives amendments: every version of a solicitation gets the same id."""
+    k = version_key(r)
+    return "n-" + r["notice_id"] if k.startswith("id|") else "s-" + _hash(k)[:12]
+
+
+def load_categories(path: str | Path) -> tuple[list[str], dict[str, str]]:
+    """categories.json is either a list or {group: [categories]}. Returns (names, group of each)."""
+    raw = json.loads(Path(path).read_text())
+    if isinstance(raw, list):
+        return [str(c) for c in raw], {str(c): "Other" for c in raw}
+    names, groups = [], {}
+    for g, cats in raw.items():
+        if g.startswith("_"):
+            continue
+        for c in cats:
+            names.append(c)
+            groups[c] = g
+    return names, groups
 
 
 def verify_evidence(evidence: object, text: str) -> tuple[list[dict], list[str]]:
@@ -79,7 +136,7 @@ def verify_evidence(evidence: object, text: str) -> tuple[list[dict], list[str]]
         if not isinstance(e, dict):
             continue
         q, field = str(e.get("quote") or "").strip(), str(e.get("field") or "").strip()
-        if len(q) >= 4 and _norm(q) in hay:
+        if len(_norm(q)) >= 4 and _norm(q) in hay:  # length checked after normalizing, as in the app
             kept.append({"field": field, "quote": q})
         elif field:
             dropped.append(field)
@@ -87,21 +144,51 @@ def verify_evidence(evidence: object, text: str) -> tuple[list[dict], list[str]]
 
 
 def load_json(path: Path, default):
-    return json.loads(path.read_text()) if path.exists() else default
+    try:
+        return json.loads(path.read_text()) if path.exists() else default
+    except json.JSONDecodeError:
+        # A half-written cache from an interrupted run: start that cache over.
+        print(f"  {path.name} was unreadable; starting it fresh", file=sys.stderr)
+        return default
+
+
+def save_json(path: Path, data, **kw) -> None:
+    """Write to a temp file, then rename, so an interrupted run never leaves half a file."""
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(data, **kw))
+    tmp.replace(path)
+
+
+class BudgetExceeded(RuntimeError):
+    pass
+
+
+class Budgeted:
+    """Stops sending calls once this run's spend passes the cap (--max-usd)."""
+
+    def __init__(self, ember, cap_usd: float):
+        self.ember, self.cap, self.start = ember, cap_usd, ember.ledger.usd
+        self.ledger = ember.ledger
+
+    def json(self, *a, **kw):
+        if self.ledger.usd - self.start >= self.cap:
+            raise BudgetExceeded(f"spend cap ${self.cap:.2f} reached")
+        return self.ember.json(*a, **kw)
 
 
 # ---------------------------------------------------------------- sorting
 
 
 def sort_titles(ember, rows: list[dict], categories: list[str], cache: dict, batch: int = 100, workers: int = 4) -> dict[str, str]:
-    """Returns notice_id -> category, using and updating the cache."""
+    """Returns id -> category, using and updating the cache (keyed by the stable id)."""
     allowed = set(categories) | {"Unclear"}
+    sig = _hash(*categories)  # a changed category list re-sorts everything
     result: dict[str, str] = {}
     todo = []
     for r in rows:
-        key = _hash(r["notice_id"], r["title"])
-        if cache.get(r["notice_id"], {}).get("key") == key:
-            result[r["notice_id"]] = cache[r["notice_id"]]["category"]
+        key = _hash(r["title"], sig)
+        if cache.get(r["id"], {}).get("key") == key and cache[r["id"]].get("category") in allowed:
+            result[r["id"]] = cache[r["id"]]["category"]
         else:
             todo.append((r, key))
 
@@ -110,29 +197,48 @@ def sort_titles(ember, rows: list[dict], categories: list[str], cache: dict, bat
     def run(chunk):
         user = "\n".join(f"{i}: {r['title']}" for i, (r, _) in enumerate(chunk))
         try:
-            reply = ember.json(system, user, max_tokens=200 + 25 * len(chunk))
+            reply = ember.json(system, user, max_tokens=1500 + 25 * len(chunk), effort="minimal")
+        except BudgetExceeded:
+            return []
         except Exception as e:
             print(f"  sort batch failed: {e}", file=sys.stderr)
             return []
         labels = {}
-        for item in reply.get("labels", []) if isinstance(reply, dict) else []:
+        items = reply.get("labels") if isinstance(reply, dict) else None
+        for item in items if isinstance(items, list) else []:
             if isinstance(item, dict) and isinstance(item.get("i"), int):
                 cat = item.get("category")
                 labels[item["i"]] = cat if cat in allowed else "Unclear"
-        return [(r, key, labels.get(i, "Unclear")) for i, (r, key) in enumerate(chunk)]
+        # Titles Ember skipped stay uncached, so the next run retries them.
+        return [(r, key, labels[i]) for i, (r, key) in enumerate(chunk) if i in labels]
 
     chunks = [todo[i : i + batch] for i in range(0, len(todo), batch)]
     with ThreadPoolExecutor(max_workers=workers) as pool:
         for done in pool.map(run, chunks):
             for r, key, cat in done:
-                result[r["notice_id"]] = cat
-                cache[r["notice_id"]] = {"key": key, "category": cat}
+                result[r["id"]] = cat
+                cache[r["id"]] = {"key": key, "category": cat}
     for r in rows:
-        result.setdefault(r["notice_id"], "Unclear")
+        result.setdefault(r["id"], "Unclear")
     return result
 
 
 # ---------------------------------------------------------------- enriching
+
+
+def _iso_date(v) -> str:
+    s = str(v or "").strip()
+    return s if re.fullmatch(r"\d{4}-\d{2}-\d{2}", s) else ""
+
+
+def parse_usd(text: str) -> float | None:
+    """'$1.2M per year' -> 1200000.0. Code reads the number; Ember only copied the words."""
+    m = re.search(r"\$\s*([\d,]+(?:\.\d+)?)\s*(million|billion|thousand|[mbk])?\b", text or "", re.IGNORECASE)
+    if not m:
+        return None
+    n = float(m.group(1).replace(",", ""))
+    mult = {"million": 1e6, "m": 1e6, "billion": 1e9, "b": 1e9, "thousand": 1e3, "k": 1e3}.get((m.group(2) or "").lower(), 1)
+    return n * mult
 
 
 def clean_fields(reply: dict, row: dict, categories: list[str], fallback_category: str) -> dict:
@@ -150,10 +256,13 @@ def clean_fields(reply: dict, row: dict, categories: list[str], fallback_categor
         "category": cat if cat in categories else fallback_category,
         "work_type": reply.get("work_type") if reply.get("work_type") in ("service", "goods", "construction", "other") else "other",
         "scale": s(reply.get("scale"), 80),
+        "value": s(reply.get("value"), 60),
         "city": row["city"] or s(reply.get("city"), 60),
         "state": row["state"] or (state if len(state) == 2 and state.isalpha() else ""),
         "needs_clearance": reply.get("needs_clearance") is True,
         "barriers": [s(b, 60) for b in barriers if s(b, 60)][:4] if isinstance(barriers, list) else [],
+        "site_visit": _iso_date(reply.get("site_visit_date")),
+        "questions_due": _iso_date(reply.get("questions_due")),
         "newcomer_friendly": max(1, min(5, int(score))) if isinstance(score, (int, float)) else 0,
     }
 
@@ -163,40 +272,127 @@ def enrich(ember, rows: list[dict], categories: list[str], sorted_cats: dict, ca
     out: dict[str, dict] = {}
     todo = []
     for r in rows:
-        key = _hash(r["notice_id"], r["title"], r["description"])
-        if cache.get(r["notice_id"], {}).get("key") == key:
-            out[r["notice_id"]] = cache[r["notice_id"]]["fields"]
+        key = _hash(r["title"], r["description"][:DESC_LIMIT], system)
+        if cache.get(r["id"], {}).get("key") == key:
+            out[r["id"]] = cache[r["id"]]["fields"]
         else:
             todo.append((r, key))
 
     def run(item):
         r, key = item
-        text = f"Title: {r['title']}\nAgency: {r['agency']}\nType: {r['type']}\n\n{r['description'][:6000]}"
+        desc = r["description"][:DESC_LIMIT]
+        text = f"Title: {r['title']}\nAgency: {r['agency']}\nType: {r['type']}\n\n{desc}"
         try:
-            reply = ember.json(system, text, max_tokens=1500)
+            reply = ember.json(system, text, max_tokens=3000, effort="low")
+        except BudgetExceeded:
+            return r, key, None
         except Exception as e:
             print(f"  enrich failed for {r['notice_id']}: {e}", file=sys.stderr)
             return r, key, None
-        fields = clean_fields(reply, r, categories, sorted_cats.get(r["notice_id"], "Unclear"))
-        kept, unverified = verify_evidence(reply.get("evidence"), text)
+        if not isinstance(reply, dict):
+            print(f"  enrich got a non-object reply for {r['notice_id']}", file=sys.stderr)
+            return r, key, None
+        try:
+            fields = clean_fields(reply, r, categories, sorted_cats.get(r["id"], "Unclear"))
+        except Exception as e:  # an odd field shape: skip this one, keep the run going
+            print(f"  enrich reply for {r['notice_id']} was malformed: {e}", file=sys.stderr)
+            return r, key, None
+        # Check quotes against the description only: that's the text the app shows and re-checks.
+        kept, unverified = verify_evidence(reply.get("evidence"), desc)
         fields["evidence"] = kept
-        fields["unverified_fields"] = unverified
+        fields["unverified"] = unverified
+        # A stated value or date counts only with a verified quote behind it.
+        for field in ("value", "site_visit_date", "questions_due"):
+            target = {"site_visit_date": "site_visit"}.get(field, field)
+            if fields.get(target) and field not in {k["field"] for k in kept}:
+                fields[target] = ""
+        fields["value_usd"] = parse_usd(fields["value"]) if fields["value"] else None
         return r, key, fields
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
         for r, key, fields in pool.map(run, todo):
             if fields is not None:
-                out[r["notice_id"]] = fields
-                cache[r["notice_id"]] = {"key": key, "fields": fields}
+                out[r["id"]] = fields
+                cache[r["id"]] = {"key": key, "fields": fields}
     return out
+
+
+# ---------------------------------------------------------------- category summaries
+
+
+def summarize_categories(ember, notices: list[dict], cache: dict, max_items: int = 60) -> dict[str, dict]:
+    """One Ember call per category with enriched notices. Ember names themes and
+    lists which notices fit each; code counts them."""
+    by_cat: dict[str, list[dict]] = {}
+    for n in notices:
+        if n.get("enriched") and n["category"] != "Unclear":
+            by_cat.setdefault(n["category"], []).append(n)
+    out = {}
+    for cat, items in sorted(by_cat.items()):
+        items = sorted(items, key=lambda n: n["id"])[:max_items]
+        user = f"Category: {cat}\n" + "\n".join(f"{i}: {n['summary']}" for i, n in enumerate(items))
+        key = _hash(user)
+        if cache.get(cat, {}).get("key") == key:
+            out[cat] = cache[cat]["summary"]
+            continue
+        try:
+            reply = ember.json(SUMMARY_SYSTEM, user, max_tokens=2000, effort="low")
+        except BudgetExceeded:
+            break
+        except Exception as e:
+            print(f"  summary failed for {cat}: {e}", file=sys.stderr)
+            continue
+        if not isinstance(reply, dict):
+            continue
+        summary = clean_summary(reply, len(items))
+        out[cat] = summary
+        cache[cat] = {"key": key, "summary": summary}
+    return out
+
+
+def clean_summary(reply: dict, n_items: int) -> dict:
+    one = str(reply.get("one_liner") or "").strip()
+    one = re.sub(r"\s+", " ", one)[:80]
+    if re.search(r"\d", one):  # numbers come from code, never from Ember
+        one = ""
+    themes, seen = [], set()
+    raw = reply.get("themes")
+    for t in raw if isinstance(raw, list) else []:
+        if not isinstance(t, dict):
+            continue
+        name = str(t.get("name") or "").strip()[:40]
+        got = t.get("items")
+        items = {i for i in (got if isinstance(got, list) else []) if isinstance(i, int) and 0 <= i < n_items and i not in seen}
+        seen |= items
+        if name and items:
+            themes.append([name, len(items)])
+    themes.sort(key=lambda x: -x[1])
+    return {"one_liner": one, "themes": themes[:4]}
 
 
 # ---------------------------------------------------------------- output
 
 
-def to_app_notice(r: dict, category: str, fields: dict | None) -> dict:
+_ACRONYMS = {"JBSA", "AFB", "NAS", "JRB", "VA", "USCG", "NASA", "DLA", "ARS", "NPS", "USDA"}
+
+
+def nice_city(s: str) -> str:
+    """'JBSA RANDOLPH' -> 'JBSA Randolph' (title case, acronyms kept)."""
+    return " ".join(w if w.upper() in _ACRONYMS else w.capitalize() for w in (s or "").split())
+
+
+def ember_named_place(fields: dict | None) -> bool:
+    """Ember named a city and state, and its city quote checked out."""
+    f = fields or {}
+    quoted = any(e.get("field") == "city" for e in f.get("evidence", []))
+    return bool(f.get("city") and f.get("state") and quoted and "city" not in f.get("unverified", []))
+
+
+def to_app_notice(r: dict, category: str, fields: dict | None, place: tuple | None = None) -> dict:
     n = {
-        "id": r["notice_id"],
+        "id": r["id"],
+        "notice_id": r["notice_id"],
+        "sol_number": r.get("sol_number", ""),
         "title": r["title"],
         "summary": r["title"],
         "category": category,
@@ -208,78 +404,280 @@ def to_app_notice(r: dict, category: str, fields: dict | None) -> dict:
         "state": r["state"],
         "due": r["deadline"].isoformat() if r["deadline"] else "",
         "posted": r["posted"].isoformat() if r["posted"] else "",
-        "sam_url": r["link"],
+        "first_posted": r["first_posted"].isoformat() if r.get("first_posted") else "",
+        "amended": r.get("versions", 1) > 1,
+        "sam_url": r["link"] or (f"https://sam.gov/opp/{r['notice_id']}/view" if r["notice_id"] else ""),
+        "contact_name": r.get("contact_name", ""),
+        "contact_email": r.get("contact_email", ""),
         "enriched": False,
     }
+    if r.get("place_from_office"):
+        n["city"], n["state"], n["place_note"] = nice_city(r["office_city"]), r["office_state"], "office"
     if fields:
-        n.update({k: v for k, v in fields.items() if k != "work_type"})
-        n["description"] = r["description"][:4000]
+        office = r.get("place_from_office")
+        named = ember_named_place(fields)
+        skip = {"work_type"} | ({"city", "state"} if office and not named else set())
+        n.update({k: v for k, v in fields.items() if k not in skip})
+        n["work_type"] = fields.get("work_type", "other")
+        n["description"] = r["description"][:DESC_LIMIT]
         n["enriched"] = True
+        if office and named:
+            n.pop("place_note", None)  # the notice itself named the place (quote verified)
+    n["place_source"] = "office" if n.get("place_note") == "office" else ("ember" if r.get("place_from_office") else "sam")
+    if place:
+        n["lat"], n["lon"] = place[0], place[1]
     return n
 
 
-def estimate(n_sort: int, enrich_rows: list[dict]) -> dict:
-    """Rough cost before spending anything. Reasoning tokens are not included."""
-    sort_in = (n_sort // 100 + 1) * 450 + n_sort * 18
-    sort_out = n_sort * 10
-    enrich_in = sum(700 + min(len(r["description"]), 6000) // 4 + 40 for r in enrich_rows)
-    enrich_out = len(enrich_rows) * 250
-    usd = (sort_in + enrich_in) * PRICE_INPUT + (sort_out + enrich_out) * PRICE_OUTPUT
-    return {"sort_calls": n_sort // 100 + 1, "enrich_calls": len(enrich_rows), "input_tokens": sort_in + enrich_in,
-            "output_tokens": sort_out + enrich_out, "usd_before_reasoning": round(usd, 4)}
+def week_ago_counts(history_dir: Path, today: date) -> tuple[dict | None, str]:
+    """The snapshot 6 to 8 days before today, if one was saved."""
+    for back in (7, 6, 8):
+        p = history_dir / f"{(today - timedelta(days=back)).isoformat()}.json"
+        if p.exists():
+            return load_json(p, None), p.stem
+    return None, ""
+
+
+def estimate(n_sort: int, enrich_rows: list[dict], n_summaries: int = 0) -> dict:
+    """Rough cost before spending anything. Ember reasons before it answers, and
+    reasoning is billed as output, so output includes a reasoning allowance."""
+    sort_calls = -(-n_sort // 100) if n_sort else 0
+    sort_in = sort_calls * 450 + n_sort * 18
+    sort_out = n_sort * 12 + sort_calls * 300
+    enrich_in = sum(800 + min(len(r["description"]), DESC_LIMIT) // 4 + 40 for r in enrich_rows)
+    enrich_out = len(enrich_rows) * (350 + 700)
+    sum_in, sum_out = n_summaries * 900, n_summaries * 700
+    tin, tout = sort_in + enrich_in + sum_in, sort_out + enrich_out + sum_out
+    return {"sort_calls": sort_calls, "enrich_calls": len(enrich_rows), "summary_calls": n_summaries,
+            "input_tokens": tin, "output_tokens": tout, "usd": round(tin * PRICE_INPUT + tout * PRICE_OUTPUT, 4)}
+
+
+def home_slice(open_rows: list[dict], state: str | None) -> list[dict]:
+    """The edition's notices: place of work in the state, or no place given and the
+    contracting office in the state (marked, since the work may be elsewhere)."""
+    if not state:
+        return list(open_rows)
+    st = state.upper()
+    out = []
+    for r in open_rows:
+        if r["state"] == st:
+            out.append(r)
+        elif not r["state"] and r.get("office_state") == st:
+            out.append({**r, "place_from_office": True})
+    return out
+
+
+def make_locator(gaz_dir: Path, states: set[str]):
+    try:
+        from geo import Locator, load_aliases, load_places, load_zctas
+
+        places = gaz_dir / "2024_Gaz_place_national.txt"
+        zctas = gaz_dir / "2024_Gaz_zcta_national.txt"
+        if not places.exists():
+            return None
+        return Locator(load_places(places, states), load_zctas(zctas) if zctas.exists() else {}, load_aliases())
+    except Exception as e:  # a broken geo file shouldn't stop the build
+        print(f"  no map positions: {e}", file=sys.stderr)
+        return None
+
+
+def add_awards(out: dict, rows: list[dict], today: date, gaz_dir: Path, fetch=None) -> dict:
+    """Past awards for every notice in the file (any state): USAspending + SAM award notices.
+    Costs no Ember credits. Lookups are cached for a week in data/awards_cache.json."""
+    from awards import build_awards, fetch_usaspending
+    from geo import load_zctas
+
+    zf = Path(gaz_dir) / "2024_Gaz_zcta_national.txt"
+    zctas = load_zctas(zf) if zf.exists() else {}
+    cache = load_json(DATA / "awards_cache.json", {})
+    sub_tiers = {r["notice_id"]: r.get("sub_tier", "") for r in rows if r.get("notice_id") and r.get("sub_tier")}
+    try:
+        out["awards"] = build_awards(out["notices"], today, rows, cache, fetch=fetch or fetch_usaspending,
+                                     locate_zip=zctas.get, states=set(STATE_NAMES), sub_tiers=sub_tiers)
+    finally:
+        DATA.mkdir(exist_ok=True)
+        save_json(DATA / "awards_cache.json", cache, separators=(",", ":"))
+    return out["awards"]
+
+
+def cmd_awards(args, fetch=None) -> dict:
+    """Adds past awards to an existing notices.json in place (no Ember calls)."""
+    out = json.loads(Path(args.file).read_text())
+    rows = read_notices(args.csv) if args.csv else []
+    today = date.fromisoformat(args.today or out.get("data_date") or date.today().isoformat())
+    a = add_awards(out, rows, today, Path(args.gaz_dir), fetch)
+    save_json(Path(args.file), out, separators=(",", ":"))
+    print(f"Wrote past awards to {args.file}: {len(a['by_state'])} trade+state, {len(a['national'])} nationwide, "
+          f"{sum(1 for n in out['notices'] if 'incumbent' in n)} possible incumbents")
+    return out
 
 
 def cmd_build(args, ember_factory=EmberClient) -> dict:
-    categories = json.loads(Path(args.categories).read_text())
+    categories, groups = load_categories(args.categories)
+    state = (args.state or "").upper() or None
+    national = getattr(args, "national", False)
+    cap = getattr(args, "max_usd", 1.0)
     rows = read_notices(args.csv)
     today = date.fromisoformat(args.today) if args.today else date.today()
-    open_rows = filter_open(rows, today, state=args.state, naics_prefix=args.naics)
-    print(f"{len(rows):,} rows -> {len(open_rows):,} open notices" + (f" in {args.state}" if args.state else ""))
+    open_all = filter_open(rows, today, naics_prefix=args.naics)
+    for r in open_all:
+        r["id"] = stable_id(r)
+    home = home_slice(open_all, state)
+    print(f"{len(rows):,} rows -> {len(open_all):,} open solicitations"
+          + (f", {len(home):,} in {state}" if state else ""))
 
-    # Which ones get the full read: prefer notices with a description, newest first.
+    enrich_cats = {c.strip() for c in (args.enrich_category or "").split(",") if c.strip()}
+
+    # Which ones get the full read: notices with a description, newest first.
     def pick(rows_, cats=None):
         c = [r for r in rows_ if r["description"]]
-        if args.enrich_category and cats is not None:
-            c = [r for r in c if cats.get(r["notice_id"]) == args.enrich_category]
+        if enrich_cats and cats is not None:
+            c = [r for r in c if cats.get(r["id"]) in enrich_cats]
         c.sort(key=lambda r: r["posted"] or date.min, reverse=True)
         return c[: args.enrich_limit]
 
     if args.dry_run:
-        est = estimate(len(open_rows), pick(open_rows))
+        n_cats = len({c for c in categories}) if home else 0
+        est = estimate(len(open_all) if national else len(home), pick(home), min(n_cats, len(pick(home))))
         print("Dry run, nothing sent to Ember:", json.dumps(est, indent=1))
-        print("Reasoning tokens are billed as output and are not in this estimate. Test on --enrich-limit 20 first.")
+        print(f"Calls stop at --max-usd {cap:.2f}. Caches make re-runs nearly free. Try --enrich-limit 20 first.")
         return est
 
     DATA.mkdir(exist_ok=True)
     ledger = CostLedger(DATA / "ledger.json")
-    ember = ember_factory(ledger=ledger)
+    try:
+        return _build(args, categories, groups, state, national, cap, rows, today, open_all, home, pick, ledger, ember_factory)
+    finally:
+        ledger.save()  # even when a run stops partway (an error, Ctrl-C), its spend is recorded
+
+
+def _build(args, categories, groups, state, national, cap, rows, today, open_all, home, pick, ledger, ember_factory) -> dict:
+    spent_before = ledger.usd
+    ember = Budgeted(ember_factory(ledger=ledger), cap)
     sort_cache = load_json(DATA / "sort_cache.json", {})
     enrich_cache = load_json(DATA / "enrich_cache.json", {})
+    summary_cache = load_json(DATA / "summary_cache.json", {})
 
-    cats = sort_titles(ember, open_rows, categories, sort_cache, workers=args.workers)
-    (DATA / "sort_cache.json").write_text(json.dumps(sort_cache))
-    print(f"Sorted {len(cats):,} notices. Spend so far ${ledger.usd:.4f}")
+    try:
+        cats = sort_titles(ember, open_all if national else home, categories, sort_cache, workers=args.workers)
+    finally:
+        save_json(DATA / "sort_cache.json", sort_cache)
+    print(f"Sorted {len(cats):,} notices. Spend this run ${ledger.usd - spent_before:.4f}")
 
-    to_enrich = pick(open_rows, cats)
-    fields = enrich(ember, to_enrich, categories, cats, enrich_cache, workers=args.workers)
-    (DATA / "enrich_cache.json").write_text(json.dumps(enrich_cache))
-    unverified = sum(1 for f in fields.values() if f.get("unverified_fields"))
-    print(f"Filled fields for {len(fields):,} notices ({unverified} had a quote that didn't check out). Spend ${ledger.usd:.4f}")
+    to_enrich = pick(home, cats)
+    try:
+        fields = enrich(ember, to_enrich, categories, cats, enrich_cache, workers=args.workers)
+    finally:
+        save_json(DATA / "enrich_cache.json", enrich_cache)
+    unverified = sum(1 for f in fields.values() if f.get("unverified"))
+    print(f"Filled fields for {len(fields):,} notices ({unverified} had a quote that didn't check out). "
+          f"Spend this run ${ledger.usd - spent_before:.4f}")
 
-    notices = [to_app_notice(r, cats[r["notice_id"]], fields.get(r["notice_id"])) for r in open_rows]
+    states = {state} if state else {r["state"] for r in home if r["state"]}
+    locator = make_locator(Path(getattr(args, "gaz_dir", DATA / "raw" / "gaz")), states)
+
+    notices = []
+    for r in home:
+        f = fields.get(r["id"])
+        if r.get("place_from_office") and ember_named_place(f) and state and f["state"] != state:
+            continue  # the notice says the work is in another state: not part of this edition
+        place = None
+        if locator:
+            if r.get("place_from_office"):
+                named = ember_named_place(f)
+                city, st = (f["city"], f["state"]) if named else (r["office_city"], r["office_state"])
+            else:
+                city, st = r["city"] or (f or {}).get("city", ""), r["state"]
+            place = locator.locate(city, st, r.get("zip", ""))
+        notices.append(to_app_notice(r, (f or {}).get("category") or cats[r["id"]], f, place))
     notices.sort(key=lambda n: (not n["enriched"], n["due"] or "9999"))
+
+    try:
+        summaries = summarize_categories(ember, notices, summary_cache)
+    finally:
+        save_json(DATA / "summary_cache.json", summary_cache)
+
+    # Counts, NAICS and weekly change: all code.
+    home_counts = Counter(n["category"] for n in notices)
+    nat_counts: Counter = Counter()
+    nat_states: dict[str, Counter] = {}
+    if national:
+        # One category per notice everywhere: the full read wins over the title sort,
+        # and home notices placed by their office count in the home state, so the
+        # map's home tile always equals the edition's own count.
+        final = {n["id"]: n["category"] for n in notices}
+        home_ids = set(final)
+        for r in open_all:
+            c = final.get(r["id"]) or cats.get(r["id"], "Unclear")
+            nat_counts[c] += 1
+            st = r["state"] if r["state"] in STATE_NAMES else (state if r["id"] in home_ids else "")
+            if st:
+                nat_states.setdefault(c, Counter())[st] += 1
+    history_dir = DATA / "history"
+    history_dir.mkdir(exist_ok=True)
+    prev, prev_date = week_ago_counts(history_dir, today)
+    if prev is None:
+        # No saved snapshot from a week ago: rebuild that day's open list from the
+        # CSV itself (rows posted by then, still open then). Sorting the few that
+        # have since closed costs about one call.
+        as_of = today - timedelta(days=7)
+        then = home_slice(filter_open([r for r in rows if r["posted"] and r["posted"] <= as_of], as_of,
+                                      naics_prefix=args.naics), state)
+        for r in then:
+            r["id"] = stable_id(r)
+        enriched_cat = {n["id"]: n["category"] for n in notices}
+        missing = [r for r in then if r["id"] not in enriched_cat and r["id"] not in cats]
+        try:
+            cats.update(sort_titles(ember, missing, categories, sort_cache, workers=args.workers))
+        finally:
+            save_json(DATA / "sort_cache.json", sort_cache)
+        prev = {"home": dict(Counter(enriched_cat.get(r["id"]) or cats.get(r["id"], "Unclear") for r in then))}
+        prev_date = as_of.isoformat() + " (rebuilt from the CSV)"
+    save_json(history_dir / f"{today.isoformat()}.json", {"home": dict(home_counts), "national": dict(nat_counts)})
+
+    category_rows = []
+    for c in categories + ["Unclear"]:
+        mine = [n for n in notices if n["category"] == c]
+        if not mine and not nat_counts.get(c):
+            continue
+        naics = Counter(n["naics"] for n in mine if n["naics"]).most_common(1)
+        s = summaries.get(c, {})
+        category_rows.append({
+            "name": c,
+            "group": groups.get(c, "Other"),
+            "open": len(mine),
+            "week_ago": (prev or {}).get("home", {}).get(c, 0) if prev else None,
+            "naics": naics[0][0] if naics else "",
+            "one_liner": s.get("one_liner", ""),
+            "themes": s.get("themes", []),
+            "national": nat_counts.get(c, 0) if national else None,
+            "states": dict(nat_states.get(c, {})) if national else None,
+        })
+
     ledger.save()
     out = {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "source": f"SAM.gov Contract Opportunities, {len(open_rows):,} open notices",
+        "data_date": today.isoformat(),
+        "edition": {"state": state or "", "name": STATE_NAMES.get(state or "", "All states")},
+        "source": f"SAM.gov Contract Opportunities, {len(open_all):,} open solicitations",
         "cost_usd": round(ledger.usd, 6),
-        "counts": {"rows": len(rows), "open": len(open_rows), "enriched": len(fields)},
+        "counts": {"rows": len(rows), "open": len(open_all), "home": len(home), "enriched": len(fields),
+                   "placed": sum(1 for n in notices if "lat" in n)},
+        "week_ago_date": prev_date,
+        "national": {"total": len(open_all),
+                     "place_stated": sum(sum(c.values()) for c in nat_states.values())} if national else None,
+        "categories": category_rows,
         "notices": notices,
     }
-    Path(args.out).write_text(json.dumps(out, separators=(",", ":")))
-    unclear = sum(1 for c in cats.values() if c == "Unclear")
-    print(f"Wrote {args.out}: {len(notices):,} notices, {unclear:,} Unclear. Total Ember spend ${ledger.usd:.4f} "
-          f"over {ledger.calls} calls (ledger in data/ledger.json)")
+    # Write the paid part first: past awards (free, network-bound) can't hold it back.
+    save_json(Path(args.out), out, separators=(",", ":"))
+    if getattr(args, "awards", False):
+        add_awards(out, rows, today, Path(getattr(args, "gaz_dir", DATA / "raw" / "gaz")))
+        save_json(Path(args.out), out, separators=(",", ":"))
+    unclear = sum(1 for n in notices if n["category"] == "Unclear")
+    print(f"Wrote {args.out}: {len(notices):,} notices, {unclear:,} Unclear, {len(summaries)} category summaries. "
+          f"Spend this run ${ledger.usd - spent_before:.4f}, all runs ${ledger.usd:.4f} over {ledger.calls} calls "
+          f"(ledger in data/ledger.json)")
     return out
 
 
@@ -289,11 +687,11 @@ def cmd_discover(args, ember_factory=EmberClient) -> list[str]:
     sample = random.sample(rows, min(args.sample, len(rows)))
     ledger = CostLedger(DATA / "ledger.json")
     ember = ember_factory(ledger=ledger)
-    reply = ember.json(DISCOVER_SYSTEM, "\n".join(r["title"] for r in sample), max_tokens=3000)
+    reply = ember.json(DISCOVER_SYSTEM, "\n".join(r["title"] for r in sample), max_tokens=4000)
     cats = [str(c).strip() for c in reply.get("categories", []) if str(c).strip()]
     Path(args.categories).write_text(json.dumps(cats, indent=1))
     ledger.save()
-    print(f"Wrote {len(cats)} categories to {args.categories}. Edit them, then run build. Spend ${ledger.usd:.4f}")
+    print(f"Wrote {len(cats)} categories to {args.categories}. Group them, then run build. Spend ${ledger.usd:.4f}")
     return cats
 
 
@@ -310,17 +708,40 @@ def main(argv=None):
     b.add_argument("--csv", required=True)
     b.add_argument("--out", default=str(DATA / "notices.json"))
     b.add_argument("--categories", default=str(HERE / "categories.json"))
-    b.add_argument("--state", help="Two-letter state to keep, e.g. TX")
+    b.add_argument("--state", help="Home state (the edition), e.g. TX")
+    b.add_argument("--national", action="store_true", help="Also sort every open notice in the US, for Across US")
     b.add_argument("--naics", help="Industry code prefix to keep, e.g. 5617")
     b.add_argument("--enrich-limit", type=int, default=200, help="How many notices get the full read")
-    b.add_argument("--enrich-category", help="Only fully read notices in this category")
+    b.add_argument("--enrich-category", help="Only fully read these categories (comma-separated)")
+    b.add_argument("--max-usd", type=float, default=1.0, help="Stop calling Ember once this run spends this much")
+    b.add_argument("--gaz-dir", default=str(DATA / "raw" / "gaz"), help="Census gazetteer files, for map positions")
     b.add_argument("--workers", type=int, default=4)
     b.add_argument("--today", help="YYYY-MM-DD, for testing")
     b.add_argument("--dry-run", action="store_true", help="Estimate cost without calling Ember")
+    b.add_argument("--awards", action="store_true", help="Add past awards from USAspending.gov (free, no key)")
+
+    aw = sub.add_parser("awards", help="Add past awards (USAspending + SAM award notices) to an existing notices.json")
+    aw.add_argument("--file", default=str(DATA / "notices.json"))
+    aw.add_argument("--csv", help="The same SAM.gov CSV, for its award notices (optional)")
+    aw.add_argument("--gaz-dir", default=str(DATA / "raw" / "gaz"))
+    aw.add_argument("--today", help="YYYY-MM-DD; defaults to the file's data date")
+
+    pl = sub.add_parser("places", help="Write the app's offline city table for the given states")
+    pl.add_argument("--states", default="ALL", help="Comma-separated, e.g. TX,OK; ALL (the default) for every state")
+    pl.add_argument("--gaz-dir", default=str(DATA / "raw" / "gaz"))
+    pl.add_argument("--out", default=str(HERE.parent / "app" / "assets" / "places.json"))
 
     args = p.parse_args(argv)
     if args.cmd == "discover":
         cmd_discover(args)
+    elif args.cmd == "awards":
+        cmd_awards(args)
+    elif args.cmd == "places":
+        from geo import write_places
+
+        states = set(STATE_NAMES) if args.states.upper() == "ALL" else set(args.states.upper().split(","))
+        n = write_places(Path(args.gaz_dir) / "2024_Gaz_place_national.txt", states, args.out)
+        print(f"Wrote {n:,} places to {args.out}")
     else:
         cmd_build(args)
 

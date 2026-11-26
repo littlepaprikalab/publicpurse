@@ -29,7 +29,16 @@ CANDIDATES: dict[str, list[str]] = {
     "naics": ["NaicsCode", "NAICS Code", "NAICS"],
     "pop_city": ["PopCity", "Place of Performance City"],
     "pop_state": ["PopState", "Place of Performance State"],
+    "pop_zip": ["PopZip", "Place of Performance Zip"],
+    "office_city": ["City"],
+    "office_state": ["State"],
+    "contact_name": ["PrimaryContactFullname"],
+    "contact_email": ["PrimaryContactEmail"],
     "active": ["Active"],
+    "award_number": ["AwardNumber", "Award Number"],
+    "award_date": ["AwardDate", "Award Date"],
+    "award_amount": ["Award$", "Award Amount"],
+    "awardee": ["Awardee"],
     "link": ["Link", "UiLink"],
     "description": ["Description"],
 }
@@ -81,16 +90,35 @@ def clean_text(s: str) -> str:
     return re.sub(r"\n\s*\n+", "\n\n", s).strip()
 
 
+def parse_datetime(s: str) -> datetime | None:
+    """Full timestamp when the file has one (to order same-day versions), else midnight."""
+    s = (s or "").strip()
+    if not s:
+        return None
+    try:
+        return datetime.fromisoformat(s.replace("Z", "+00:00")).replace(tzinfo=None)
+    except ValueError:
+        d = parse_date(s)
+        return datetime(d.year, d.month, d.day) if d else None
+
+
+def _rows(path: str | Path, encoding: str):
+    with open(path, encoding=encoding, newline="") as f:
+        yield from csv.reader(f)
+
+
 def read_notices(path: str | Path) -> list[dict]:
+    """Streams the CSV (the national file is ~230 MB). Tries UTF-8, then cp1252."""
     csv.field_size_limit(min(sys.maxsize, 2**31 - 1))
-    raw = Path(path).read_bytes()
     for enc in ("utf-8-sig", "cp1252", "latin-1"):
         try:
-            text = raw.decode(enc)
-            break
+            return _read(_rows(path, enc))
         except UnicodeDecodeError:
             continue
-    rows = csv.reader(io.StringIO(text, newline=""))
+    raise ValueError(f"Could not decode {path}")
+
+
+def _read(rows) -> list[dict]:
     header = next(rows)
     cols = detect_columns(header)
     idx = {f: header.index(h) for f, h in cols.items()}
@@ -104,25 +132,58 @@ def read_notices(path: str | Path) -> list[dict]:
         if not row:
             continue
         desc = get(row, "description")
+        posted_raw = get(row, "posted")
         out.append(
             {
                 "notice_id": get(row, "notice_id"),
+                "sol_number": get(row, "sol_number"),
                 "title": get(row, "title"),
                 "agency": " / ".join(x for x in (get(row, "agency"), get(row, "office")) if x),
+                "sub_tier": get(row, "sub_tier"),
                 "type": get(row, "type"),
                 "set_aside": get(row, "set_aside"),
-                "posted": parse_date(get(row, "posted")),
+                "posted": parse_date(posted_raw),
+                "posted_at": parse_datetime(posted_raw),
                 "deadline": parse_date(get(row, "deadline")),
                 "naics": get(row, "naics"),
                 "city": get(row, "pop_city"),
                 "state": get(row, "pop_state").upper()[:2],
+                "zip": get(row, "pop_zip")[:5],
+                "office_city": get(row, "office_city"),
+                "office_state": get(row, "office_state").upper()[:2],
+                "contact_name": get(row, "contact_name"),
+                "contact_email": get(row, "contact_email"),
                 "active": get(row, "active").lower() not in ("no", "false", "n"),
                 "link": get(row, "link"),
+                # Award notices only: who won, for how much (past awards, see awards.py).
+                **({"award_number": get(row, "award_number"), "award_date": get(row, "award_date"),
+                    "award_amount": get(row, "award_amount"), "awardee": get(row, "awardee")}
+                   if get(row, "awardee") else {}),
                 # Some exports put a link here instead of text; treat that as no text.
                 "description": "" if desc.startswith("http") else clean_text(desc),
             }
         )
     return out
+
+
+# Notice types you can't bid on: the buy is done, or it's paperwork about one.
+NOT_BIDDABLE = ("award notice", "justification", "sale of surplus", "consolidate", "intent to bundle")
+
+# A notice with no deadline counts as open only if it was posted this recently.
+NO_DEADLINE_MAX_AGE_DAYS = 60
+
+
+def biddable(notice_type: str) -> bool:
+    t = notice_type.lower()
+    return not any(x in t for x in NOT_BIDDABLE)
+
+
+def version_key(r: dict) -> str:
+    """Amendments are new rows with a new NoticeId under the same solicitation
+    number, and older versions stay Active. Group them by agency + Sol#."""
+    sol = re.sub(r"[^A-Z0-9]", "", r.get("sol_number", "").upper())
+    agency = r.get("agency", "").split(" / ")[0].strip().upper()
+    return f"{agency}|{sol}" if sol else f"id|{r['notice_id']}"
 
 
 def filter_open(
@@ -131,18 +192,30 @@ def filter_open(
     state: str | None = None,
     naics_prefix: str | None = None,
 ) -> list[dict]:
-    """Keep active notices whose deadline hasn't passed, newest version per ID."""
-    latest: dict[str, dict] = {}
+    """Keep notices you can still bid on: one row per solicitation (its latest
+    version), active, biddable, and not past its deadline. A solicitation whose
+    latest row is an award notice is closed. Adds "versions" and "first_posted"."""
+    groups: dict[str, list[dict]] = {}
     for r in rows:
-        if not r["notice_id"] or not r["active"]:
+        if not r["notice_id"]:
+            continue
+        groups.setdefault(version_key(r), []).append(r)
+
+    out = []
+    for versions in groups.values():
+        # Full timestamps, so two versions posted the same day keep their real order.
+        versions.sort(key=lambda r: (r.get("posted_at") or datetime.min, r["notice_id"]))
+        r = versions[-1]
+        if not r["active"] or not biddable(r["type"]):
             continue
         if r["deadline"] and r["deadline"] < today:
+            continue
+        if not r["deadline"] and (not r["posted"] or (today - r["posted"]).days > NO_DEADLINE_MAX_AGE_DAYS):
             continue
         if state and r["state"] != state.upper():
             continue
         if naics_prefix and not r["naics"].startswith(naics_prefix):
             continue
-        prev = latest.get(r["notice_id"])
-        if prev is None or (r["posted"] or date.min) >= (prev["posted"] or date.min):
-            latest[r["notice_id"]] = r
-    return list(latest.values())
+        posted = [v["posted"] for v in versions if v["posted"]]
+        out.append({**r, "versions": len(versions), "first_posted": min(posted) if posted else None})
+    return out

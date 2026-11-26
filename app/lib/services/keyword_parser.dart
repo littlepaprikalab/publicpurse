@@ -1,61 +1,63 @@
 import '../models/filters.dart';
 
 /// Turns a search into filters without Ember. Used when no API key is set,
-/// or as a fallback if the Ember call fails.
+/// or as a fallback if the Ember call fails. It reads the work only (what,
+/// clearance, newcomer, deadline); where comes from the where control.
 class KeywordParser {
   const KeywordParser();
 
+  /// Whole words only ("porter", not "Porterville"; "tree", not "Peachtree").
   static final List<(RegExp, String)> _categoryHints = [
-    (RegExp(r'clean|janitor|custod|porter|floor'), 'Custodial'),
-    (RegExp(r'mow|landscap|grounds|tree|snow'), 'Grounds'),
-    (RegExp(r'hvac|boiler|chiller|heating|cooling'), 'HVAC repair'),
-    (RegExp(r'help desk| it |computer'), 'IT help desk'),
-    (RegExp(r'glove|medical|suppl'), 'Medical supplies'),
+    (RegExp(r'\b(clean|cleans|cleaning|cleaners?|janitors?|janitorial|custodial|custodians?|porters?|floors?|flooring)\b'), 'Custodial'),
+    (RegExp(r'\b(mow|mows|mowing|landscape|landscaping|landscapers?|grounds|trees?|snow)\b'), 'Grounds'),
+    (RegExp(r'\b(hvac|boilers?|chillers?|heating|cooling)\b'), 'HVAC repair'),
+    (RegExp(r'\b(help ?desk|computers?|it support)\b'), 'IT help desk'),
+    (RegExp(r'\b(gloves?|medical|supply|supplies)\b'), 'Medical supplies'),
   ];
 
-  static const Map<String, String> _stateNames = {
-    'texas': 'TX',
-    'oklahoma': 'OK',
-    'california': 'CA',
-    'virginia': 'VA',
-    'florida': 'FL',
-    'maryland': 'MD',
-    'georgia': 'GA',
-  };
+  /// Words that start a place ("near Porterville", "around Snow Hill"). The words after
+  /// them are dropped before reading the work, and never used as a place.
+  static final RegExp _placeStart = RegExp(r'\b(near|around|close to|outside of|outside)\s+', caseSensitive: false);
+  static const _stopWords = {'no', 'with', 'without', 'for', 'that', 'due', 'and', 'under', 'over', 'closing', 'easy', 'newcomer', 'which', 'who'};
 
-  static const Map<String, String> _cityHints = {
-    'san antonio': 'TX',
-    'new braunfels': 'TX',
-    'austin': 'TX',
-    'houston': 'TX',
-    'dallas': 'TX',
-    'fort worth': 'TX',
-    'killeen': 'TX',
-    'el paso': 'TX',
-    'oklahoma city': 'OK',
-    'tulsa': 'OK',
-  };
+  /// The search without place names: what follows "near"/"around" (up to a comma or a
+  /// word like "with"), and capitalized names after "in"/"by" ("IT in Snow Hill").
+  static String withoutPlaces(String text) {
+    var out = text;
+    for (final m in _placeStart.allMatches(text).toList().reversed) {
+      final rest = text.substring(m.end);
+      var end = 0;
+      for (final w in RegExp(r"[^\s,]+").allMatches(rest)) {
+        if (_stopWords.contains(w.group(0)!.toLowerCase()) || rest.substring(end, w.start).contains(',')) break;
+        end = w.end;
+      }
+      out = out.replaceRange(m.start, m.end + end, ' ');
+    }
+    return out.replaceAllMapped(RegExp(r"\b(in|by)\s+((?:[A-Z][\w'.-]*\s*)+)"), (m) => ' ');
+  }
 
-  static final RegExp _near = RegExp(r'near ([a-z .]+?)(,| no | with| in | for |$)');
   static final RegExp _noClearance = RegExp(r'no (security )?clearance|without (a )?clearance');
   static final RegExp _easy = RegExp(r'easy|first|newcomer|beginner|starter');
   static final RegExp _sourcesSought = RegExp(r'sources sought|get on the radar|early');
   static final RegExp _soon = RegExp(r'closing soon|due soon|this week|urgent');
 
-  Filters parse(
-    String text, {
-    List<String> categories = const [],
-    List<String> states = const [],
-  }) {
-    final t = ' ${text.toLowerCase()} ';
+  Filters parse(String text, {List<String> categories = const []}) {
+    final work = withoutPlaces(text);
+    final t = ' ${work.toLowerCase()} ';
 
+    // The hint that comes first in the search wins ("hvac in snow hill" is HVAC).
     String? category;
+    var at = 1 << 30;
     for (final (re, cat) in _categoryHints) {
-      if (re.hasMatch(t) && (categories.isEmpty || categories.contains(cat))) {
+      final m = re.firstMatch(t);
+      if (m != null && m.start < at && (categories.isEmpty || categories.contains(cat))) {
         category = cat;
-        break;
+        at = m.start;
       }
     }
+    // "IT" only in capitals, so the word "it" isn't the IT help desk.
+    final it = RegExp(r'\bIT\b').firstMatch(' $work ');
+    if (it != null && it.start < at && (categories.isEmpty || categories.contains('IT help desk'))) category = 'IT help desk';
     if (category == null) {
       for (final c in categories) {
         if (t.contains(c.toLowerCase())) {
@@ -65,41 +67,12 @@ class KeywordParser {
       }
     }
 
-    String? state;
-    for (final e in _stateNames.entries) {
-      if (t.contains(e.key)) {
-        state = e.value;
-        break;
-      }
-    }
-    if (state == null) {
-      for (final e in _cityHints.entries) {
-        if (t.contains(e.key)) {
-          state = e.value;
-          break;
-        }
-      }
-    }
-    if (state == null) {
-      for (final s in states) {
-        if (t.contains(' ${s.toLowerCase()} ')) {
-          state = s;
-          break;
-        }
-      }
-    }
-    if (state != null && states.isNotEmpty && !states.contains(state)) state = null;
-
-    final near = _near.firstMatch(t)?.group(1)?.trim();
-
     return Filters(
       category: category,
-      state: state,
       stage: _sourcesSought.hasMatch(t) ? 'Sources sought' : null,
       noClearance: _noClearance.hasMatch(t),
       newcomerMin: _easy.hasMatch(t) ? 4 : 0,
       dueWithinDays: _soon.hasMatch(t) ? 14 : 0,
-      near: (near == null || near.isEmpty) ? null : near,
     );
   }
 }

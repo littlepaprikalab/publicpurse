@@ -1,0 +1,248 @@
+import '../models/notice.dart';
+import '../models/profile.dart';
+import '../services/insights.dart';
+import '../theme/skin.dart';
+import '../ui.dart';
+import 'format.dart';
+import 'pencil.dart';
+import 'skin_widgets.dart';
+
+IconData categoryIcon(String c) => switch (c) {
+      'Custodial' => Icons.cleaning_services_outlined,
+      'Grounds' => Icons.eco_outlined,
+      'HVAC repair' => Icons.ac_unit,
+      'Pest control' => Icons.pest_control_outlined,
+      'Security guards' => Icons.shield_outlined,
+      'Waste and recycling' => Icons.recycling,
+      'Construction and renovation' => Icons.construction,
+      'Plumbing and electrical' => Icons.plumbing,
+      'Roofing and painting' => Icons.roofing,
+      'Engineering and architecture' => Icons.architecture,
+      'Office supplies and furniture' => Icons.inventory_2_outlined,
+      'Tools and hardware' => Icons.handyman_outlined,
+      'Uniforms and clothing' => Icons.checkroom,
+      'Vehicles and parts' => Icons.directions_car_outlined,
+      'Fuel and energy' => Icons.local_gas_station_outlined,
+      'Software and IT services' => Icons.code,
+      'Computers and electronics' => Icons.computer,
+      'IT help desk' => Icons.support_agent,
+      'Telecom and networking' => Icons.cell_tower,
+      'Medical supplies' => Icons.medical_services_outlined,
+      'Medical and health services' => Icons.local_hospital_outlined,
+      'Lab equipment and supplies' => Icons.biotech_outlined,
+      'Aircraft and ship parts' => Icons.flight,
+      'Defense equipment' => Icons.security,
+      'Consulting and research' => Icons.lightbulb_outline,
+      'Training and education' => Icons.school_outlined,
+      'Translation and interpreting' => Icons.translate,
+      'Printing and media' => Icons.print_outlined,
+      'Environmental services' => Icons.water_drop_outlined,
+      'Moving and storage' => Icons.local_shipping_outlined,
+      'Food service' => Icons.restaurant,
+      'Laundry and linens' => Icons.local_laundry_service_outlined,
+      'Travel and lodging' => Icons.hotel_outlined,
+      'Real estate and leasing' => Icons.apartment,
+      _ => Icons.help_outline,
+    };
+
+/// Fun's rotating tile colors.
+List<Color> funColors(SkinTokens t) => [t.blue, t.mint, t.pink, t.lemon, t.violet, t.coral, t.surface];
+
+/// Newcomer score as five dots (Pro) or pips (Fun).
+class NewcomerDots extends StatelessWidget {
+  const NewcomerDots({super.key, required this.score, this.size = 9});
+  final int score;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    return Semantics(
+      label: 'Newcomer fit $score of 5',
+      excludeSemantics: true,
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        for (var i = 0; i < 5; i++)
+          Container(
+            width: size,
+            height: size,
+            margin: const EdgeInsets.only(right: 3),
+            decoration: BoxDecoration(
+              color: i < score ? (t.isPro ? t.primary : t.mint) : Colors.transparent,
+              shape: BoxShape.circle,
+              border: Border.all(color: t.isPro ? t.primary : t.ink, width: t.isFun ? 1.5 : 1.2),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
+/// The second line under a notice: "San Antonio, TX · Sources sought · site visit Dec 3".
+String noticeSubline(Notice n, {Profile? profile, bool stage = true, bool clearance = true}) {
+  final parts = <String>[
+    if (n.place.isNotEmpty) n.place + (n.placeNote == 'office' ? ' (office)' : ''),
+    if (stage && n.stageLabel.isNotEmpty) n.stageLabel,
+    if (clearance && n.needsClearance) 'clearance needed',
+    if (n.siteVisit != null) 'site visit ${dateShort(n.siteVisit)}',
+  ];
+  final miles = profile == null ? null : distanceTo(n, profile);
+  if (miles != null && miles >= 3 && parts.isNotEmpty) parts[0] = '${parts[0]} · ${miles.round()} mi';
+  return parts.join(' · ');
+}
+
+/// A ranked pick: "1  Quarterly floor strip and wax…  25 days / Dec 20".
+class PickRow extends StatelessWidget {
+  const PickRow({super.key, required this.rank, required this.notice, required this.today, required this.onTap, this.markDays = false});
+  final int rank;
+  final Notice notice;
+  final DateTime today;
+  final VoidCallback onTap;
+  final bool markDays;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final d = notice.daysLeft(today);
+    final daysText = Text(d == null ? '—' : '$d  days', style: t.isPro ? t.mono(17, weight: FontWeight.w600, color: t.primary) : t.display(16));
+    final sem = 'Pick $rank: ${notice.summary}. ${noticeSubline(notice)}. ${daysLeftText(d)} left, due ${dateShort(notice.due)}.';
+    if (t.isFun) {
+      final colors = [t.coral, t.lemon, t.mint];
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: SkinCard(
+          onTap: onTap,
+          semanticLabel: sem,
+          child: ExcludeSemantics(
+            child: Row(children: [
+              Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: colors[(rank - 1) % 3], borderRadius: BorderRadius.circular(10), border: Border.all(color: t.ink, width: t.borderWidth)),
+                child: Text('$rank', style: t.display(22)),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(notice.summary, style: t.display(17, weight: FontWeight.w700), maxLines: 3, overflow: TextOverflow.ellipsis),
+                  const SizedBox(height: 4),
+                  Text(notice.place, style: t.body(14, color: t.muted)),
+                ]),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(color: t.lemon, borderRadius: BorderRadius.circular(10), border: Border.all(color: t.ink, width: 2)),
+                child: Text(d == null ? '—' : '${d}d', style: t.display(15)),
+              ),
+            ]),
+          ),
+        ),
+      );
+    }
+    return Semantics(
+      button: true,
+      label: sem,
+      container: true,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(width: 34, child: Text('$rank', style: t.display(30, color: t.accentDark))),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(notice.summary, style: t.body(17, weight: FontWeight.w600, height: 1.25), maxLines: 3, overflow: TextOverflow.ellipsis),
+                const SizedBox(height: 4),
+                Text(noticeSubline(notice, clearance: false), style: t.body(14, color: t.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
+              ]),
+            ),
+            const SizedBox(width: 10),
+            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              markDays ? PencilUnderline(child: daysText) : daysText,
+              Text(dateShort(notice.due), style: t.body(13, color: t.muted)),
+            ]),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// A plain notice row for lists: summary, place and stage, due, newcomer fit, tags.
+class NoticeRow extends StatelessWidget {
+  const NoticeRow({super.key, required this.notice, required this.today, required this.onTap, this.profile, this.trailing});
+  final Notice notice;
+  final DateTime today;
+  final VoidCallback onTap;
+  final Profile? profile;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final n = notice;
+    final d = n.daysLeft(today);
+    final canBidIt = profile == null || canBid(n.setAside, profile!.certs);
+    final sem = '${n.summary}. ${noticeSubline(n, profile: profile)}. Due ${dateShort(n.due)}, ${daysLeftText(d)} left. '
+        '${n.scored ? 'Newcomer fit ${n.newcomerFriendly} of 5.' : ''}${canBidIt ? '' : ' Set aside for ${n.setAside}.'}';
+    final body = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(n.summary, style: t.isPro ? t.body(16, weight: FontWeight.w600, height: 1.25) : t.display(16, weight: FontWeight.w700), maxLines: 3, overflow: TextOverflow.ellipsis),
+          const SizedBox(height: 4),
+          Text(noticeSubline(n, profile: profile), style: t.body(13, color: t.muted), maxLines: 2, overflow: TextOverflow.ellipsis),
+          const SizedBox(height: 6),
+          Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            if (n.scored) NewcomerDots(score: n.newcomerFriendly),
+            if (!canBidIt) const Tag('Set-aside you don\'t hold', tone: TagTone.amber),
+            if (n.amended) const Tag('Amended', tone: TagTone.gold),
+            if (n.demo) const Tag('Made up', tone: TagTone.navy),
+          ]),
+        ]),
+      ),
+      const SizedBox(width: 10),
+      trailing ??
+          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text(dateShort(n.due), style: t.isPro ? t.mono(14, weight: FontWeight.w600, color: t.primary) : t.display(15)),
+            Text(daysLeftText(d), style: t.body(12, color: d != null && d < kMinDaysToPrep ? t.warn : t.muted)),
+          ]),
+    ]);
+    if (t.isFun) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: SkinCard(onTap: onTap, semanticLabel: sem, padding: const EdgeInsets.all(14), child: ExcludeSemantics(child: body)),
+      );
+    }
+    return Semantics(
+      button: true,
+      container: true,
+      label: sem,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: InkWell(onTap: onTap, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14), child: body)),
+    );
+  }
+}
+
+/// Rows inside one Pro card with hairlines between, or Fun cards stacked.
+class RowGroup extends StatelessWidget {
+  const RowGroup({super.key, required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    if (t.isFun) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+    return SkinCard(
+      padding: EdgeInsets.zero,
+      clip: true,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (var i = 0; i < children.length; i++) ...[if (i > 0) Container(height: 1, color: t.line), children[i]],
+      ]),
+    );
+  }
+}

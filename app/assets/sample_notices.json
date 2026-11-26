@@ -1,7 +1,367 @@
 {
- "generated_at": "2026-11-25T00:00:00Z",
+ "generated_at": "2026-11-25T08:00:00+00:00",
+ "data_date": "2026-11-25",
+ "edition": {
+  "state": "TX",
+  "name": "Texas"
+ },
  "source": "made-up demo data",
  "cost_usd": 0,
+ "counts": {
+  "open": 72,
+  "home": 72,
+  "enriched": 72
+ },
+ "national": {
+  "total": 4460,
+  "place_stated": 4460
+ },
+ "categories": [
+  {
+   "name": "Custodial",
+   "group": "Building services",
+   "open": 39,
+   "week_ago": 50,
+   "naics": "561720",
+   "one_liner": "Mostly nightly office cleaning",
+   "themes": [
+    [
+     "Clinic cleaning",
+     15
+    ],
+    [
+     "Office and building cleaning",
+     13
+    ],
+    [
+     "Base facilities",
+     6
+    ]
+   ],
+   "national": 2341,
+   "states": {
+    "CA": 301,
+    "VA": 160,
+    "MD": 228,
+    "FL": 104,
+    "DC": 206,
+    "NY": 155,
+    "GA": 103,
+    "NC": 69,
+    "PA": 114,
+    "WA": 70,
+    "CO": 92,
+    "AZ": 72,
+    "IL": 48,
+    "OH": 96,
+    "OK": 56,
+    "NM": 51,
+    "AL": 34,
+    "SC": 59,
+    "TN": 40,
+    "MO": 47,
+    "LA": 35,
+    "TX": 39,
+    "SD": 7,
+    "ID": 17,
+    "ND": 8,
+    "KS": 7,
+    "UT": 13,
+    "KY": 13,
+    "NE": 5,
+    "AK": 1,
+    "MI": 7,
+    "MA": 17,
+    "WI": 13,
+    "OR": 1,
+    "IA": 6,
+    "VT": 4,
+    "IN": 9,
+    "HI": 13,
+    "ME": 11,
+    "NH": 10
+   }
+  },
+  {
+   "name": "Grounds",
+   "group": "Building services",
+   "open": 15,
+   "week_ago": 16,
+   "naics": "561730",
+   "one_liner": "Mowing and landscaping, mostly seasonal",
+   "themes": [
+    [
+     "Landscaping",
+     7
+    ],
+    [
+     "Seasonal mowing",
+     5
+    ]
+   ],
+   "national": 955,
+   "states": {
+    "CA": 104,
+    "VA": 63,
+    "MD": 71,
+    "FL": 77,
+    "DC": 48,
+    "NY": 67,
+    "GA": 30,
+    "NC": 42,
+    "PA": 50,
+    "WA": 37,
+    "CO": 18,
+    "AZ": 31,
+    "IL": 34,
+    "OH": 25,
+    "OK": 22,
+    "NM": 19,
+    "AL": 29,
+    "SC": 23,
+    "TN": 22,
+    "MO": 23,
+    "LA": 19,
+    "TX": 15,
+    "RI": 6,
+    "UT": 3,
+    "DE": 6,
+    "HI": 6,
+    "ND": 7,
+    "AR": 4,
+    "CT": 4,
+    "SD": 4,
+    "MI": 6,
+    "MA": 5,
+    "ID": 6,
+    "WV": 7,
+    "IA": 2,
+    "ME": 3,
+    "VT": 4,
+    "NH": 2,
+    "WI": 5,
+    "WY": 6
+   }
+  },
+  {
+   "name": "HVAC repair",
+   "group": "Building services",
+   "open": 11,
+   "week_ago": 14,
+   "naics": "238220",
+   "one_liner": "Rooftop unit upkeep, many at VA sites",
+   "themes": [
+    [
+     "Rooftop unit upkeep",
+     9
+    ]
+   ],
+   "national": 661,
+   "states": {
+    "CA": 72,
+    "VA": 43,
+    "MD": 41,
+    "FL": 36,
+    "DC": 48,
+    "NY": 25,
+    "GA": 23,
+    "NC": 41,
+    "PA": 42,
+    "WA": 18,
+    "CO": 31,
+    "AZ": 28,
+    "IL": 13,
+    "OH": 25,
+    "OK": 17,
+    "NM": 9,
+    "AL": 15,
+    "SC": 14,
+    "TN": 19,
+    "MO": 17,
+    "LA": 19,
+    "TX": 11,
+    "MN": 1,
+    "NV": 4,
+    "CT": 2,
+    "AR": 5,
+    "WY": 1,
+    "WI": 3,
+    "ND": 3,
+    "NH": 4,
+    "AK": 4,
+    "UT": 2,
+    "IN": 3,
+    "VT": 1,
+    "NJ": 5,
+    "DE": 4,
+    "MT": 3,
+    "SD": 3,
+    "RI": 4,
+    "ME": 2
+   }
+  },
+  {
+   "name": "Pest control",
+   "group": "Building services",
+   "open": 5,
+   "week_ago": 5,
+   "naics": "561710",
+   "one_liner": "Recurring service at clinics and offices",
+   "themes": [
+    [
+     "Recurring service",
+     5
+    ]
+   ],
+   "national": 325,
+   "states": {
+    "CA": 25,
+    "VA": 38,
+    "MD": 24,
+    "FL": 14,
+    "DC": 25,
+    "NY": 21,
+    "GA": 9,
+    "NC": 15,
+    "PA": 20,
+    "WA": 8,
+    "CO": 15,
+    "AZ": 9,
+    "IL": 8,
+    "OH": 11,
+    "OK": 5,
+    "NM": 10,
+    "AL": 8,
+    "SC": 5,
+    "TN": 7,
+    "MO": 8,
+    "LA": 7,
+    "TX": 5,
+    "NJ": 2,
+    "HI": 2,
+    "NE": 1,
+    "WI": 2,
+    "UT": 1,
+    "AK": 1,
+    "KS": 2,
+    "IA": 2,
+    "DE": 1,
+    "WY": 2,
+    "MA": 2,
+    "ND": 2,
+    "MS": 1,
+    "IN": 1,
+    "MN": 2,
+    "OR": 1,
+    "VT": 2,
+    "AR": 1
+   }
+  },
+  {
+   "name": "IT help desk",
+   "group": "IT and telecom",
+   "open": 1,
+   "week_ago": 1,
+   "naics": "541513",
+   "one_liner": "Help desk work that needs a clearance",
+   "themes": [],
+   "national": 91,
+   "states": {
+    "CA": 8,
+    "VA": 7,
+    "MD": 3,
+    "FL": 6,
+    "DC": 4,
+    "NY": 5,
+    "GA": 3,
+    "NC": 4,
+    "PA": 3,
+    "WA": 2,
+    "CO": 2,
+    "AZ": 2,
+    "IL": 1,
+    "OH": 3,
+    "OK": 2,
+    "NM": 2,
+    "AL": 2,
+    "SC": 1,
+    "TN": 1,
+    "MO": 1,
+    "LA": 2,
+    "TX": 1,
+    "MT": 1,
+    "KS": 1,
+    "MS": 2,
+    "NV": 2,
+    "NH": 1,
+    "MI": 1,
+    "UT": 1,
+    "WV": 2,
+    "IN": 1,
+    "NE": 2,
+    "ID": 1,
+    "ND": 2,
+    "HI": 2,
+    "MA": 2,
+    "ME": 1,
+    "WY": 1,
+    "DE": 1,
+    "KY": 2
+   }
+  },
+  {
+   "name": "Medical supplies",
+   "group": "Medical",
+   "open": 1,
+   "week_ago": 1,
+   "naics": "339113",
+   "one_liner": "Exam gloves, gowns and clinic supplies",
+   "themes": [],
+   "national": 87,
+   "states": {
+    "CA": 8,
+    "VA": 6,
+    "MD": 6,
+    "FL": 2,
+    "DC": 4,
+    "NY": 4,
+    "GA": 2,
+    "NC": 3,
+    "PA": 3,
+    "WA": 3,
+    "CO": 3,
+    "AZ": 2,
+    "IL": 3,
+    "OH": 2,
+    "OK": 1,
+    "NM": 1,
+    "AL": 2,
+    "SC": 1,
+    "TN": 1,
+    "MO": 2,
+    "LA": 1,
+    "TX": 1,
+    "DE": 2,
+    "MT": 1,
+    "SD": 1,
+    "AR": 2,
+    "HI": 2,
+    "OR": 2,
+    "KY": 1,
+    "ID": 1,
+    "MA": 2,
+    "IA": 1,
+    "UT": 2,
+    "WY": 1,
+    "NJ": 1,
+    "NE": 2,
+    "WI": 1,
+    "ME": 2,
+    "VT": 1,
+    "CT": 1
+   }
+  }
+ ],
  "notices": [
   {
    "id": "demo-01",
@@ -34,7 +394,28 @@
     }
    ],
    "demo": true,
-   "sam_url": ""
+   "sam_url": "",
+   "enriched": true,
+   "first_posted": "2026-11-18",
+   "amended": false,
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "lat": 29.4632,
+   "lon": -98.5238,
+   "site_visit": "2026-12-03",
+   "incumbent": {
+    "who": "Riverwalk Demo Facility Services",
+    "amount": 301000,
+    "value": 468000,
+    "start": "2022-02-01",
+    "end": "2027-01-31",
+    "agency": "General Services Administration",
+    "source": "usaspending",
+    "per_year": 93600,
+    "months": 60,
+    "miles": 1
+   }
   },
   {
    "id": "demo-02",
@@ -61,7 +442,15 @@
     }
    ],
    "demo": true,
-   "sam_url": ""
+   "sam_url": "",
+   "enriched": true,
+   "first_posted": "2026-11-21",
+   "amended": false,
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "lat": 29.6994,
+   "lon": -98.1148
   },
   {
    "id": "demo-03",
@@ -95,7 +484,15 @@
     }
    ],
    "demo": true,
-   "sam_url": ""
+   "sam_url": "",
+   "enriched": true,
+   "first_posted": "2026-11-10",
+   "amended": false,
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "lat": 31.1171,
+   "lon": -97.7278
   },
   {
    "id": "demo-04",
@@ -122,7 +519,15 @@
     }
    ],
    "demo": true,
-   "sam_url": ""
+   "sam_url": "",
+   "enriched": true,
+   "first_posted": "2026-11-23",
+   "amended": false,
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "lat": 29.4632,
+   "lon": -98.5238
   },
   {
    "id": "demo-05",
@@ -136,7 +541,7 @@
    "city": "Fort Worth",
    "state": "TX",
    "due": "2027-01-08",
-   "posted": "2026-11-12",
+   "posted": "2026-11-24",
    "scale": "95,000 sq ft, up to 5 years",
    "needs_clearance": false,
    "newcomer_friendly": 3,
@@ -151,7 +556,15 @@
     }
    ],
    "demo": true,
-   "sam_url": ""
+   "sam_url": "",
+   "enriched": true,
+   "first_posted": "2026-11-10",
+   "amended": true,
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "lat": 32.7555,
+   "lon": -97.3308
   },
   {
    "id": "demo-06",
@@ -180,7 +593,15 @@
     }
    ],
    "demo": true,
-   "sam_url": ""
+   "sam_url": "",
+   "enriched": true,
+   "first_posted": "2026-11-14",
+   "amended": false,
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "lat": 29.4632,
+   "lon": -98.5238
   },
   {
    "id": "demo-07",
@@ -209,7 +630,15 @@
     }
    ],
    "demo": true,
-   "sam_url": ""
+   "sam_url": "",
+   "enriched": true,
+   "first_posted": "2026-11-19",
+   "amended": false,
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "lat": 35.4676,
+   "lon": -97.5164
   },
   {
    "id": "demo-08",
@@ -238,7 +667,15 @@
     }
    ],
    "demo": true,
-   "sam_url": ""
+   "sam_url": "",
+   "enriched": true,
+   "first_posted": "2026-11-17",
+   "amended": false,
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "lat": 29.3586,
+   "lon": -103.5408
   },
   {
    "id": "demo-09",
@@ -268,7 +705,15 @@
     }
    ],
    "demo": true,
-   "sam_url": ""
+   "sam_url": "",
+   "enriched": true,
+   "first_posted": "2026-11-16",
+   "amended": false,
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "lat": 30.2672,
+   "lon": -97.7431
   },
   {
    "id": "demo-10",
@@ -297,7 +742,15 @@
     }
    ],
    "demo": true,
-   "sam_url": ""
+   "sam_url": "",
+   "enriched": true,
+   "first_posted": "2026-11-24",
+   "amended": false,
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "lat": 36.154,
+   "lon": -95.9928
   },
   {
    "id": "demo-11",
@@ -327,7 +780,15 @@
     }
    ],
    "demo": true,
-   "sam_url": ""
+   "sam_url": "",
+   "enriched": true,
+   "first_posted": "2026-11-13",
+   "amended": false,
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "lat": 29.4632,
+   "lon": -98.5238
   },
   {
    "id": "demo-12",
@@ -356,7 +817,2941 @@
     }
    ],
    "demo": true,
+   "sam_url": "",
+   "enriched": true,
+   "first_posted": "2026-11-20",
+   "amended": false,
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "lat": 29.7604,
+   "lon": -95.3698
+  },
+  {
+   "id": "demo-13",
+   "title": "S--JANITORIAL SVCS VA CLINIC SCHERTZ",
+   "summary": "Cleaning at 4 VA clinic sites, about 26,000 sq ft",
+   "category": "Custodial",
+   "agency": "Veterans Affairs",
+   "notice_type": "Presolicitation",
+   "set_aside": "Total small business",
+   "naics": "561720",
+   "city": "Schertz",
+   "state": "TX",
+   "lat": 29.5652,
+   "lon": -98.2697,
+   "due": "2026-11-30",
+   "posted": "2026-11-06",
+   "first_posted": "2026-11-06",
+   "amended": false,
+   "enriched": true,
+   "scale": "26,000 sq ft, 4 sites, 12 months",
+   "needs_clearance": false,
+   "barriers": [
+    "4 sites",
+    "Mandatory site visit"
+   ],
+   "newcomer_friendly": 2,
+   "description": "The contractor shall provide custodial services three days per week for a VA clinic of approximately 26,000 square feet in Schertz, Texas. Work covers 4 separate sites within the Schertz area. A site visit will be held on December 3, 2026; attendance is mandatory. Offerors shall provide three past performance references from the last three years. Award will be made to the lowest priced technically acceptable offer.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 26,000 square feet"
+    },
+    {
+     "field": "barriers",
+     "quote": "Work covers 4 separate sites"
+    },
+    {
+     "field": "barriers",
+     "quote": "attendance is mandatory"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": "",
+   "site_visit": "2026-12-03"
+  },
+  {
+   "id": "demo-14",
+   "title": "S--JANITORIAL SVCS BASE SUPPORT BUILDING AMARILLO",
+   "summary": "Part-week cleaning of a 8,000 sq ft base support building",
+   "category": "Custodial",
+   "agency": "Department of the Air Force",
+   "notice_type": "Combined synopsis/solicitation",
+   "set_aside": "Total small business",
+   "naics": "561720",
+   "city": "Amarillo",
+   "state": "TX",
+   "lat": 35.222,
+   "lon": -101.8313,
+   "due": "2026-12-24",
+   "posted": "2026-11-15",
+   "first_posted": "2026-11-15",
+   "amended": false,
+   "enriched": true,
+   "scale": "8,000 sq ft, 1 site, 12 months",
+   "needs_clearance": false,
+   "barriers": [],
+   "newcomer_friendly": 5,
+   "description": "The contractor shall provide custodial services three days per week for a base support building of approximately 8,000 square feet in Amarillo, Texas. Offerors shall provide three past performance references from the last three years. Award will be made to the lowest priced technically acceptable offer.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 8,000 square feet"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-15",
+   "title": "S--JANITORIAL SVCS ARMY RESERVE CENTER SEGUIN",
+   "summary": "Part-week cleaning of a 42,000 sq ft Army reserve center",
+   "category": "Custodial",
+   "agency": "Department of the Army",
+   "notice_type": "Combined synopsis/solicitation",
+   "set_aside": "",
+   "naics": "561720",
+   "city": "Seguin",
+   "state": "TX",
+   "lat": 29.5888,
+   "lon": -97.9653,
+   "due": "2026-12-04",
+   "posted": "2026-11-18",
+   "first_posted": "2026-11-18",
+   "amended": false,
+   "enriched": true,
+   "scale": "42,000 sq ft, 1 site, 12 months",
+   "needs_clearance": false,
+   "barriers": [],
+   "newcomer_friendly": 4,
+   "description": "The contractor shall provide custodial services three days per week for a Army reserve center of approximately 42,000 square feet in Seguin, Texas. Offerors shall provide three past performance references from the last three years. Award will be made to the lowest priced technically acceptable offer.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 42,000 square feet"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-16",
+   "title": "S--JANITORIAL SVCS IRS OFFICE CONVERSE",
+   "summary": "Nightly cleaning of a 80,000 sq ft IRS office",
+   "category": "Custodial",
+   "agency": "Internal Revenue Service",
+   "notice_type": "Solicitation",
+   "set_aside": "",
+   "naics": "561720",
+   "city": "Converse",
+   "state": "TX",
+   "lat": 29.5091,
+   "lon": -98.3166,
+   "due": "2026-12-21",
+   "posted": "2026-11-08",
+   "first_posted": "2026-11-08",
+   "amended": false,
+   "enriched": true,
+   "scale": "80,000 sq ft, 1 site, 12 months",
+   "needs_clearance": false,
+   "barriers": [
+    "Bonding required"
+   ],
+   "newcomer_friendly": 2,
+   "description": "The contractor shall provide custodial services nightly, Monday through Friday for a IRS office of approximately 80,000 square feet in Converse, Texas. A performance bond of 20 percent of the contract price is required. Offerors shall provide three past performance references from the last three years. Award will be made to the lowest priced technically acceptable offer.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 80,000 square feet"
+    },
+    {
+     "field": "barriers",
+     "quote": "A performance bond of 20 percent"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-17",
+   "title": "S--JANITORIAL SVCS FEDERAL OFFICE BUILDING HOUSTON",
+   "summary": "Nightly cleaning of a 80,000 sq ft federal office building",
+   "category": "Custodial",
+   "agency": "General Services Administration",
+   "notice_type": "Solicitation",
+   "set_aside": "Total small business",
+   "naics": "561720",
+   "city": "Houston",
+   "state": "TX",
+   "lat": 29.7604,
+   "lon": -95.3698,
+   "due": "2026-12-12",
+   "posted": "2026-11-09",
+   "first_posted": "2026-11-09",
+   "amended": false,
+   "enriched": true,
+   "scale": "80,000 sq ft, 1 site, 12 months",
+   "needs_clearance": true,
+   "barriers": [
+    "Clearance required",
+    "Bonding required"
+   ],
+   "newcomer_friendly": 1,
+   "description": "The contractor shall provide custodial services nightly, Monday through Friday for a federal office building of approximately 80,000 square feet in Houston, Texas. All contractor personnel must hold a Secret security clearance before starting work. A performance bond of 20 percent of the contract price is required. Offerors shall provide three past performance references from the last three years. Award will be made to the lowest priced technically acceptable offer.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 80,000 square feet"
+    },
+    {
+     "field": "needs_clearance",
+     "quote": "must hold a Secret security clearance"
+    },
+    {
+     "field": "barriers",
+     "quote": "A performance bond of 20 percent"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-18",
+   "title": "S--JANITORIAL SVCS USDA SERVICE CENTER SAN MARCOS",
+   "summary": "Cleaning at 2 USDA service center sites, about 64,000 sq ft",
+   "category": "Custodial",
+   "agency": "Department of Agriculture",
+   "notice_type": "Sources sought",
+   "set_aside": "",
+   "naics": "561720",
+   "city": "San Marcos",
+   "state": "TX",
+   "lat": 29.8833,
+   "lon": -97.9414,
+   "due": "2026-12-03",
+   "posted": "2026-11-07",
+   "first_posted": "2026-11-07",
+   "amended": false,
+   "enriched": true,
+   "scale": "64,000 sq ft, 2 sites, 12 months",
+   "needs_clearance": false,
+   "barriers": [
+    "2 sites",
+    "Mandatory site visit",
+    "Bonding required"
+   ],
+   "newcomer_friendly": 2,
+   "description": "The contractor shall provide custodial services nightly, Monday through Friday for a USDA service center of approximately 64,000 square feet in San Marcos, Texas. Work covers 2 separate sites within the San Marcos area. A site visit will be held on November 29, 2026; attendance is mandatory. A performance bond of 20 percent of the contract price is required. Offerors shall provide three past performance references from the last three years. Award will be made to the lowest priced technically acceptable offer.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 64,000 square feet"
+    },
+    {
+     "field": "barriers",
+     "quote": "Work covers 2 separate sites"
+    },
+    {
+     "field": "barriers",
+     "quote": "attendance is mandatory"
+    },
+    {
+     "field": "barriers",
+     "quote": "A performance bond of 20 percent"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": "",
+   "site_visit": "2026-11-29"
+  },
+  {
+   "id": "demo-19",
+   "title": "S--JANITORIAL SVCS FEDERAL OFFICE BUILDING WACO",
+   "summary": "Part-week cleaning of a 120,000 sq ft federal office building",
+   "category": "Custodial",
+   "agency": "General Services Administration",
+   "notice_type": "Solicitation",
+   "set_aside": "Women-owned small business (WOSB)",
+   "naics": "561720",
+   "city": "Waco",
+   "state": "TX",
+   "lat": 31.5493,
+   "lon": -97.1467,
+   "due": "2027-01-16",
+   "posted": "2026-11-24",
+   "first_posted": "2026-11-24",
+   "amended": false,
+   "enriched": true,
+   "scale": "120,000 sq ft, 1 site, 12 months",
+   "needs_clearance": false,
+   "barriers": [
+    "Mandatory site visit"
+   ],
+   "newcomer_friendly": 3,
+   "description": "The contractor shall provide custodial services three days per week for a federal office building of approximately 120,000 square feet in Waco, Texas. A site visit will be held on December 2, 2026; attendance is mandatory. Offerors shall provide three past performance references from the last three years. Award will be made to the lowest priced technically acceptable offer.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 120,000 square feet"
+    },
+    {
+     "field": "barriers",
+     "quote": "attendance is mandatory"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": "",
+   "site_visit": "2026-12-02"
+  },
+  {
+   "id": "demo-20",
+   "title": "S--JANITORIAL SVCS VA CLINIC CONVERSE",
+   "summary": "Nightly cleaning of a 120,000 sq ft VA clinic",
+   "category": "Custodial",
+   "agency": "Veterans Affairs",
+   "notice_type": "Combined synopsis/solicitation",
+   "set_aside": "Women-owned small business (WOSB)",
+   "naics": "561720",
+   "city": "Converse",
+   "state": "TX",
+   "lat": 29.5091,
+   "lon": -98.3166,
+   "due": "2026-12-19",
+   "posted": "2026-11-07",
+   "first_posted": "2026-11-07",
+   "amended": false,
+   "enriched": true,
+   "scale": "120,000 sq ft, 1 site, 12 months",
+   "needs_clearance": false,
+   "barriers": [],
+   "newcomer_friendly": 3,
+   "description": "The contractor shall provide custodial services five nights per week for a VA clinic of approximately 120,000 square feet in Converse, Texas. Offerors shall provide three past performance references from the last three years. Award will be made to the lowest priced technically acceptable offer.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 120,000 square feet"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-21",
+   "title": "S--JANITORIAL SVCS USDA SERVICE CENTER AMARILLO",
+   "summary": "Cleaning at 4 USDA service center sites, about 12,000 sq ft",
+   "category": "Custodial",
+   "agency": "Department of Agriculture",
+   "notice_type": "Combined synopsis/solicitation",
+   "set_aside": "",
+   "naics": "561720",
+   "city": "Amarillo",
+   "state": "TX",
+   "lat": 35.222,
+   "lon": -101.8313,
+   "due": "2026-12-24",
+   "posted": "2026-11-08",
+   "first_posted": "2026-11-08",
+   "amended": false,
+   "enriched": true,
+   "scale": "12,000 sq ft, 4 sites, 12 months",
+   "needs_clearance": false,
+   "barriers": [
+    "4 sites"
+   ],
+   "newcomer_friendly": 2,
+   "description": "The contractor shall provide custodial services five nights per week for a USDA service center of approximately 12,000 square feet in Amarillo, Texas. Work covers 4 separate sites within the Amarillo area. Offerors shall provide three past performance references from the last three years. Award will be made to the lowest priced technically acceptable offer.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 12,000 square feet"
+    },
+    {
+     "field": "barriers",
+     "quote": "Work covers 4 separate sites"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-22",
+   "title": "S--JANITORIAL SVCS IRS OFFICE AMARILLO",
+   "summary": "Nightly cleaning of a 120,000 sq ft IRS office",
+   "category": "Custodial",
+   "agency": "Internal Revenue Service",
+   "notice_type": "Combined synopsis/solicitation",
+   "set_aside": "Service-disabled veteran-owned small business (SDVOSB)",
+   "naics": "561720",
+   "city": "Amarillo",
+   "state": "TX",
+   "lat": 35.222,
+   "lon": -101.8313,
+   "due": "2026-12-03",
+   "posted": "2026-11-14",
+   "first_posted": "2026-11-14",
+   "amended": false,
+   "enriched": true,
+   "scale": "120,000 sq ft, 1 site, 12 months",
+   "needs_clearance": false,
+   "barriers": [
+    "Bonding required"
+   ],
+   "newcomer_friendly": 2,
+   "description": "The contractor shall provide custodial services nightly, Monday through Friday for a IRS office of approximately 120,000 square feet in Amarillo, Texas. A performance bond of 20 percent of the contract price is required. Offerors shall provide three past performance references from the last three years. Award will be made to the lowest priced technically acceptable offer.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 120,000 square feet"
+    },
+    {
+     "field": "barriers",
+     "quote": "A performance bond of 20 percent"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-23",
+   "title": "S--JANITORIAL SVCS SOCIAL SECURITY OFFICE BOERNE",
+   "summary": "Part-week cleaning of a 8,000 sq ft Social Security office",
+   "category": "Custodial",
+   "agency": "Social Security Administration",
+   "notice_type": "Solicitation",
+   "set_aside": "Total small business",
+   "naics": "561720",
+   "city": "Boerne",
+   "state": "TX",
+   "lat": 29.7947,
+   "lon": -98.732,
+   "due": "2026-12-12",
+   "posted": "2026-11-14",
+   "first_posted": "2026-11-14",
+   "amended": false,
+   "enriched": true,
+   "scale": "8,000 sq ft, 1 site, 12 months",
+   "needs_clearance": false,
+   "barriers": [],
+   "newcomer_friendly": 5,
+   "description": "The contractor shall provide custodial services three days per week for a Social Security office of approximately 8,000 square feet in Boerne, Texas. Offerors shall provide three past performance references from the last three years. Award will be made to the lowest priced technically acceptable offer.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 8,000 square feet"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-24",
+   "title": "S--JANITORIAL SVCS FEDERAL OFFICE BUILDING SCHERTZ",
+   "summary": "Part-week cleaning of a 14,000 sq ft federal office building",
+   "category": "Custodial",
+   "agency": "General Services Administration",
+   "notice_type": "Combined synopsis/solicitation",
+   "set_aside": "Total small business",
+   "naics": "561720",
+   "city": "Schertz",
+   "state": "TX",
+   "lat": 29.5652,
+   "lon": -98.2697,
+   "due": "2026-12-28",
+   "posted": "2026-11-13",
+   "first_posted": "2026-11-13",
+   "amended": false,
+   "enriched": true,
+   "scale": "14,000 sq ft, 1 site, 12 months",
+   "needs_clearance": false,
+   "barriers": [
+    "Mandatory site visit"
+   ],
+   "newcomer_friendly": 5,
+   "description": "The contractor shall provide custodial services three days per week for a federal office building of approximately 14,000 square feet in Schertz, Texas. A site visit will be held on December 5, 2026; attendance is mandatory. Offerors shall provide three past performance references from the last three years. Award will be made to the lowest priced technically acceptable offer.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 14,000 square feet"
+    },
+    {
+     "field": "barriers",
+     "quote": "attendance is mandatory"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": "",
+   "site_visit": "2026-12-05"
+  },
+  {
+   "id": "demo-25",
+   "title": "S--JANITORIAL SVCS USDA SERVICE CENTER CONVERSE",
+   "summary": "Part-week cleaning of a 22,000 sq ft USDA service center",
+   "category": "Custodial",
+   "agency": "Department of Agriculture",
+   "notice_type": "Combined synopsis/solicitation",
+   "set_aside": "Total small business",
+   "naics": "561720",
+   "city": "Converse",
+   "state": "TX",
+   "lat": 29.5091,
+   "lon": -98.3166,
+   "due": "2026-12-14",
+   "posted": "2026-11-23",
+   "first_posted": "2026-11-23",
+   "amended": false,
+   "enriched": true,
+   "scale": "22,000 sq ft, 1 site, 12 months",
+   "needs_clearance": false,
+   "barriers": [],
+   "newcomer_friendly": 4,
+   "description": "The contractor shall provide custodial services three days per week for a USDA service center of approximately 22,000 square feet in Converse, Texas. Offerors shall provide three past performance references from the last three years. Award will be made to the lowest priced technically acceptable offer.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 22,000 square feet"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-26",
+   "title": "S--JANITORIAL SVCS IRS OFFICE SAN ANTONIO",
+   "summary": "Part-week cleaning of a 6,000 sq ft IRS office",
+   "category": "Custodial",
+   "agency": "Internal Revenue Service",
+   "notice_type": "Combined synopsis/solicitation",
+   "set_aside": "",
+   "naics": "561720",
+   "city": "San Antonio",
+   "state": "TX",
+   "lat": 29.4632,
+   "lon": -98.5238,
+   "due": "2026-12-01",
+   "posted": "2026-11-14",
+   "first_posted": "2026-11-14",
+   "amended": false,
+   "enriched": true,
+   "scale": "6,000 sq ft, 1 site, 12 months",
+   "needs_clearance": false,
+   "barriers": [],
+   "newcomer_friendly": 5,
+   "description": "The contractor shall provide custodial services three days per week for a IRS office of approximately 6,000 square feet in San Antonio, Texas. Offerors shall provide three past performance references from the last three years. Award will be made to the lowest priced technically acceptable offer.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 6,000 square feet"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-27",
+   "title": "S--JANITORIAL SVCS USDA SERVICE CENTER DEL RIO",
+   "summary": "Nightly cleaning of a 22,000 sq ft USDA service center",
+   "category": "Custodial",
+   "agency": "Department of Agriculture",
+   "notice_type": "Combined synopsis/solicitation",
+   "set_aside": "",
+   "naics": "561720",
+   "city": "Del Rio",
+   "state": "TX",
+   "lat": 29.3627,
+   "lon": -100.8968,
+   "due": "2026-12-04",
+   "posted": "2026-11-22",
+   "first_posted": "2026-11-22",
+   "amended": false,
+   "enriched": true,
+   "scale": "22,000 sq ft, 1 site, 12 months",
+   "needs_clearance": false,
+   "barriers": [],
+   "newcomer_friendly": 4,
+   "description": "The contractor shall provide custodial services five nights per week for a USDA service center of approximately 22,000 square feet in Del Rio, Texas. Offerors shall provide three past performance references from the last three years. Award will be made to the lowest priced technically acceptable offer.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 22,000 square feet"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-28",
+   "title": "S--JANITORIAL SVCS POSTAL FACILITY LUBBOCK",
+   "summary": "Nightly cleaning of a 120,000 sq ft postal facility",
+   "category": "Custodial",
+   "agency": "U.S. Postal Service",
+   "notice_type": "Sources sought",
+   "set_aside": "Women-owned small business (WOSB)",
+   "naics": "561720",
+   "city": "Lubbock",
+   "state": "TX",
+   "lat": 33.5779,
+   "lon": -101.8552,
+   "due": "2026-12-16",
+   "posted": "2026-11-10",
+   "first_posted": "2026-11-10",
+   "amended": false,
+   "enriched": true,
+   "scale": "120,000 sq ft, 1 site, 12 months",
+   "needs_clearance": false,
+   "barriers": [
+    "Bonding required"
+   ],
+   "newcomer_friendly": 2,
+   "description": "The contractor shall provide custodial services five nights per week for a postal facility of approximately 120,000 square feet in Lubbock, Texas. A performance bond of 20 percent of the contract price is required. Offerors shall provide three past performance references from the last three years. Award will be made to the lowest priced technically acceptable offer.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 120,000 square feet"
+    },
+    {
+     "field": "barriers",
+     "quote": "A performance bond of 20 percent"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-29",
+   "title": "S--JANITORIAL SVCS BASE SUPPORT BUILDING CONVERSE",
+   "summary": "Part-week cleaning of a 12,000 sq ft base support building",
+   "category": "Custodial",
+   "agency": "Department of the Air Force",
+   "notice_type": "Sources sought",
+   "set_aside": "Total small business",
+   "naics": "561720",
+   "city": "Converse",
+   "state": "TX",
+   "lat": 29.5091,
+   "lon": -98.3166,
+   "due": "2026-12-16",
+   "posted": "2026-11-09",
+   "first_posted": "2026-11-09",
+   "amended": false,
+   "enriched": true,
+   "scale": "12,000 sq ft, 1 site, 12 months",
+   "needs_clearance": false,
+   "barriers": [],
+   "newcomer_friendly": 5,
+   "description": "The contractor shall provide custodial services three days per week for a base support building of approximately 12,000 square feet in Converse, Texas. Offerors shall provide three past performance references from the last three years. Award will be made to the lowest priced technically acceptable offer.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 12,000 square feet"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-30",
+   "title": "S--JANITORIAL SVCS USDA SERVICE CENTER KERRVILLE",
+   "summary": "Nightly cleaning of a 12,000 sq ft USDA service center",
+   "category": "Custodial",
+   "agency": "Department of Agriculture",
+   "notice_type": "Sources sought",
+   "set_aside": "Total small business",
+   "naics": "561720",
+   "city": "Kerrville",
+   "state": "TX",
+   "lat": 30.0474,
+   "lon": -99.1403,
+   "due": "2026-12-12",
+   "posted": "2026-11-25",
+   "first_posted": "2026-11-25",
+   "amended": false,
+   "enriched": true,
+   "scale": "12,000 sq ft, 1 site, 12 months",
+   "needs_clearance": false,
+   "barriers": [],
+   "newcomer_friendly": 5,
+   "description": "The contractor shall provide custodial services five nights per week for a USDA service center of approximately 12,000 square feet in Kerrville, Texas. Offerors shall provide three past performance references from the last three years. Award will be made to the lowest priced technically acceptable offer.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 12,000 square feet"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-31",
+   "title": "S--JANITORIAL SVCS BASE SUPPORT BUILDING UNIVERSAL CITY",
+   "summary": "Nightly cleaning of a 120,000 sq ft base support building",
+   "category": "Custodial",
+   "agency": "Department of the Air Force",
+   "notice_type": "Combined synopsis/solicitation",
+   "set_aside": "Total small business",
+   "naics": "561720",
+   "city": "Universal City",
+   "state": "TX",
+   "lat": 29.5507,
+   "lon": -98.2967,
+   "due": "2026-12-01",
+   "posted": "2026-11-09",
+   "first_posted": "2026-11-09",
+   "amended": false,
+   "enriched": true,
+   "scale": "120,000 sq ft, 1 site, 12 months",
+   "needs_clearance": false,
+   "barriers": [
+    "Bonding required"
+   ],
+   "newcomer_friendly": 2,
+   "description": "The contractor shall provide custodial services nightly, Monday through Friday for a base support building of approximately 120,000 square feet in Universal City, Texas. A performance bond of 20 percent of the contract price is required. Offerors shall provide three past performance references from the last three years. Award will be made to the lowest priced technically acceptable offer.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 120,000 square feet"
+    },
+    {
+     "field": "barriers",
+     "quote": "A performance bond of 20 percent"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-32",
+   "title": "S--JANITORIAL SVCS VA CLINIC HOUSTON",
+   "summary": "Part-week cleaning of a 12,000 sq ft VA clinic",
+   "category": "Custodial",
+   "agency": "Veterans Affairs",
+   "notice_type": "Solicitation",
+   "set_aside": "Total small business",
+   "naics": "561720",
+   "city": "Houston",
+   "state": "TX",
+   "lat": 29.7604,
+   "lon": -95.3698,
+   "due": "2026-11-30",
+   "posted": "2026-11-06",
+   "first_posted": "2026-11-06",
+   "amended": false,
+   "enriched": true,
+   "scale": "12,000 sq ft, 1 site, 12 months",
+   "needs_clearance": false,
+   "barriers": [
+    "Mandatory site visit"
+   ],
+   "newcomer_friendly": 5,
+   "description": "The contractor shall provide custodial services three days per week for a VA clinic of approximately 12,000 square feet in Houston, Texas. A site visit will be held on December 2, 2026; attendance is mandatory. Offerors shall provide three past performance references from the last three years. Award will be made to the lowest priced technically acceptable offer.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 12,000 square feet"
+    },
+    {
+     "field": "barriers",
+     "quote": "attendance is mandatory"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": "",
+   "site_visit": "2026-12-02"
+  },
+  {
+   "id": "demo-33",
+   "title": "S--JANITORIAL SVCS IRS OFFICE DEL RIO",
+   "summary": "Nightly cleaning of a 48,000 sq ft IRS office",
+   "category": "Custodial",
+   "agency": "Internal Revenue Service",
+   "notice_type": "Combined synopsis/solicitation",
+   "set_aside": "8(a)",
+   "naics": "561720",
+   "city": "Del Rio",
+   "state": "TX",
+   "lat": 29.3627,
+   "lon": -100.8968,
+   "due": "2026-11-30",
+   "posted": "2026-11-17",
+   "first_posted": "2026-11-17",
+   "amended": false,
+   "enriched": true,
+   "scale": "48,000 sq ft, 1 site, 12 months",
+   "needs_clearance": false,
+   "barriers": [
+    "Mandatory site visit"
+   ],
+   "newcomer_friendly": 3,
+   "description": "The contractor shall provide custodial services five nights per week for a IRS office of approximately 48,000 square feet in Del Rio, Texas. A site visit will be held on December 1, 2026; attendance is mandatory. Offerors shall provide three past performance references from the last three years. Award will be made to the lowest priced technically acceptable offer.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 48,000 square feet"
+    },
+    {
+     "field": "barriers",
+     "quote": "attendance is mandatory"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": "",
+   "site_visit": "2026-12-01"
+  },
+  {
+   "id": "demo-34",
+   "title": "S--JANITORIAL SVCS BASE SUPPORT BUILDING LAREDO",
+   "summary": "Cleaning at 4 base support building sites, about 120,000 sq ft",
+   "category": "Custodial",
+   "agency": "Department of the Air Force",
+   "notice_type": "Solicitation",
+   "set_aside": "Total small business",
+   "naics": "561720",
+   "city": "Laredo",
+   "state": "TX",
+   "lat": 27.5306,
+   "lon": -99.4803,
+   "due": "2027-01-16",
+   "posted": "2026-11-10",
+   "first_posted": "2026-11-10",
+   "amended": false,
+   "enriched": true,
+   "scale": "120,000 sq ft, 4 sites, 12 months",
+   "needs_clearance": false,
+   "barriers": [
+    "4 sites",
+    "Mandatory site visit"
+   ],
+   "newcomer_friendly": 2,
+   "description": "The contractor shall provide custodial services nightly, Monday through Friday for a base support building of approximately 120,000 square feet in Laredo, Texas. Work covers 4 separate sites within the Laredo area. A site visit will be held on December 3, 2026; attendance is mandatory. Offerors shall provide three past performance references from the last three years. Award will be made to the lowest priced technically acceptable offer.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 120,000 square feet"
+    },
+    {
+     "field": "barriers",
+     "quote": "Work covers 4 separate sites"
+    },
+    {
+     "field": "barriers",
+     "quote": "attendance is mandatory"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": "",
+   "site_visit": "2026-12-03"
+  },
+  {
+   "id": "demo-35",
+   "title": "S--JANITORIAL SVCS SOCIAL SECURITY OFFICE BOERNE",
+   "summary": "Cleaning at 4 Social Security office sites, about 12,000 sq ft",
+   "category": "Custodial",
+   "agency": "Social Security Administration",
+   "notice_type": "Solicitation",
+   "set_aside": "",
+   "naics": "561720",
+   "city": "Boerne",
+   "state": "TX",
+   "lat": 29.7947,
+   "lon": -98.732,
+   "due": "2027-01-01",
+   "posted": "2026-11-16",
+   "first_posted": "2026-11-16",
+   "amended": false,
+   "enriched": true,
+   "scale": "12,000 sq ft, 4 sites, 12 months",
+   "needs_clearance": false,
+   "barriers": [
+    "4 sites"
+   ],
+   "newcomer_friendly": 2,
+   "description": "The contractor shall provide custodial services three days per week for a Social Security office of approximately 12,000 square feet in Boerne, Texas. Work covers 4 separate sites within the Boerne area. Offerors shall provide three past performance references from the last three years. Award will be made to the lowest priced technically acceptable offer.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 12,000 square feet"
+    },
+    {
+     "field": "barriers",
+     "quote": "Work covers 4 separate sites"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-36",
+   "title": "S--JANITORIAL SVCS BASE SUPPORT BUILDING HOUSTON",
+   "summary": "Part-week cleaning of a 55,000 sq ft base support building",
+   "category": "Custodial",
+   "agency": "Department of the Air Force",
+   "notice_type": "Solicitation",
+   "set_aside": "Service-disabled veteran-owned small business (SDVOSB)",
+   "naics": "561720",
+   "city": "Houston",
+   "state": "TX",
+   "lat": 29.7604,
+   "lon": -95.3698,
+   "due": "2026-11-28",
+   "posted": "2026-11-14",
+   "first_posted": "2026-11-14",
+   "amended": false,
+   "enriched": true,
+   "scale": "55,000 sq ft, 1 site, 12 months",
+   "needs_clearance": false,
+   "barriers": [],
+   "newcomer_friendly": 3,
+   "description": "The contractor shall provide custodial services three days per week for a base support building of approximately 55,000 square feet in Houston, Texas. Offerors shall provide three past performance references from the last three years. Award will be made to the lowest priced technically acceptable offer.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 55,000 square feet"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-37",
+   "title": "S--JANITORIAL SVCS IRS OFFICE BOERNE",
+   "summary": "Nightly cleaning of a 18,000 sq ft IRS office",
+   "category": "Custodial",
+   "agency": "Internal Revenue Service",
+   "notice_type": "Solicitation",
+   "set_aside": "Total small business",
+   "naics": "561720",
+   "city": "Boerne",
+   "state": "TX",
+   "lat": 29.7947,
+   "lon": -98.732,
+   "due": "2026-12-19",
+   "posted": "2026-11-06",
+   "first_posted": "2026-11-06",
+   "amended": false,
+   "enriched": true,
+   "scale": "18,000 sq ft, 1 site, 12 months",
+   "needs_clearance": false,
+   "barriers": [],
+   "newcomer_friendly": 5,
+   "description": "The contractor shall provide custodial services five nights per week for a IRS office of approximately 18,000 square feet in Boerne, Texas. Offerors shall provide three past performance references from the last three years. Award will be made to the lowest priced technically acceptable offer.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 18,000 square feet"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-38",
+   "title": "S--JANITORIAL SVCS POSTAL FACILITY CONVERSE",
+   "summary": "Cleaning at 4 postal facility sites, about 26,000 sq ft",
+   "category": "Custodial",
+   "agency": "U.S. Postal Service",
+   "notice_type": "Solicitation",
+   "set_aside": "Total small business",
+   "naics": "561720",
+   "city": "Converse",
+   "state": "TX",
+   "lat": 29.5091,
+   "lon": -98.3166,
+   "due": "2026-12-08",
+   "posted": "2026-11-16",
+   "first_posted": "2026-11-16",
+   "amended": false,
+   "enriched": true,
+   "scale": "26,000 sq ft, 4 sites, 12 months",
+   "needs_clearance": false,
+   "barriers": [
+    "4 sites",
+    "Mandatory site visit"
+   ],
+   "newcomer_friendly": 2,
+   "description": "The contractor shall provide custodial services three days per week for a postal facility of approximately 26,000 square feet in Converse, Texas. Work covers 4 separate sites within the Converse area. A site visit will be held on November 29, 2026; attendance is mandatory. Offerors shall provide three past performance references from the last three years. Award will be made to the lowest priced technically acceptable offer.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 26,000 square feet"
+    },
+    {
+     "field": "barriers",
+     "quote": "Work covers 4 separate sites"
+    },
+    {
+     "field": "barriers",
+     "quote": "attendance is mandatory"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": "",
+   "site_visit": "2026-11-29"
+  },
+  {
+   "id": "demo-39",
+   "title": "S--JANITORIAL SVCS POSTAL FACILITY SAN ANTONIO",
+   "summary": "Nightly cleaning of a 12,000 sq ft postal facility",
+   "category": "Custodial",
+   "agency": "U.S. Postal Service",
+   "notice_type": "Combined synopsis/solicitation",
+   "set_aside": "Total small business",
+   "naics": "561720",
+   "city": "San Antonio",
+   "state": "TX",
+   "lat": 29.4632,
+   "lon": -98.5238,
+   "due": "2026-12-19",
+   "posted": "2026-11-24",
+   "first_posted": "2026-11-24",
+   "amended": false,
+   "enriched": true,
+   "scale": "12,000 sq ft, 1 site, 12 months",
+   "needs_clearance": false,
+   "barriers": [],
+   "newcomer_friendly": 5,
+   "description": "The contractor shall provide custodial services nightly, Monday through Friday for a postal facility of approximately 12,000 square feet in San Antonio, Texas. Offerors shall provide three past performance references from the last three years. Award will be made to the lowest priced technically acceptable offer.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 12,000 square feet"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-40",
+   "title": "S--JANITORIAL SVCS VA CLINIC AUSTIN",
+   "summary": "Nightly cleaning of a 9,000 sq ft VA clinic",
+   "category": "Custodial",
+   "agency": "Veterans Affairs",
+   "notice_type": "Solicitation",
+   "set_aside": "",
+   "naics": "561720",
+   "city": "Austin",
+   "state": "TX",
+   "lat": 30.2672,
+   "lon": -97.7431,
+   "due": "2026-12-08",
+   "posted": "2026-11-16",
+   "first_posted": "2026-11-16",
+   "amended": false,
+   "enriched": true,
+   "scale": "9,000 sq ft, 1 site, 12 months",
+   "needs_clearance": false,
+   "barriers": [],
+   "newcomer_friendly": 5,
+   "description": "The contractor shall provide custodial services five nights per week for a VA clinic of approximately 9,000 square feet in Austin, Texas. Offerors shall provide three past performance references from the last three years. Award will be made to the lowest priced technically acceptable offer.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 9,000 square feet"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-41",
+   "title": "S--JANITORIAL SVCS POSTAL FACILITY DALLAS",
+   "summary": "Cleaning at 4 postal facility sites, about 48,000 sq ft",
+   "category": "Custodial",
+   "agency": "U.S. Postal Service",
+   "notice_type": "Sources sought",
+   "set_aside": "Women-owned small business (WOSB)",
+   "naics": "561720",
+   "city": "Dallas",
+   "state": "TX",
+   "lat": 32.7767,
+   "lon": -96.797,
+   "due": "2026-12-19",
+   "posted": "2026-11-15",
+   "first_posted": "2026-11-15",
+   "amended": false,
+   "enriched": true,
+   "scale": "48,000 sq ft, 4 sites, 12 months",
+   "needs_clearance": false,
+   "barriers": [
+    "4 sites",
+    "Mandatory site visit"
+   ],
+   "newcomer_friendly": 2,
+   "description": "The contractor shall provide custodial services nightly, Monday through Friday for a postal facility of approximately 48,000 square feet in Dallas, Texas. Work covers 4 separate sites within the Dallas area. A site visit will be held on December 5, 2026; attendance is mandatory. Offerors shall provide three past performance references from the last three years. Award will be made to the lowest priced technically acceptable offer.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 48,000 square feet"
+    },
+    {
+     "field": "barriers",
+     "quote": "Work covers 4 separate sites"
+    },
+    {
+     "field": "barriers",
+     "quote": "attendance is mandatory"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": "",
+   "site_visit": "2026-12-05"
+  },
+  {
+   "id": "demo-42",
+   "title": "S--JANITORIAL SVCS SOCIAL SECURITY OFFICE AMARILLO",
+   "summary": "Nightly cleaning of a 26,000 sq ft Social Security office",
+   "category": "Custodial",
+   "agency": "Social Security Administration",
+   "notice_type": "Solicitation",
+   "set_aside": "8(a)",
+   "naics": "561720",
+   "city": "Amarillo",
+   "state": "TX",
+   "lat": 35.222,
+   "lon": -101.8313,
+   "due": "2026-12-06",
+   "posted": "2026-11-15",
+   "first_posted": "2026-11-15",
+   "amended": false,
+   "enriched": true,
+   "scale": "26,000 sq ft, 1 site, 12 months",
+   "needs_clearance": false,
+   "barriers": [
+    "Mandatory site visit"
+   ],
+   "newcomer_friendly": 4,
+   "description": "The contractor shall provide custodial services five nights per week for a Social Security office of approximately 26,000 square feet in Amarillo, Texas. A site visit will be held on November 29, 2026; attendance is mandatory. Offerors shall provide three past performance references from the last three years. Award will be made to the lowest priced technically acceptable offer.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 26,000 square feet"
+    },
+    {
+     "field": "barriers",
+     "quote": "attendance is mandatory"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": "",
+   "site_visit": "2026-11-29"
+  },
+  {
+   "id": "demo-43",
+   "title": "S--JANITORIAL SVCS IRS OFFICE UNIVERSAL CITY",
+   "summary": "Nightly cleaning of a 36,000 sq ft IRS office",
+   "category": "Custodial",
+   "agency": "Internal Revenue Service",
+   "notice_type": "Combined synopsis/solicitation",
+   "set_aside": "",
+   "naics": "561720",
+   "city": "Universal City",
+   "state": "TX",
+   "lat": 29.5507,
+   "lon": -98.2967,
+   "due": "2026-11-28",
+   "posted": "2026-11-12",
+   "first_posted": "2026-11-12",
+   "amended": false,
+   "enriched": true,
+   "scale": "36,000 sq ft, 1 site, 12 months",
+   "needs_clearance": false,
+   "barriers": [],
+   "newcomer_friendly": 4,
+   "description": "The contractor shall provide custodial services five nights per week for a IRS office of approximately 36,000 square feet in Universal City, Texas. Offerors shall provide three past performance references from the last three years. Award will be made to the lowest priced technically acceptable offer.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 36,000 square feet"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-44",
+   "title": "S--JANITORIAL SVCS SOCIAL SECURITY OFFICE DALLAS",
+   "summary": "Cleaning at 4 Social Security office sites, about 6,000 sq ft",
+   "category": "Custodial",
+   "agency": "Social Security Administration",
+   "notice_type": "Presolicitation",
+   "set_aside": "HUBZone",
+   "naics": "561720",
+   "city": "Dallas",
+   "state": "TX",
+   "lat": 32.7767,
+   "lon": -96.797,
+   "due": "2026-12-12",
+   "posted": "2026-11-11",
+   "first_posted": "2026-11-11",
+   "amended": false,
+   "enriched": true,
+   "scale": "6,000 sq ft, 4 sites, 12 months",
+   "needs_clearance": false,
+   "barriers": [
+    "4 sites"
+   ],
+   "newcomer_friendly": 2,
+   "description": "The contractor shall provide custodial services five nights per week for a Social Security office of approximately 6,000 square feet in Dallas, Texas. Work covers 4 separate sites within the Dallas area. Offerors shall provide three past performance references from the last three years. Award will be made to the lowest priced technically acceptable offer.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 6,000 square feet"
+    },
+    {
+     "field": "barriers",
+     "quote": "Work covers 4 separate sites"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-45",
+   "title": "S--JANITORIAL SVCS USDA SERVICE CENTER NEW BRAUNFELS",
+   "summary": "Nightly cleaning of a 22,000 sq ft USDA service center",
+   "category": "Custodial",
+   "agency": "Department of Agriculture",
+   "notice_type": "Combined synopsis/solicitation",
+   "set_aside": "HUBZone",
+   "naics": "561720",
+   "city": "New Braunfels",
+   "state": "TX",
+   "lat": 29.6994,
+   "lon": -98.1148,
+   "due": "2026-11-30",
+   "posted": "2026-11-05",
+   "first_posted": "2026-11-05",
+   "amended": false,
+   "enriched": true,
+   "scale": "22,000 sq ft, 1 site, 12 months",
+   "needs_clearance": false,
+   "barriers": [],
+   "newcomer_friendly": 4,
+   "description": "The contractor shall provide custodial services five nights per week for a USDA service center of approximately 22,000 square feet in New Braunfels, Texas. Offerors shall provide three past performance references from the last three years. Award will be made to the lowest priced technically acceptable offer.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 22,000 square feet"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-46",
+   "title": "S--JANITORIAL SVCS VA CLINIC NEW BRAUNFELS",
+   "summary": "Part-week cleaning of a 120,000 sq ft VA clinic",
+   "category": "Custodial",
+   "agency": "Veterans Affairs",
+   "notice_type": "Combined synopsis/solicitation",
+   "set_aside": "Women-owned small business (WOSB)",
+   "naics": "561720",
+   "city": "New Braunfels",
+   "state": "TX",
+   "lat": 29.6994,
+   "lon": -98.1148,
+   "due": "2026-12-12",
+   "posted": "2026-11-14",
+   "first_posted": "2026-11-14",
+   "amended": false,
+   "enriched": true,
+   "scale": "120,000 sq ft, 1 site, 12 months",
+   "needs_clearance": false,
+   "barriers": [
+    "Bonding required"
+   ],
+   "newcomer_friendly": 2,
+   "description": "The contractor shall provide custodial services three days per week for a VA clinic of approximately 120,000 square feet in New Braunfels, Texas. A performance bond of 20 percent of the contract price is required. Offerors shall provide three past performance references from the last three years. Award will be made to the lowest priced technically acceptable offer.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 120,000 square feet"
+    },
+    {
+     "field": "barriers",
+     "quote": "A performance bond of 20 percent"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-47",
+   "title": "S--GROUNDS MAINT SAN ANTONIO",
+   "summary": "Mowing and landscaping on 35 acres at a base support building",
+   "category": "Grounds",
+   "agency": "Department of the Air Force",
+   "notice_type": "Solicitation",
+   "set_aside": "",
+   "naics": "561730",
+   "city": "San Antonio",
+   "state": "TX",
+   "lat": 29.4632,
+   "lon": -98.5238,
+   "due": "2026-12-24",
+   "posted": "2026-11-17",
+   "first_posted": "2026-11-17",
+   "amended": false,
+   "enriched": true,
+   "scale": "35 acres, 1 site",
+   "needs_clearance": false,
+   "barriers": [],
+   "newcomer_friendly": 3,
+   "description": "The contractor shall provide grounds maintenance, mowing and landscaping for approximately 35 acres at the base support building in San Antonio, Texas. The contractor shall furnish all equipment, labor and materials.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 35 acres"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-48",
+   "title": "S--GROUNDS MAINT AUSTIN",
+   "summary": "Mowing and landscaping on 12 acres at a Social Security office",
+   "category": "Grounds",
+   "agency": "Social Security Administration",
+   "notice_type": "Sources sought",
+   "set_aside": "Total small business",
+   "naics": "561730",
+   "city": "Austin",
+   "state": "TX",
+   "lat": 30.2672,
+   "lon": -97.7431,
+   "due": "2026-11-30",
+   "posted": "2026-11-11",
+   "first_posted": "2026-11-11",
+   "amended": false,
+   "enriched": true,
+   "scale": "12 acres, 1 site",
+   "needs_clearance": false,
+   "barriers": [
+    "Seasonal schedule"
+   ],
+   "newcomer_friendly": 4,
+   "description": "The contractor shall provide grounds maintenance, mowing and landscaping for approximately 12 acres at the Social Security office in Austin, Texas. Mowing is required every two weeks from March through October. The contractor shall furnish all equipment, labor and materials.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 12 acres"
+    },
+    {
+     "field": "barriers",
+     "quote": "every two weeks from March through October"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-49",
+   "title": "S--GROUNDS MAINT SAN ANTONIO",
+   "summary": "Mowing and landscaping on 35 acres at a IRS office",
+   "category": "Grounds",
+   "agency": "Internal Revenue Service",
+   "notice_type": "Sources sought",
+   "set_aside": "Women-owned small business (WOSB)",
+   "naics": "561730",
+   "city": "San Antonio",
+   "state": "TX",
+   "lat": 29.4632,
+   "lon": -98.5238,
+   "due": "2027-01-01",
+   "posted": "2026-11-22",
+   "first_posted": "2026-11-22",
+   "amended": false,
+   "enriched": true,
+   "scale": "35 acres, 1 site",
+   "needs_clearance": false,
+   "barriers": [],
+   "newcomer_friendly": 3,
+   "description": "The contractor shall provide grounds maintenance, mowing and landscaping for approximately 35 acres at the IRS office in San Antonio, Texas. The contractor shall furnish all equipment, labor and materials.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 35 acres"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-50",
+   "title": "S--GROUNDS MAINT KERRVILLE",
+   "summary": "Mowing and landscaping on 12 acres at a Social Security office",
+   "category": "Grounds",
+   "agency": "Social Security Administration",
+   "notice_type": "Presolicitation",
+   "set_aside": "",
+   "naics": "561730",
+   "city": "Kerrville",
+   "state": "TX",
+   "lat": 30.0474,
+   "lon": -99.1403,
+   "due": "2026-12-03",
+   "posted": "2026-11-24",
+   "first_posted": "2026-11-24",
+   "amended": false,
+   "enriched": true,
+   "scale": "12 acres, 1 site",
+   "needs_clearance": false,
+   "barriers": [
+    "Seasonal schedule"
+   ],
+   "newcomer_friendly": 4,
+   "description": "The contractor shall provide grounds maintenance, mowing and landscaping for approximately 12 acres at the Social Security office in Kerrville, Texas. Mowing is required every two weeks from March through October. The contractor shall furnish all equipment, labor and materials.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 12 acres"
+    },
+    {
+     "field": "barriers",
+     "quote": "every two weeks from March through October"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-51",
+   "title": "S--GROUNDS MAINT ROUND ROCK",
+   "summary": "Mowing and landscaping on 20 acres at a Social Security office",
+   "category": "Grounds",
+   "agency": "Social Security Administration",
+   "notice_type": "Sources sought",
+   "set_aside": "Women-owned small business (WOSB)",
+   "naics": "561730",
+   "city": "Round Rock",
+   "state": "TX",
+   "lat": 30.5083,
+   "lon": -97.6789,
+   "due": "2026-11-30",
+   "posted": "2026-11-25",
+   "first_posted": "2026-11-25",
+   "amended": false,
+   "enriched": true,
+   "scale": "20 acres, 1 site",
+   "needs_clearance": false,
+   "barriers": [],
+   "newcomer_friendly": 4,
+   "description": "The contractor shall provide grounds maintenance, mowing and landscaping for approximately 20 acres at the Social Security office in Round Rock, Texas. The contractor shall furnish all equipment, labor and materials.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 20 acres"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-52",
+   "title": "S--GROUNDS MAINT WACO",
+   "summary": "Mowing and landscaping on 35 acres at a IRS office",
+   "category": "Grounds",
+   "agency": "Internal Revenue Service",
+   "notice_type": "Solicitation",
+   "set_aside": "Women-owned small business (WOSB)",
+   "naics": "561730",
+   "city": "Waco",
+   "state": "TX",
+   "lat": 31.5493,
+   "lon": -97.1467,
+   "due": "2026-12-19",
+   "posted": "2026-11-18",
+   "first_posted": "2026-11-18",
+   "amended": false,
+   "enriched": true,
+   "scale": "35 acres, 1 site",
+   "needs_clearance": false,
+   "barriers": [],
+   "newcomer_friendly": 3,
+   "description": "The contractor shall provide grounds maintenance, mowing and landscaping for approximately 35 acres at the IRS office in Waco, Texas. The contractor shall furnish all equipment, labor and materials.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 35 acres"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-53",
+   "title": "S--GROUNDS MAINT SAN ANTONIO",
+   "summary": "Mowing and landscaping on 20 acres at a IRS office",
+   "category": "Grounds",
+   "agency": "Internal Revenue Service",
+   "notice_type": "Solicitation",
+   "set_aside": "Women-owned small business (WOSB)",
+   "naics": "561730",
+   "city": "San Antonio",
+   "state": "TX",
+   "lat": 29.4632,
+   "lon": -98.5238,
+   "due": "2026-12-14",
+   "posted": "2026-11-19",
+   "first_posted": "2026-11-19",
+   "amended": false,
+   "enriched": true,
+   "scale": "20 acres, 1 site",
+   "needs_clearance": false,
+   "barriers": [],
+   "newcomer_friendly": 4,
+   "description": "The contractor shall provide grounds maintenance, mowing and landscaping for approximately 20 acres at the IRS office in San Antonio, Texas. The contractor shall furnish all equipment, labor and materials.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 20 acres"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-54",
+   "title": "S--GROUNDS MAINT NEW BRAUNFELS",
+   "summary": "Mowing and landscaping on 5 acres at a postal facility",
+   "category": "Grounds",
+   "agency": "U.S. Postal Service",
+   "notice_type": "Combined synopsis/solicitation",
+   "set_aside": "8(a)",
+   "naics": "561730",
+   "city": "New Braunfels",
+   "state": "TX",
+   "lat": 29.6994,
+   "lon": -98.1148,
+   "due": "2026-12-14",
+   "posted": "2026-11-22",
+   "first_posted": "2026-11-22",
+   "amended": false,
+   "enriched": true,
+   "scale": "5 acres, 1 site",
+   "needs_clearance": false,
+   "barriers": [
+    "Seasonal schedule"
+   ],
+   "newcomer_friendly": 5,
+   "description": "The contractor shall provide grounds maintenance, mowing and landscaping for approximately 5 acres at the postal facility in New Braunfels, Texas. Mowing is required every two weeks from March through October. The contractor shall furnish all equipment, labor and materials.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 5 acres"
+    },
+    {
+     "field": "barriers",
+     "quote": "every two weeks from March through October"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-55",
+   "title": "S--GROUNDS MAINT FORT WORTH",
+   "summary": "Mowing and landscaping on 35 acres at a Army reserve center",
+   "category": "Grounds",
+   "agency": "Department of the Army",
+   "notice_type": "Solicitation",
+   "set_aside": "Women-owned small business (WOSB)",
+   "naics": "561730",
+   "city": "Fort Worth",
+   "state": "TX",
+   "lat": 32.7555,
+   "lon": -97.3308,
+   "due": "2027-01-01",
+   "posted": "2026-11-13",
+   "first_posted": "2026-11-13",
+   "amended": false,
+   "enriched": true,
+   "scale": "35 acres, 1 site",
+   "needs_clearance": false,
+   "barriers": [
+    "Seasonal schedule"
+   ],
+   "newcomer_friendly": 3,
+   "description": "The contractor shall provide grounds maintenance, mowing and landscaping for approximately 35 acres at the Army reserve center in Fort Worth, Texas. Mowing is required every two weeks from March through October. The contractor shall furnish all equipment, labor and materials.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 35 acres"
+    },
+    {
+     "field": "barriers",
+     "quote": "every two weeks from March through October"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-56",
+   "title": "S--GROUNDS MAINT CONVERSE",
+   "summary": "Mowing and landscaping on 8 acres at a Social Security office",
+   "category": "Grounds",
+   "agency": "Social Security Administration",
+   "notice_type": "Solicitation",
+   "set_aside": "",
+   "naics": "561730",
+   "city": "Converse",
+   "state": "TX",
+   "lat": 29.5091,
+   "lon": -98.3166,
+   "due": "2026-12-14",
+   "posted": "2026-11-13",
+   "first_posted": "2026-11-13",
+   "amended": false,
+   "enriched": true,
+   "scale": "8 acres, 1 site",
+   "needs_clearance": false,
+   "barriers": [],
+   "newcomer_friendly": 5,
+   "description": "The contractor shall provide grounds maintenance, mowing and landscaping for approximately 8 acres at the Social Security office in Converse, Texas. The contractor shall furnish all equipment, labor and materials.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 8 acres"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-57",
+   "title": "S--GROUNDS MAINT DEL RIO",
+   "summary": "Mowing and landscaping on 5 acres at a IRS office",
+   "category": "Grounds",
+   "agency": "Internal Revenue Service",
+   "notice_type": "Solicitation",
+   "set_aside": "Total small business",
+   "naics": "561730",
+   "city": "Del Rio",
+   "state": "TX",
+   "lat": 29.3627,
+   "lon": -100.8968,
+   "due": "2026-12-12",
+   "posted": "2026-11-15",
+   "first_posted": "2026-11-15",
+   "amended": false,
+   "enriched": true,
+   "scale": "5 acres, 1 site",
+   "needs_clearance": false,
+   "barriers": [
+    "Seasonal schedule"
+   ],
+   "newcomer_friendly": 5,
+   "description": "The contractor shall provide grounds maintenance, mowing and landscaping for approximately 5 acres at the IRS office in Del Rio, Texas. Mowing is required every two weeks from March through October. The contractor shall furnish all equipment, labor and materials.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 5 acres"
+    },
+    {
+     "field": "barriers",
+     "quote": "every two weeks from March through October"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-58",
+   "title": "S--GROUNDS MAINT SEGUIN",
+   "summary": "Mowing and landscaping on 5 acres at a federal office building",
+   "category": "Grounds",
+   "agency": "General Services Administration",
+   "notice_type": "Combined synopsis/solicitation",
+   "set_aside": "Total small business",
+   "naics": "561730",
+   "city": "Seguin",
+   "state": "TX",
+   "lat": 29.5888,
+   "lon": -97.9653,
+   "due": "2027-01-01",
+   "posted": "2026-11-22",
+   "first_posted": "2026-11-22",
+   "amended": false,
+   "enriched": true,
+   "scale": "5 acres, 1 site",
+   "needs_clearance": false,
+   "barriers": [],
+   "newcomer_friendly": 5,
+   "description": "The contractor shall provide grounds maintenance, mowing and landscaping for approximately 5 acres at the federal office building in Seguin, Texas. The contractor shall furnish all equipment, labor and materials.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "approximately 5 acres"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-59",
+   "title": "J--HVAC PM AND REPAIR SEGUIN",
+   "summary": "Upkeep and repair of 14 rooftop HVAC units",
+   "category": "HVAC repair",
+   "agency": "Department of the Army",
+   "notice_type": "Sources sought",
+   "set_aside": "Service-disabled veteran-owned small business (SDVOSB)",
+   "naics": "238220",
+   "city": "Seguin",
+   "state": "TX",
+   "lat": 29.5888,
+   "lon": -97.9653,
+   "due": "2026-12-03",
+   "posted": "2026-11-17",
+   "first_posted": "2026-11-17",
+   "amended": false,
+   "enriched": true,
+   "scale": "14 units, 1 site, 12 months",
+   "needs_clearance": false,
+   "barriers": [
+    "Licensed technicians"
+   ],
+   "newcomer_friendly": 3,
+   "description": "The contractor shall provide preventive maintenance and repair for 14 rooftop HVAC units at the Army reserve center in Seguin, Texas. Technicians must hold a current EPA Section 608 certification.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "14 rooftop HVAC units"
+    },
+    {
+     "field": "barriers",
+     "quote": "must hold a current EPA Section 608 certification"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-60",
+   "title": "J--HVAC PM AND REPAIR ABILENE",
+   "summary": "Upkeep and repair of 22 rooftop HVAC units",
+   "category": "HVAC repair",
+   "agency": "Department of Agriculture",
+   "notice_type": "Combined synopsis/solicitation",
+   "set_aside": "Total small business",
+   "naics": "238220",
+   "city": "Abilene",
+   "state": "TX",
+   "lat": 32.4487,
+   "lon": -99.7331,
+   "due": "2026-11-30",
+   "posted": "2026-11-21",
+   "first_posted": "2026-11-21",
+   "amended": false,
+   "enriched": true,
+   "scale": "22 units, 1 site, 12 months",
+   "needs_clearance": false,
+   "barriers": [
+    "Licensed technicians"
+   ],
+   "newcomer_friendly": 3,
+   "description": "The contractor shall provide preventive maintenance and repair for 22 rooftop HVAC units at the USDA service center in Abilene, Texas. Technicians must hold a current EPA Section 608 certification.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "22 rooftop HVAC units"
+    },
+    {
+     "field": "barriers",
+     "quote": "must hold a current EPA Section 608 certification"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-61",
+   "title": "J--HVAC PM AND REPAIR SAN ANTONIO",
+   "summary": "Upkeep and repair of 4 rooftop HVAC units",
+   "category": "HVAC repair",
+   "agency": "Department of Agriculture",
+   "notice_type": "Solicitation",
+   "set_aside": "Service-disabled veteran-owned small business (SDVOSB)",
+   "naics": "238220",
+   "city": "San Antonio",
+   "state": "TX",
+   "lat": 29.4632,
+   "lon": -98.5238,
+   "due": "2026-12-06",
+   "posted": "2026-11-25",
+   "first_posted": "2026-11-25",
+   "amended": false,
+   "enriched": true,
+   "scale": "4 units, 1 site, 12 months",
+   "needs_clearance": false,
+   "barriers": [
+    "Licensed technicians"
+   ],
+   "newcomer_friendly": 4,
+   "description": "The contractor shall provide preventive maintenance and repair for 4 rooftop HVAC units at the USDA service center in San Antonio, Texas. Technicians must hold a current EPA Section 608 certification.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "4 rooftop HVAC units"
+    },
+    {
+     "field": "barriers",
+     "quote": "must hold a current EPA Section 608 certification"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-62",
+   "title": "J--HVAC PM AND REPAIR SAN ANTONIO",
+   "summary": "Upkeep and repair of 14 rooftop HVAC units",
+   "category": "HVAC repair",
+   "agency": "Department of the Army",
+   "notice_type": "Solicitation",
+   "set_aside": "",
+   "naics": "238220",
+   "city": "San Antonio",
+   "state": "TX",
+   "lat": 29.4632,
+   "lon": -98.5238,
+   "due": "2027-01-01",
+   "posted": "2026-11-18",
+   "first_posted": "2026-11-18",
+   "amended": false,
+   "enriched": true,
+   "scale": "14 units, 1 site, 12 months",
+   "needs_clearance": false,
+   "barriers": [
+    "Licensed technicians"
+   ],
+   "newcomer_friendly": 3,
+   "description": "The contractor shall provide preventive maintenance and repair for 14 rooftop HVAC units at the Army reserve center in San Antonio, Texas. Technicians must hold a current EPA Section 608 certification.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "14 rooftop HVAC units"
+    },
+    {
+     "field": "barriers",
+     "quote": "must hold a current EPA Section 608 certification"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-63",
+   "title": "J--HVAC PM AND REPAIR DALLAS",
+   "summary": "Upkeep and repair of 10 rooftop HVAC units",
+   "category": "HVAC repair",
+   "agency": "General Services Administration",
+   "notice_type": "Presolicitation",
+   "set_aside": "Total small business",
+   "naics": "238220",
+   "city": "Dallas",
+   "state": "TX",
+   "lat": 32.7767,
+   "lon": -96.797,
+   "due": "2026-11-28",
+   "posted": "2026-11-08",
+   "first_posted": "2026-11-08",
+   "amended": false,
+   "enriched": true,
+   "scale": "10 units, 1 site, 12 months",
+   "needs_clearance": false,
+   "barriers": [
+    "Licensed technicians"
+   ],
+   "newcomer_friendly": 4,
+   "description": "The contractor shall provide preventive maintenance and repair for 10 rooftop HVAC units at the federal office building in Dallas, Texas. Technicians must hold a current EPA Section 608 certification.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "10 rooftop HVAC units"
+    },
+    {
+     "field": "barriers",
+     "quote": "must hold a current EPA Section 608 certification"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-64",
+   "title": "J--HVAC PM AND REPAIR ABILENE",
+   "summary": "Upkeep and repair of 10 rooftop HVAC units",
+   "category": "HVAC repair",
+   "agency": "Department of the Army",
+   "notice_type": "Sources sought",
+   "set_aside": "Total small business",
+   "naics": "238220",
+   "city": "Abilene",
+   "state": "TX",
+   "lat": 32.4487,
+   "lon": -99.7331,
+   "due": "2027-01-10",
+   "posted": "2026-11-14",
+   "first_posted": "2026-11-14",
+   "amended": false,
+   "enriched": true,
+   "scale": "10 units, 1 site, 12 months",
+   "needs_clearance": false,
+   "barriers": [
+    "Licensed technicians"
+   ],
+   "newcomer_friendly": 4,
+   "description": "The contractor shall provide preventive maintenance and repair for 10 rooftop HVAC units at the Army reserve center in Abilene, Texas. Technicians must hold a current EPA Section 608 certification.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "10 rooftop HVAC units"
+    },
+    {
+     "field": "barriers",
+     "quote": "must hold a current EPA Section 608 certification"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-65",
+   "title": "J--HVAC PM AND REPAIR LUBBOCK",
+   "summary": "Upkeep and repair of 10 rooftop HVAC units",
+   "category": "HVAC repair",
+   "agency": "Internal Revenue Service",
+   "notice_type": "Solicitation",
+   "set_aside": "Total small business",
+   "naics": "238220",
+   "city": "Lubbock",
+   "state": "TX",
+   "lat": 33.5779,
+   "lon": -101.8552,
+   "due": "2026-12-03",
+   "posted": "2026-11-25",
+   "first_posted": "2026-11-25",
+   "amended": false,
+   "enriched": true,
+   "scale": "10 units, 1 site, 12 months",
+   "needs_clearance": false,
+   "barriers": [
+    "Licensed technicians"
+   ],
+   "newcomer_friendly": 4,
+   "description": "The contractor shall provide preventive maintenance and repair for 10 rooftop HVAC units at the IRS office in Lubbock, Texas. Technicians must hold a current EPA Section 608 certification.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "10 rooftop HVAC units"
+    },
+    {
+     "field": "barriers",
+     "quote": "must hold a current EPA Section 608 certification"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-66",
+   "title": "J--HVAC PM AND REPAIR BOERNE",
+   "summary": "Upkeep and repair of 4 rooftop HVAC units",
+   "category": "HVAC repair",
+   "agency": "Internal Revenue Service",
+   "notice_type": "Solicitation",
+   "set_aside": "Women-owned small business (WOSB)",
+   "naics": "238220",
+   "city": "Boerne",
+   "state": "TX",
+   "lat": 29.7947,
+   "lon": -98.732,
+   "due": "2026-12-01",
+   "posted": "2026-11-05",
+   "first_posted": "2026-11-05",
+   "amended": false,
+   "enriched": true,
+   "scale": "4 units, 1 site, 12 months",
+   "needs_clearance": false,
+   "barriers": [
+    "Licensed technicians"
+   ],
+   "newcomer_friendly": 4,
+   "description": "The contractor shall provide preventive maintenance and repair for 4 rooftop HVAC units at the IRS office in Boerne, Texas. Technicians must hold a current EPA Section 608 certification.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "4 rooftop HVAC units"
+    },
+    {
+     "field": "barriers",
+     "quote": "must hold a current EPA Section 608 certification"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-67",
+   "title": "J--HVAC PM AND REPAIR WACO",
+   "summary": "Upkeep and repair of 10 rooftop HVAC units",
+   "category": "HVAC repair",
+   "agency": "Department of the Air Force",
+   "notice_type": "Sources sought",
+   "set_aside": "Women-owned small business (WOSB)",
+   "naics": "238220",
+   "city": "Waco",
+   "state": "TX",
+   "lat": 31.5493,
+   "lon": -97.1467,
+   "due": "2027-01-01",
+   "posted": "2026-11-23",
+   "first_posted": "2026-11-23",
+   "amended": false,
+   "enriched": true,
+   "scale": "10 units, 1 site, 12 months",
+   "needs_clearance": false,
+   "barriers": [
+    "Licensed technicians"
+   ],
+   "newcomer_friendly": 4,
+   "description": "The contractor shall provide preventive maintenance and repair for 10 rooftop HVAC units at the base support building in Waco, Texas. Technicians must hold a current EPA Section 608 certification.",
+   "evidence": [
+    {
+     "field": "scale",
+     "quote": "10 rooftop HVAC units"
+    },
+    {
+     "field": "barriers",
+     "quote": "must hold a current EPA Section 608 certification"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-68",
+   "title": "S--PEST CONTROL HOUSTON",
+   "summary": "Monthly pest control at a base support building",
+   "category": "Pest control",
+   "agency": "Department of the Air Force",
+   "notice_type": "Sources sought",
+   "set_aside": "HUBZone",
+   "naics": "561710",
+   "city": "Houston",
+   "state": "TX",
+   "lat": 29.7604,
+   "lon": -95.3698,
+   "due": "2026-12-04",
+   "posted": "2026-11-18",
+   "first_posted": "2026-11-18",
+   "amended": false,
+   "enriched": true,
+   "scale": "1 site, monthly, 12 months",
+   "needs_clearance": false,
+   "barriers": [
+    "State license"
+   ],
+   "newcomer_friendly": 5,
+   "description": "The contractor shall provide monthly pest control services at the base support building in Houston, Texas. Applicators must be licensed by the Texas Department of Agriculture.",
+   "evidence": [
+    {
+     "field": "barriers",
+     "quote": "must be licensed by the Texas Department of Agriculture"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-69",
+   "title": "S--PEST CONTROL SAN ANTONIO",
+   "summary": "Monthly pest control at a Army reserve center",
+   "category": "Pest control",
+   "agency": "Department of the Army",
+   "notice_type": "Solicitation",
+   "set_aside": "Women-owned small business (WOSB)",
+   "naics": "561710",
+   "city": "San Antonio",
+   "state": "TX",
+   "lat": 29.4632,
+   "lon": -98.5238,
+   "due": "2026-12-19",
+   "posted": "2026-11-13",
+   "first_posted": "2026-11-13",
+   "amended": false,
+   "enriched": true,
+   "scale": "1 site, monthly, 12 months",
+   "needs_clearance": false,
+   "barriers": [
+    "State license"
+   ],
+   "newcomer_friendly": 5,
+   "description": "The contractor shall provide monthly pest control services at the Army reserve center in San Antonio, Texas. Applicators must be licensed by the Texas Department of Agriculture.",
+   "evidence": [
+    {
+     "field": "barriers",
+     "quote": "must be licensed by the Texas Department of Agriculture"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-70",
+   "title": "S--PEST CONTROL EL PASO",
+   "summary": "Monthly pest control at a VA clinic",
+   "category": "Pest control",
+   "agency": "Veterans Affairs",
+   "notice_type": "Combined synopsis/solicitation",
+   "set_aside": "Total small business",
+   "naics": "561710",
+   "city": "El Paso",
+   "state": "TX",
+   "lat": 31.7619,
+   "lon": -106.485,
+   "due": "2027-01-16",
+   "posted": "2026-11-14",
+   "first_posted": "2026-11-14",
+   "amended": false,
+   "enriched": true,
+   "scale": "1 site, monthly, 12 months",
+   "needs_clearance": false,
+   "barriers": [
+    "State license"
+   ],
+   "newcomer_friendly": 5,
+   "description": "The contractor shall provide monthly pest control services at the VA clinic in El Paso, Texas. Applicators must be licensed by the Texas Department of Agriculture.",
+   "evidence": [
+    {
+     "field": "barriers",
+     "quote": "must be licensed by the Texas Department of Agriculture"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-71",
+   "title": "S--PEST CONTROL LAREDO",
+   "summary": "Monthly pest control at a postal facility",
+   "category": "Pest control",
+   "agency": "U.S. Postal Service",
+   "notice_type": "Combined synopsis/solicitation",
+   "set_aside": "Women-owned small business (WOSB)",
+   "naics": "561710",
+   "city": "Laredo",
+   "state": "TX",
+   "lat": 27.5306,
+   "lon": -99.4803,
+   "due": "2026-12-03",
+   "posted": "2026-11-06",
+   "first_posted": "2026-11-06",
+   "amended": false,
+   "enriched": true,
+   "scale": "1 site, monthly, 12 months",
+   "needs_clearance": false,
+   "barriers": [
+    "State license"
+   ],
+   "newcomer_friendly": 5,
+   "description": "The contractor shall provide monthly pest control services at the postal facility in Laredo, Texas. Applicators must be licensed by the Texas Department of Agriculture.",
+   "evidence": [
+    {
+     "field": "barriers",
+     "quote": "must be licensed by the Texas Department of Agriculture"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
+   "sam_url": ""
+  },
+  {
+   "id": "demo-72",
+   "title": "S--PEST CONTROL KILLEEN",
+   "summary": "Monthly pest control at a federal office building",
+   "category": "Pest control",
+   "agency": "General Services Administration",
+   "notice_type": "Sources sought",
+   "set_aside": "Total small business",
+   "naics": "561710",
+   "city": "Killeen",
+   "state": "TX",
+   "lat": 31.1171,
+   "lon": -97.7278,
+   "due": "2027-01-01",
+   "posted": "2026-11-14",
+   "first_posted": "2026-11-14",
+   "amended": false,
+   "enriched": true,
+   "scale": "1 site, monthly, 12 months",
+   "needs_clearance": false,
+   "barriers": [
+    "State license"
+   ],
+   "newcomer_friendly": 5,
+   "description": "The contractor shall provide monthly pest control services at the federal office building in Killeen, Texas. Applicators must be licensed by the Texas Department of Agriculture.",
+   "evidence": [
+    {
+     "field": "barriers",
+     "quote": "must be licensed by the Texas Department of Agriculture"
+    }
+   ],
+   "unverified": [],
+   "contact_name": "Demo Contracting Officer",
+   "contact_email": "officer@example.com",
+   "demo": true,
    "sam_url": ""
   }
- ]
+ ],
+ "awards": {
+  "since": "2023-11-26",
+  "fetched": "2026-11-25",
+  "demo": true,
+  "note": "Made-up demo awards, shaped like USAspending.gov records.",
+  "by_state": {
+   "238220|OK": {
+    "count": 6,
+    "per_year": [
+     105730,
+     131745,
+     143288
+    ],
+    "per_year_n": 4,
+    "months_median": 42,
+    "recent": [
+     {
+      "who": "Norther Demo HVAC Services",
+      "value": 43600.0,
+      "start": "2026-02-18",
+      "end": "2027-02-18",
+      "agency": "Department of Veterans Affairs",
+      "what": "238220 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 43600,
+      "months": 12
+     },
+     {
+      "who": "Example Air & Heat LLC",
+      "value": 274100.0,
+      "start": "2025-11-06",
+      "end": "2027-11-07",
+      "agency": "Department of the Army",
+      "what": "238220 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 137050,
+      "months": 24
+     },
+     {
+      "who": "Example Air & Heat LLC",
+      "value": 632200.0,
+      "start": "2025-10-15",
+      "end": "2030-10-15",
+      "agency": "Department of the Army",
+      "what": "238220 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 126440,
+      "months": 60
+     },
+     {
+      "who": "Example Air & Heat LLC",
+      "value": 810000.0,
+      "start": "2024-08-08",
+      "end": "2029-08-08",
+      "agency": "Department of Veterans Affairs",
+      "what": "238220 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 162000,
+      "months": 60
+     }
+    ]
+   },
+   "238220|TX": {
+    "count": 22,
+    "per_year": [
+     99562,
+     151208,
+     266325
+    ],
+    "per_year_n": 12,
+    "months_median": 24,
+    "recent": [
+     {
+      "who": "Norther Demo HVAC Services",
+      "value": 232300.0,
+      "start": "2026-08-16",
+      "end": "2028-08-16",
+      "agency": "Department of the Army",
+      "what": "238220 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 116150,
+      "months": 24
+     },
+     {
+      "who": "Norther Demo HVAC Services",
+      "value": 354500.0,
+      "start": "2026-05-28",
+      "end": "2027-05-28",
+      "agency": "General Services Administration",
+      "what": "238220 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 354500,
+      "months": 12
+     },
+     {
+      "who": "Sample Mechanical Demo Inc",
+      "value": 789400.0,
+      "start": "2026-05-16",
+      "end": "2029-05-16",
+      "agency": "General Services Administration",
+      "what": "238220 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 263133,
+      "months": 36
+     },
+     {
+      "who": "Sample Mechanical Demo Inc",
+      "value": 220900.0,
+      "start": "2026-04-01",
+      "end": "2028-04-01",
+      "agency": "Department of Veterans Affairs",
+      "what": "238220 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 110450,
+      "months": 24
+     },
+     {
+      "who": "Example Air & Heat LLC",
+      "value": 321800.0,
+      "start": "2025-11-23",
+      "end": "2026-11-23",
+      "agency": "Department of the Army",
+      "what": "238220 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 321800,
+      "months": 12
+     }
+    ]
+   },
+   "339113|TX": {
+    "count": 12,
+    "per_year": [
+     83470,
+     113110,
+     162875
+    ],
+    "per_year_n": 10,
+    "months_median": 24,
+    "recent": [
+     {
+      "who": "Example Contractor LLC",
+      "value": 100000.0,
+      "start": "2026-01-26",
+      "end": "2027-01-26",
+      "agency": "General Services Administration",
+      "what": "339113 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 100000,
+      "months": 12
+     },
+     {
+      "who": "Sample Services Demo Inc",
+      "value": 508800.0,
+      "start": "2025-11-02",
+      "end": "2028-11-02",
+      "agency": "Department of Veterans Affairs",
+      "what": "339113 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 169600,
+      "months": 36
+     },
+     {
+      "who": "Example Contractor LLC",
+      "value": 90400.0,
+      "start": "2025-06-08",
+      "end": "2026-06-08",
+      "agency": "Department of Veterans Affairs",
+      "what": "339113 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 90400,
+      "months": 12
+     },
+     {
+      "who": "Example Contractor LLC",
+      "value": 285400.0,
+      "start": "2025-04-10",
+      "end": "2027-04-11",
+      "agency": "Department of Veterans Affairs",
+      "what": "339113 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 142700,
+      "months": 24
+     },
+     {
+      "who": "Example Contractor LLC",
+      "value": 445100.0,
+      "start": "2025-03-27",
+      "end": "2027-03-28",
+      "agency": "Department of Veterans Affairs",
+      "what": "339113 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 222550,
+      "months": 24
+     }
+    ]
+   },
+   "541513|TX": {
+    "count": 15,
+    "per_year": [
+     52300,
+     113533,
+     164000
+    ],
+    "per_year_n": 9,
+    "months_median": 12,
+    "recent": [
+     {
+      "who": "Example Contractor LLC",
+      "value": 164000.0,
+      "start": "2026-09-14",
+      "end": "2027-09-14",
+      "agency": "General Services Administration",
+      "what": "541513 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 164000,
+      "months": 12
+     },
+     {
+      "who": "Sample Services Demo Inc",
+      "value": 320200.0,
+      "start": "2026-06-01",
+      "end": "2027-06-01",
+      "agency": "Department of Veterans Affairs",
+      "what": "541513 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 320200,
+      "months": 12
+     },
+     {
+      "who": "Sample Services Demo Inc",
+      "value": 24600.0,
+      "start": "2026-03-01",
+      "end": "2027-03-01",
+      "agency": "Department of Veterans Affairs",
+      "what": "541513 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 24600,
+      "months": 12
+     },
+     {
+      "who": "Example Contractor LLC",
+      "value": 167500.0,
+      "start": "2025-09-11",
+      "end": "2026-09-11",
+      "agency": "Department of the Army",
+      "what": "541513 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 167500,
+      "months": 12
+     },
+     {
+      "who": "Sample Services Demo Inc",
+      "value": 52300.0,
+      "start": "2024-12-19",
+      "end": "2025-12-19",
+      "agency": "Department of the Army",
+      "what": "541513 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 52300,
+      "months": 12
+     }
+    ]
+   },
+   "561710|TX": {
+    "count": 7,
+    "per_year": [
+     15600,
+     19800,
+     31200
+    ],
+    "per_year_n": 5,
+    "months_median": 12,
+    "recent": [
+     {
+      "who": "Example Pest Patrol LLC",
+      "value": 31200.0,
+      "start": "2025-10-01",
+      "end": "2026-10-01",
+      "agency": "Department of Veterans Affairs",
+      "what": "561710 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 31200,
+      "months": 12
+     },
+     {
+      "who": "Example Pest Patrol LLC",
+      "value": 15600.0,
+      "start": "2025-02-26",
+      "end": "2026-02-26",
+      "agency": "Department of the Army",
+      "what": "561710 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 15600,
+      "months": 12
+     },
+     {
+      "who": "Example Pest Patrol LLC",
+      "value": 11700.0,
+      "start": "2025-02-05",
+      "end": "2026-02-05",
+      "agency": "Department of Veterans Affairs",
+      "what": "561710 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 11700,
+      "months": 12
+     },
+     {
+      "who": "Sample Critter Control Demo",
+      "value": 39600.0,
+      "start": "2024-04-09",
+      "end": "2026-04-10",
+      "agency": "Department of the Army",
+      "what": "561710 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 19800,
+      "months": 24
+     },
+     {
+      "who": "Example Pest Patrol LLC",
+      "value": 86900.0,
+      "start": "2024-03-15",
+      "end": "2026-03-16",
+      "agency": "Department of the Army",
+      "what": "561710 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 43450,
+      "months": 24
+     }
+    ]
+   },
+   "561720|TX": {
+    "count": 71,
+    "per_year": [
+     90362,
+     131200,
+     188540
+    ],
+    "per_year_n": 48,
+    "months_median": 24,
+    "recent": [
+     {
+      "who": "Alamo Sample Janitorial Inc",
+      "value": 42700.0,
+      "start": "2026-10-18",
+      "end": "2027-10-18",
+      "agency": "General Services Administration",
+      "what": "561720 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 42700,
+      "months": 12
+     },
+     {
+      "who": "Riverwalk Demo Facility Services",
+      "value": 309500.0,
+      "start": "2026-09-27",
+      "end": "2029-09-27",
+      "agency": "General Services Administration",
+      "what": "561720 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 103167,
+      "months": 36
+     },
+     {
+      "who": "Bluebonnet Example Cleaning LLC",
+      "value": 306600.0,
+      "start": "2026-09-12",
+      "end": "2028-09-12",
+      "agency": "Department of Veterans Affairs",
+      "what": "561720 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 153300,
+      "months": 24
+     },
+     {
+      "who": "Pecan Demo Services Inc",
+      "value": 92600.0,
+      "start": "2026-09-09",
+      "end": "2027-09-09",
+      "agency": "Department of the Army",
+      "what": "561720 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 92600,
+      "months": 12
+     },
+     {
+      "who": "Bluebonnet Example Cleaning LLC",
+      "value": 570900.0,
+      "start": "2026-08-30",
+      "end": "2028-08-30",
+      "agency": "Department of the Army",
+      "what": "561720 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 285450,
+      "months": 24
+     }
+    ]
+   },
+   "561730|OK": {
+    "count": 6,
+    "per_year": [
+     33250,
+     38500,
+     60650
+    ],
+    "per_year_n": 3,
+    "months_median": 12,
+    "recent": [
+     {
+      "who": "Mesquite Demo Lawn Care Inc",
+      "value": 82800.0,
+      "start": "2026-07-12",
+      "end": "2027-07-12",
+      "agency": "General Services Administration",
+      "what": "561730 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 82800,
+      "months": 12
+     },
+     {
+      "who": "Live Oak Example Grounds LLC",
+      "value": 28000.0,
+      "start": "2025-11-13",
+      "end": "2026-11-13",
+      "agency": "Department of Veterans Affairs",
+      "what": "561730 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 28000,
+      "months": 12
+     },
+     {
+      "who": "Live Oak Example Grounds LLC",
+      "value": 38500.0,
+      "start": "2025-01-15",
+      "end": "2026-01-15",
+      "agency": "General Services Administration",
+      "what": "561730 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 38500,
+      "months": 12
+     }
+    ]
+   },
+   "561730|TX": {
+    "count": 6,
+    "per_year": [
+     48000,
+     70650,
+     105600
+    ],
+    "per_year_n": 5,
+    "months_median": 36,
+    "recent": [
+     {
+      "who": "Mesquite Demo Lawn Care Inc",
+      "value": 224900.0,
+      "start": "2026-03-21",
+      "end": "2028-03-21",
+      "agency": "General Services Administration",
+      "what": "561730 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 112450,
+      "months": 24
+     },
+     {
+      "who": "Cedar Sample Landscaping",
+      "value": 141300.0,
+      "start": "2025-09-14",
+      "end": "2027-09-15",
+      "agency": "Department of Veterans Affairs",
+      "what": "561730 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 70650,
+      "months": 24
+     },
+     {
+      "who": "Cedar Sample Landscaping",
+      "value": 316800.0,
+      "start": "2025-06-23",
+      "end": "2028-06-23",
+      "agency": "General Services Administration",
+      "what": "561730 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 105600,
+      "months": 36
+     },
+     {
+      "who": "Cedar Sample Landscaping",
+      "value": 95600.0,
+      "start": "2024-12-04",
+      "end": "2027-12-05",
+      "agency": "General Services Administration",
+      "what": "561730 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 31867,
+      "months": 36
+     },
+     {
+      "who": "Mesquite Demo Lawn Care Inc",
+      "value": 240000.0,
+      "start": "2024-05-13",
+      "end": "2029-05-13",
+      "agency": "Department of Veterans Affairs",
+      "what": "561730 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 48000,
+      "months": 60
+     }
+    ]
+   }
+  },
+  "national": {
+   "238220": {
+    "count": 573,
+    "per_year": [
+     125112,
+     164830,
+     249133
+    ],
+    "per_year_n": 60,
+    "months_median": 24
+   },
+   "339113": {
+    "count": 314,
+    "per_year": [
+     106225,
+     147550,
+     208150
+    ],
+    "per_year_n": 60,
+    "months_median": 24
+   },
+   "541513": {
+    "count": 875,
+    "per_year": [
+     112655,
+     153750,
+     240400
+    ],
+    "per_year_n": 60,
+    "months_median": 24
+   },
+   "561710": {
+    "count": 858,
+    "per_year": [
+     15517,
+     23225,
+     35350
+    ],
+    "per_year_n": 60,
+    "months_median": 12
+   },
+   "561720": {
+    "count": 315,
+    "per_year": [
+     85830,
+     125767,
+     152790
+    ],
+    "per_year_n": 60,
+    "months_median": 24
+   },
+   "561730": {
+    "count": 406,
+    "per_year": [
+     40165,
+     53900,
+     81208
+    ],
+    "per_year_n": 60,
+    "months_median": 18
+   }
+  }
+ }
 }
