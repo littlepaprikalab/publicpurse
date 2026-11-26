@@ -94,7 +94,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a city the list doesn\'t have stops Finish once, then can be kept as typed', (tester) async {
+  testWidgets('a city the list doesn\'t have never saves: Finish stays, and says what to do', (tester) async {
     tester.view.physicalSize = const Size(390 * 3, 1600 * 3);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -113,11 +113,15 @@ void main() {
 
     await tester.enterText(city, 'Smallville, KS');
     await finish();
-    expect(find.textContaining('We couldn\'t find "Smallville, KS"'), findsOneWidget);
-    expect(find.textContaining('tap the button again to keep "Smallville, KS"'), findsOneWidget);
-    expect(s.profile.setupDone, isFalse);
+    await finish(); // a second tap doesn't get around it
+    expect(find.textContaining('We couldn\'t find "Smallville, KS". Check the spelling, or pick the nearest town from the list'), findsOneWidget);
+    expect(find.textContaining('or leave the city blank'), findsOneWidget);
+    expect(s.profile.setupDone, isFalse, reason: 'still on Set up');
+
+    // Leaving the city blank is always allowed.
+    await tester.enterText(city, '');
     await finish();
-    expect((s.profile.city, s.profile.state, s.profile.hasPlace, s.profile.setupDone), ('Smallville', 'KS', false, true));
+    expect(s.profile.setupDone, isTrue);
     expect(tester.takeException(), isNull);
   });
 }

@@ -43,9 +43,6 @@ class _SetupScreenState extends State<SetupScreen> {
   /// Finish is checking the city (the button shows it's busy; a second tap waits).
   bool _saving = false;
 
-  /// A city the list doesn't have, that the user chose to keep anyway (second tap).
-  String? _keepUnplaced;
-
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -103,7 +100,7 @@ class _SetupScreenState extends State<SetupScreen> {
         _p = _p.copyWith(city: parts.first.trim(), state: parts.length > 1 ? parts[1].trim().toUpperCase() : '', clearPlace: true);
         _cityNote = places.isEmpty
             ? 'The city list didn\'t load, so distances won\'t show. Restart the app to try again.'
-            : places.unplacedNote(text, prefer: app.snapshot.editionState);
+            : places.unplacedNote(text, prefer: app.snapshot.editionState, blankOk: true);
       } else {
         final (name, lat, lon) = hit;
         final i = name.lastIndexOf(', ');
@@ -125,20 +122,13 @@ class _SetupScreenState extends State<SetupScreen> {
       setState(() => _saving = false);
       final text = _city.text.trim();
       if (text.isNotEmpty && !_p.hasPlace && !state.places.isEmpty) {
-        // Strict: a city the list has, typed without its state, always stays here to
-        // be fixed. One the list doesn't have can be kept as typed on a second tap
-        // (no map position), so a missing town never blocks setting up.
-        final needsState = !text.contains(',') && state.places.statesNamed(text) > 0;
-        if (needsState || _keepUnplaced != text) {
-          setState(() {
-            if (!needsState) {
-              _keepUnplaced = text;
-              _cityNote = '$_cityNote Or tap ${widget.editing ? 'Save' : 'the button'} again to keep "$text" without a map position.';
-            }
-          });
-          _showCityNote();
-          return;
-        }
+        // Strict: a typed city that isn't on the map never saves. Without a position no
+        // notice is ever within the radius, so good fits would stay empty for good. The
+        // note says what to do: add the state, pick the nearest listed town, or leave it
+        // blank. (If the city list itself failed to load, there's nothing to check
+        // against, so it saves, and is placed once the list loads.)
+        _showCityNote();
+        return;
       }
       final largest = int.tryParse(_largest.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? _p.largestJobUsd;
       _p = _p.copyWith(business: _business.text.trim(), name: _name.text.trim(), largestJobUsd: largest);

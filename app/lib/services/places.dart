@@ -160,13 +160,14 @@ class Places {
   }
 
   /// What to tell someone whose typed city wasn't placed: it needs its state
-  /// (naming the one place, or how many states share the name), or it wasn't found.
-  String unplacedNote(String typed, {String prefer = ''}) {
+  /// (naming the one place, or how many states share the name), or it wasn't found
+  /// (then: pick the nearest listed town; [blankOk] adds "or leave the city blank").
+  String unplacedNote(String typed, {String prefer = '', bool blankOk = false}) {
     final text = _clean(typed);
     final name = text.split(',').first.trim();
     final all = _byCity[_norm(name)] ?? const <String>[];
     if (text.contains(',') || all.isEmpty) {
-      return 'We couldn\'t find "$text". Check the spelling, or try a nearby city with its state, like "Dayton, OH".';
+      return 'We couldn\'t find "$text". Check the spelling, or pick the nearest town from the list (distances are measured from there)${blankOk ? ', or leave the city blank' : ''}.';
     }
     if (all.length == 1) {
       return '"$name" needs its state: pick "${_byKey[all.single]!.$1.replaceFirst('|', ', ')}" from the list, or type it that way.';
