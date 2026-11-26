@@ -105,6 +105,17 @@ an occasional pencil note; Fun: stickers and chunky cards).
 - SAM.gov limit reached: the brief continues from the description and says "Attachments not read today".
 - Search Ember failure: falls back to keywords and says so under the filter chips (the prototype already does this).
 
+**Where (city and radius)**
+- Search results start with a where bar: "Within 50 mi of Austin, TX · Change" when the search named a city
+  (the profile's radius), else "Any distance from San Antonio, TX" (the business's city, closest first).
+  Near you keeps the mock's count and 25/50/100 control and adds one line under it: "Around San Antonio, TX · Change".
+- Both open the same sheet: a "City, ST" field with suggestions from every U.S. place (the data's state first),
+  "Use my business's city", 25 / 50 / 100 mi (plus Any on search), and a button that says what it will apply.
+  A place always carries its state: a name shared by several states ("Springfield": 22) asks which one, in amber.
+- With a radius, notices farther out and notices that don't say where the work is are counted under the bar,
+  each with a one-tap way to include them ("34 more beyond 50 mi · Any distance", "12 don't say where · Show them too").
+  A search that named an ambiguous city says so in amber with "Pick one" instead of guessing.
+
 **Demo mode and data age**
 - Demo mode is labeled where it matters: Pro shows a mono "DEMO DATA" tag in the masthead's date line; Fun shows a sticker.
   Saved answers are labeled "saved answer". Free-text questions without a key ask the user to add one.

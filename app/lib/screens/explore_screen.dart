@@ -14,6 +14,7 @@ import '../widgets/notice_tiles.dart';
 import '../widgets/pencil.dart';
 import '../widgets/shell.dart';
 import '../widgets/skin_widgets.dart';
+import '../widgets/where_picker.dart';
 import 'routes.dart';
 
 class ExploreScreen extends StatefulWidget {
@@ -628,6 +629,12 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
   String _source = '';
   double _cost = 0;
 
+  /// Where and how far (null radius = any distance). Starts at a city the search
+  /// named, else the business's own city with any distance.
+  Where? _where;
+  int? _radius;
+  bool _showUnplaced = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -645,10 +652,31 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
     final r = await QueryService(ember: s.ember('Search: ${widget.query}'), places: s.places, prefer: prefer)
         .parse(widget.query, categories: cats, states: states);
     if (!mounted) return;
+    final f = r.filters;
+    final p = s.profile;
     setState(() {
-      _filters = r.filters;
+      _filters = f;
       _source = r.source;
       _cost = r.costUsd;
+      if (f.nearPlaced) {
+        _where = Where(f.near!, f.nearLat!, f.nearLon!);
+        _radius = kRadii.contains(p.radiusMi) ? p.radiusMi : 50;
+      } else {
+        _where = homeWhere(p.city, p.state, p.lat, p.lon);
+        _radius = null;
+      }
+    });
+  }
+
+  Future<void> _pickWhere({String text = ''}) async {
+    final p = AppScope.read(context).profile;
+    final got = await showWherePicker(context, current: _where, radiusMi: _radius, home: homeWhere(p.city, p.state, p.lat, p.lon), allowAny: true, initialText: text);
+    if (got == null || !mounted) return;
+    setState(() {
+      _where = got.$1;
+      _radius = got.$2;
+      _filters = _filters?.copyWith(near: null, nearLat: null, nearLon: null);
+      _showUnplaced = false;
     });
   }
 
@@ -667,17 +695,46 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
       );
     }
     final today = s.today;
-    var results = s.notices.where((n) => (n.daysLeft(today) ?? 0) >= 0 && f.matches(n, now: today)).toList();
-    results = sortNotices(results, f, SortMode.bestFit);
+    // Words become filters; where is the bar (a typed city only pre-fills it).
+    final base = f.copyWith(near: null, nearLat: null, nearLon: null);
+    final open = s.notices.where((n) => (n.daysLeft(today) ?? 0) >= 0 && base.matches(n, now: today)).toList();
+    final w = _where, r = _radius;
+    var unplaced = 0, beyond = 0;
+    List<Notice> results;
+    if (w != null && r != null) {
+      final within = <Notice>[], noPlace = <Notice>[];
+      for (final n in open) {
+        final d = w.milesTo(n);
+        if (d == null) {
+          noPlace.add(n);
+        } else if (d <= r) {
+          within.add(n);
+        } else {
+          beyond++;
+        }
+      }
+      unplaced = noPlace.length;
+      results = [...sortNotices(within, base, SortMode.bestFit), if (_showUnplaced) ...sortNotices(noPlace, base, SortMode.bestFit)];
+    } else if (w != null) {
+      results = sortNotices(open, base.copyWith(near: w.name, nearLat: w.lat, nearLon: w.lon), SortMode.bestFit);
+    } else {
+      results = sortNotices(open, base, SortMode.bestFit);
+    }
+    final typedPlace = f.nearPlaced ? '' : (f.near ?? '').trim();
     final chips = [
       if (f.category != null) 'Work: ${f.category}',
       if (f.state != null) 'State: ${f.state}',
-      if ((f.near ?? '').isNotEmpty) f.nearPlaced ? 'Near ${f.near}, closest first' : 'Near ${f.near}',
       if (f.stage != null) f.stage!,
       if (f.noClearance) 'No clearance',
       if (f.newcomerMin > 0) 'Newcomer ${f.newcomerMin}+',
       if (f.dueWithinDays > 0) 'Due within ${f.dueWithinDays} days',
     ];
+    final home = homeWhere(s.profile.city, s.profile.state, s.profile.lat, s.profile.lon);
+    Widget link(String text, VoidCallback onTap) => TextButton(
+          style: TextButton.styleFrom(minimumSize: const Size(kTap, kTap), padding: const EdgeInsets.symmetric(horizontal: 4)),
+          onPressed: onTap,
+          child: Text(text, style: t.body(14, weight: FontWeight.w700, color: t.isPro ? t.primary : t.ink).copyWith(decoration: TextDecoration.underline)),
+        );
     final sourceLine = _source == 'Ember'
         ? 'Ember turned your words into these filters (${aboutCents(_cost)}).'
         : _source.startsWith('keywords (')
@@ -687,16 +744,36 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
       title: '"${widget.query}"',
       notices: results,
       header: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        WhereBar(where: w, radiusMi: r, onTap: _pickWhere),
+        if (typedPlace.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          AmberNote('"$typedPlace" could be in more than one state, so it isn\'t applied.', action: 'Pick one', onAction: () => _pickWhere(text: typedPlace)),
+        ],
+        const SizedBox(height: 10),
         Text(sourceLine, style: t.body(14, color: _source.startsWith('keywords (') ? t.warn : t.muted)),
         const SizedBox(height: 8),
         if (chips.isEmpty)
-          Text('No filters found in those words, so this shows everything open.', style: t.body(14, color: t.muted))
+          Text(w != null && r != null ? 'No other filters in those words.' : 'No filters found in those words, so this shows everything open.', style: t.body(14, color: t.muted))
         else
           Wrap(spacing: 8, runSpacing: 8, children: [for (final c in chips) Tag(c)]),
-        if (f.nearPlaced && s.profile.hasPlace) ...[
+        if (w != null && r == null && results.isNotEmpty) ...[
           const SizedBox(height: 8),
-          Text('Closest to ${f.near} first. Miles on each notice are from your business.', style: t.body(13, color: t.muted)),
+          Text('Closest to ${w.name} first.${home != null && home != w ? ' Miles on each notice are from your business.' : ''}', style: t.body(13, color: t.muted)),
         ],
+        if (w != null && r != null && home != null && home != w) ...[
+          const SizedBox(height: 8),
+          Text('Miles on each notice are from your business.', style: t.body(13, color: t.muted)),
+        ],
+        if (beyond > 0)
+          Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+            Text('$beyond more beyond $r mi.', style: t.body(14, color: t.muted)),
+            link('Any distance', () => setState(() => _radius = null)),
+          ]),
+        if (unplaced > 0)
+          Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+            Text(_showUnplaced ? '$unplaced that don\'t say where the work is are at the end.' : '$unplaced don\'t say where the work is.', style: t.body(14, color: t.muted)),
+            link(_showUnplaced ? 'Hide them' : 'Show them too', () => setState(() => _showUnplaced = !_showUnplaced)),
+          ]),
         const SizedBox(height: 14),
       ]),
     );

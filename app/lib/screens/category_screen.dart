@@ -11,6 +11,7 @@ import '../widgets/marked_text.dart';
 import '../widgets/notice_tiles.dart';
 import '../widgets/shell.dart';
 import '../widgets/skin_widgets.dart';
+import '../widgets/where_picker.dart';
 import 'routes.dart';
 
 enum CategoryView { best, near, due, us }
@@ -36,6 +37,9 @@ class CategoryScreen extends StatefulWidget {
 class _CategoryScreenState extends State<CategoryScreen> {
   late CategoryView _view = widget.initial;
   int? _radius;
+
+  /// Another city to look around (this screen only; the profile keeps the business's).
+  Where? _center;
   bool _valueMode = false;
 
   @override
@@ -209,8 +213,20 @@ class _CategoryScreenState extends State<CategoryScreen> {
 
   List<Widget> _near(AppState s, List<Notice> notices) {
     final t = context.t;
-    final p = s.profile;
+    final home = homeWhere(s.profile.city, s.profile.state, s.profile.lat, s.profile.lon);
+    final center = _center ?? home;
+    // Everything below measures from [p]: the business's place, or the city picked here.
+    final p = center == null || center == home ? s.profile : s.profile.copyWith(city: center.city, state: center.state, lat: center.lat, lon: center.lon);
     final radius = _radius ?? p.radiusMi.clamp(25, 100);
+    Future<void> pick() async {
+      final got = await showWherePicker(context, current: center, radiusMi: radius, home: home);
+      if (got == null || !mounted) return;
+      setState(() {
+        _center = got.$1;
+        _radius = got.$2 ?? radius;
+      });
+    }
+
     final within = notices.where((n) {
       final d = distanceTo(n, p);
       return d != null && d <= radius;
@@ -254,7 +270,37 @@ class _CategoryScreenState extends State<CategoryScreen> {
           onChanged: (v) => setState(() => _radius = v),
         ),
       ]),
-      const SizedBox(height: 16),
+      const SizedBox(height: 4),
+      Semantics(
+        button: true,
+        container: true,
+        label: '${center == null ? 'No city picked' : 'Around ${center.name}'}. Change city',
+        onTap: pick,
+        excludeSemantics: true,
+        child: InkWell(
+          onTap: pick,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: kTap),
+            child: Row(children: [
+              Icon(Icons.place_outlined, size: 18, color: t.muted),
+              const SizedBox(width: 6),
+              Flexible(child: Text(center == null ? 'Pick a city to measure from' : 'Around ${center.name}', style: t.body(15, color: t.muted))),
+              const SizedBox(width: 10),
+              Text('Change', style: t.body(14, weight: FontWeight.w700, color: t.isPro ? t.primary : t.ink).copyWith(decoration: TextDecoration.underline)),
+            ]),
+          ),
+        ),
+      ),
+      if (_center != null && home != null && _center != home)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(kTap, kTap), padding: EdgeInsets.zero),
+            onPressed: () => setState(() => _center = null),
+            child: Text('Back to ${home.name}', style: t.body(14, weight: FontWeight.w600, color: t.isPro ? t.primary : t.ink)),
+          ),
+        ),
+      const SizedBox(height: 12),
       SkinCard(padding: const EdgeInsets.all(12), child: NearMap(notices: notices, profile: p, radiusMi: radius)),
       if (within.isEmpty && nearest.isNotEmpty) ...[
         const SizedBox(height: 14),
