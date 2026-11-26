@@ -98,7 +98,7 @@ class _NoticeScreenState extends State<NoticeScreen> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 if (t.isPro) ..._proGlance(s, n, today) else ..._funGlance(s, n, today),
                 const SizedBox(height: 26),
-                ..._markup(n, today),
+                ..._whatEmberMarked(n, today),
                 if (s.snapshot.awardsFor(n) case final awards?) ...[
                   const SizedBox(height: 26),
                   PastAwardsSection(view: awards, today: today, officeState: n.placeNote == 'office'),
@@ -393,7 +393,7 @@ class _NoticeScreenState extends State<NoticeScreen> {
   /// What Ember marked, as short passages in the notice's own words (hurdles
   /// first), each with a plain-words note for its jargon. The whole notice is
   /// folded away below; real notices run to thousands of words of boilerplate.
-  List<Widget> _markup(Notice n, DateTime today) {
+  List<Widget> _whatEmberMarked(Notice n, DateTime today) {
     final t = context.t;
     // Each part is its own stop for a screen reader: the heading, each passage, the whole text.
     final head = Semantics(
