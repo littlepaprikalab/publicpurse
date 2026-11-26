@@ -50,8 +50,19 @@ void main() {
     expect(whereLabel(austin, null), 'Any distance from Austin, TX');
   });
 
-  testWidgets('a city named in the search fills the bar; the radius filters; the rest are a tap away', (tester) async {
-    await _open(tester, {'screen': 'search', 'q': 'cleaning near austin', 'skin': 'pro', 'data': 'demo'});
+  testWidgets('a city in the search words isn\'t used; the where bar sets the place and the radius filters', (tester) async {
+    await _open(tester, {'screen': 'search', 'q': 'cleaning near Austin, TX', 'skin': 'pro', 'data': 'demo'});
+    expect(find.bySemanticsLabel('Where: Any distance from San Antonio, TX. Change'), findsOneWidget, reason: 'the words never set the place');
+    await tester.tap(find.bySemanticsLabel('Where: Any distance from San Antonio, TX. Change'));
+    await settle(tester);
+    final field = find.byWidgetPredicate((w) => w is TextField && w.decoration?.hintText == 'City, ST').last;
+    await tester.enterText(field, 'Austin, TX');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await settle(tester);
+    await tester.tap(find.text('50 mi'));
+    await settle(tester);
+    await tester.tap(find.text('Within 50 mi of Austin, TX'));
+    await settle(tester);
     expect(find.bySemanticsLabel('Where: Within 50 mi of Austin, TX. Change'), findsOneWidget);
     const austin = Where('Austin, TX', 30.2672, -97.7431);
     final shown = [for (final e in find.byType(NoticeRow).evaluate()) (e.widget as NoticeRow).notice];
@@ -86,16 +97,6 @@ void main() {
     await settle(tester);
     expect(find.bySemanticsLabel('Where: Within 25 mi of Springfield, IL. Change'), findsOneWidget);
     expect(find.textContaining('more beyond 25 mi'), findsOneWidget, reason: 'the Texas notices are counted, not lost');
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('a place search couldn\'t pin down is offered, not guessed', (tester) async {
-    await _open(tester, {'screen': 'search', 'q': 'hvac near kansas city', 'skin': 'pro', 'data': 'demo'});
-    expect(find.textContaining('"kansas city" could be in more than one state'), findsOneWidget);
-    await tester.tap(find.text('Pick one'));
-    await settle(tester);
-    expect(find.bySemanticsLabel('Kansas City, MO'), findsOneWidget);
-    expect(find.bySemanticsLabel('Kansas City, KS'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

@@ -132,62 +132,7 @@ class Places {
     if (stateCode(p) != null) return null;
     return done(lookup(p, '', prefer));
   }
-
-  static final _placeWord = RegExp(r'\b(near|in|around|outside of|outside|close to|by)\s+');
-
-  /// The first place named after "near", "in", "around", "outside", "close to"
-  /// or "by" in a search ("cleaning near fort worth, no clearance"). Tries the
-  /// longest run of words first. Returns the place and the span of its words.
-  ({String name, double lat, double lon, int start, int end})? findIn(String text, {String prefer = ''}) {
-    final lower = text.toLowerCase();
-    for (final m in _placeWord.allMatches(lower)) {
-      final rest = lower.substring(m.end);
-      final words = RegExp(r"[a-z0-9.'-]+").allMatches(rest).take(6).toList();
-      // Stop at words that start the rest of a search.
-      var n = words.length;
-      for (var i = 0; i < words.length; i++) {
-        if (const {'no', 'with', 'without', 'for', 'that', 'due', 'and', 'under', 'over', 'this', 'next', 'closing'}.contains(words[i].group(0))) {
-          n = i;
-          break;
-        }
-      }
-      // "in" and "by" are mostly not about places ("by may", "in house", "in post"), so after
-      // them a single word counts only if it isn't an everyday word and the place is in the
-      // data's state; a name with a state, or of two or more words, always counts.
-      final weak = m.group(1) == 'in' || m.group(1) == 'by';
-      for (var k = n; k >= 1; k--) {
-        final end = words[k - 1].end;
-        final phrase = rest.substring(words.first.start, end);
-        final hit = resolve(phrase, prefer: prefer);
-        if (hit == null) continue;
-        if (k == 1 && kNotPlaces.contains(phrase)) continue;
-        if (weak && k == 1 && !hit.$1.endsWith(', ${prefer.toUpperCase()}')) continue;
-        return (name: hit.$1, lat: hit.$2, lon: hit.$3, start: m.start, end: m.end + end);
-      }
-    }
-    return null;
-  }
 }
-
-/// Everyday words that are also some town's name: never a place on their own in a search.
-const kNotPlaces = {
-  'me', 'here', 'us', 'you', 'home', 'house', 'post', 'park', 'lake', 'harbor', 'harbour', 'airport', 'progress',
-  'person', 'office', 'center', 'centre', 'field', 'city', 'town', 'area', 'base', 'building', 'school', 'hospital',
-  'clinic', 'bay', 'beach', 'bridge', 'camp', 'canyon', 'church', 'creek', 'falls', 'farm', 'forest', 'garden',
-  'grove', 'heights', 'hill', 'hills', 'island', 'junction', 'landing', 'mill', 'mills', 'mount', 'mountain', 'plains',
-  'point', 'port', 'prairie', 'ranch', 'ridge', 'river', 'rock', 'springs', 'station', 'summit', 'valley', 'view',
-  'village', 'woods', 'plant', 'depot', 'store', 'shop', 'garage', 'parking', 'court', 'prison', 'jail', 'energy',
-  'security', 'industry', 'freedom', 'liberty', 'union', 'enterprise', 'opportunity', 'success', 'victory', 'justice',
-  'hope', 'faith', 'unity', 'today', 'tomorrow', 'time', 'place', 'state', 'country', 'county', 'region', 'district',
-  'world', 'general', 'federal', 'government', 'contract', 'demand', 'stock', 'process', 'order', 'advance', 'total',
-  'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november',
-  'december', 'jan', 'feb', 'mar', 'apr', 'jun', 'jul', 'aug', 'sep', 'sept', 'oct', 'nov', 'dec', 'monday',
-  'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday', 'week', 'month', 'year', 'spring', 'summer',
-  'fall', 'winter', 'christmas', 'easter',
-};
-
-/// Words that mean "where I am": the business's own city.
-const kNearMe = {'me', 'here', 'us', 'home', 'my area', 'my city', 'my location', 'my business', 'my town'};
 
 /// "ohio" -> "OH", "washington dc" -> "DC"; null when it isn't a state name.
 String? stateCode(String name) {

@@ -256,7 +256,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       onSubmitted: (_) => _runSearch(),
       style: t.body(16),
       decoration: InputDecoration(
-        hintText: t.isPro ? 'Search in plain English: cleaning near me, no clearance' : 'Ask: cleaning near me, no clearance',
+        hintText: t.isPro ? 'Search in plain English: cleaning, no clearance' : 'Ask: easy cleaning, no clearance',
         prefixIcon: Icon(Icons.search, color: t.isPro ? t.muted : t.ink),
         suffixIcon: IconButton(icon: Icon(Icons.arrow_forward, color: t.isPro ? t.primary : t.ink), tooltip: 'Search', onPressed: _runSearch),
       ),
@@ -656,8 +656,8 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
   String _source = '';
   double _cost = 0;
 
-  /// Where and how far (null radius = any distance). Starts at a city the search
-  /// named, else the business's own city with any distance.
+  /// Where and how far (null radius = any distance): only from the where control,
+  /// a city with its state. Starts at the business's own city, any distance.
   Where? _where;
   int? _radius;
   bool _showUnplaced = false;
@@ -671,42 +671,26 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
   Future<void> _run() async {
     final s = AppScope.read(context);
     _source = 'working';
-    await s.placesReady;
-    if (!mounted) return;
     final cats = s.snapshot.categories.map((c) => c.name).toList();
-    final states = s.notices.map((n) => n.state).where((x) => x.isNotEmpty).toSet().toList()..sort();
-    final prefer = s.snapshot.editionState.isNotEmpty ? s.snapshot.editionState : s.profile.state;
-    final r = await QueryService(ember: s.ember('Search: ${widget.query}'), places: s.places, prefer: prefer)
-        .parse(widget.query, categories: cats, states: states);
+    final r = await QueryService(ember: s.ember('Search: ${widget.query}')).parse(widget.query, categories: cats);
     if (!mounted) return;
-    final f = r.filters;
     final p = s.profile;
     setState(() {
-      _filters = f;
+      _filters = r.filters;
       _source = r.source;
       _cost = r.costUsd;
-      final home = homeWhere(p.city, p.state, p.lat, p.lon);
-      if (f.nearPlaced) {
-        _where = Where(f.near!, f.nearLat!, f.nearLon!);
-        _radius = kRadii.contains(p.radiusMi) ? p.radiusMi : 50;
-      } else if (f.nearMe && home != null) {
-        _where = home;
-        _radius = kRadii.contains(p.radiusMi) ? p.radiusMi : 50;
-      } else {
-        _where = homeWhere(p.city, p.state, p.lat, p.lon);
-        _radius = null;
-      }
+      _where = homeWhere(p.city, p.state, p.lat, p.lon);
+      _radius = null;
     });
   }
 
-  Future<void> _pickWhere({String text = ''}) async {
+  Future<void> _pickWhere() async {
     final p = AppScope.read(context).profile;
-    final got = await showWherePicker(context, current: _where, radiusMi: _radius, home: homeWhere(p.city, p.state, p.lat, p.lon), allowAny: true, initialText: text);
+    final got = await showWherePicker(context, current: _where, radiusMi: _radius, home: homeWhere(p.city, p.state, p.lat, p.lon), allowAny: true);
     if (got == null || !mounted) return;
     setState(() {
       _where = got.$1;
       _radius = got.$2;
-      _filters = _filters?.copyWith(near: null, nearLat: null, nearLon: null);
       _showUnplaced = false;
     });
   }
@@ -726,8 +710,8 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
       );
     }
     final today = s.today;
-    // Words become filters; where is the bar (a typed city only pre-fills it).
-    final base = f.copyWith(near: null, nearLat: null, nearLon: null);
+    // Words become filters about the work; where is only the bar (a city with its state).
+    final base = f;
     final open = s.notices.where((n) => (n.daysLeft(today) ?? 0) >= 0 && base.matches(n, now: today)).toList();
     final w = _where, r = _radius;
     var unplaced = 0, beyond = 0;
@@ -751,10 +735,8 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
     } else {
       results = sortNotices(open, base, SortMode.bestFit);
     }
-    final typedPlace = f.nearPlaced ? '' : (f.near ?? '').trim();
     final chips = [
       if (f.category != null) 'Work: ${f.category}',
-      if (f.state != null) 'State: ${f.state}',
       if (f.stage != null) f.stage!,
       if (f.noClearance) 'No clearance',
       if (f.newcomerMin > 0) 'Newcomer ${f.newcomerMin}+',
@@ -776,10 +758,6 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
       notices: results,
       header: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         WhereBar(where: w, radiusMi: r, onTap: _pickWhere),
-        if (typedPlace.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          AmberNote('"$typedPlace" could be in more than one state, so it isn\'t applied.', action: 'Pick one', onAction: () => _pickWhere(text: typedPlace)),
-        ],
         const SizedBox(height: 10),
         Text(sourceLine, style: t.body(14, color: _source.startsWith('keywords (') ? t.warn : t.muted)),
         const SizedBox(height: 8),

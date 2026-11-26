@@ -105,7 +105,7 @@ class DebugLink {
       return switch (screen) {
         'browse' => [page(const BrowseAllScreen())],
         'category' => [page(CategoryScreen(category: cat, initial: view))],
-        'search' => [page(_LinkedSearch(query: params['q'] ?? 'cleaning near austin'))],
+        'search' => [page(_LinkedSearch(query: params['q'] ?? 'cleaning'))],
         'notice' || 'brief' || 'ask' || 'askofficer' => [
             MaterialPageRoute<void>(settings: const RouteSettings(name: 'root'), builder: (_) => _LinkedNotice(id: params['id'] ?? 'demo-01', then: screen)),
           ],

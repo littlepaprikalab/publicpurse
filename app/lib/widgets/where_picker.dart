@@ -120,7 +120,6 @@ Future<(Where?, int?)?> showWherePicker(
   required int? radiusMi,
   Where? home,
   bool allowAny = false,
-  String initialText = '',
   String note = '',
 }) {
   final still = reduceMotion(context);
@@ -133,20 +132,17 @@ Future<(Where?, int?)?> showWherePicker(
       duration: still ? Duration.zero : const Duration(milliseconds: 250),
       reverseDuration: still ? Duration.zero : const Duration(milliseconds: 200),
     ),
-    builder: (_) => WherePicker(current: current, radiusMi: radiusMi, home: home, allowAny: allowAny, initialText: initialText, note: note),
+    builder: (_) => WherePicker(current: current, radiusMi: radiusMi, home: home, allowAny: allowAny, note: note),
   );
 }
 
 /// City (with its state, from the national table) and how far around it.
 class WherePicker extends StatefulWidget {
-  const WherePicker({super.key, required this.current, required this.radiusMi, this.home, this.allowAny = false, this.initialText = '', this.note = ''});
+  const WherePicker({super.key, required this.current, required this.radiusMi, this.home, this.allowAny = false, this.note = ''});
   final Where? current;
   final int? radiusMi;
   final Where? home;
   final bool allowAny;
-
-  /// Words to start from ("kansas city", from a search), with suggestions shown.
-  final String initialText;
 
   /// What applying does, when it's more than this screen ("Saved as your business's area").
   final String note;
@@ -158,15 +154,10 @@ class WherePicker extends StatefulWidget {
 class _WherePickerState extends State<WherePicker> {
   late Where? _where = widget.current;
   late int? _radius = widget.radiusMi ?? (widget.allowAny ? null : 50);
-  late final _city = TextEditingController(text: widget.initialText.isNotEmpty ? widget.initialText : widget.current?.name ?? '');
+  late final _city = TextEditingController(text: widget.current?.name ?? '');
   String? _note;
   List<String> _suggestions = const [];
 
-  @override
-  void initState() {
-    super.initState();
-    if (widget.initialText.isNotEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _typed(widget.initialText) : null);
-  }
 
   @override
   void dispose() {
@@ -242,7 +233,7 @@ class _WherePickerState extends State<WherePicker> {
           const SizedBox(height: 8),
           TextField(
             controller: _city,
-            autofocus: widget.current == null || widget.initialText.isNotEmpty,
+            autofocus: widget.current == null,
             textInputAction: TextInputAction.done,
             onChanged: _typed,
             onSubmitted: _resolve,
