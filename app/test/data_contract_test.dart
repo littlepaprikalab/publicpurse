@@ -18,7 +18,9 @@ void main() {
         expect(snap.notices, hasLength(rows.length));
         expect(snap.notices.map((n) => n.id).toSet(), hasLength(rows.length));
         expect(snap.dataDate, isNotNull);
-        expect(snap.editionState, 'TX');
+        // A state edition (the demo set: Texas) or an all-states one (the real snapshot can be either).
+        if (file.contains('sample')) expect(snap.editionState, 'TX');
+        if (snap.allStates) expect(snap.hasNational, isTrue, reason: 'an all-states file carries nationwide counts');
       });
 
       test('every quote is in its own description', () {
@@ -39,14 +41,19 @@ void main() {
         }
         for (final c in snap.categories) {
           expect(c.oneLiner, isNot(matches(RegExp(r'\d'))), reason: 'one-liners carry no numbers: ${c.name}');
-          if (c.states.isNotEmpty) expect(c.states['TX'] ?? 0, c.open, reason: 'home tile = edition count: ${c.name}');
+          if (snap.allStates) {
+            // Every notice is in the edition, so the nationwide count is the edition count.
+            if (c.national != null) expect(c.national, c.open, reason: 'national = edition count: ${c.name}');
+          } else if (c.states.isNotEmpty) {
+            expect(c.states[snap.editionState] ?? 0, c.open, reason: 'home tile = edition count: ${c.name}');
+          }
         }
       });
 
-      test('places are real coordinates', () {
+      test('places are real coordinates (states and territories: Guam is at 13 N, 145 E)', () {
         for (final n in snap.notices.where((n) => n.hasPlace)) {
-          expect(n.lat!, inInclusiveRange(18, 72), reason: n.id);
-          expect(n.lon!, inInclusiveRange(-180, -60), reason: n.id);
+          expect(n.lat!, inInclusiveRange(-15, 72), reason: n.id);
+          expect(n.lon! <= -60 || (n.lon! >= 140 && n.lon! <= 150), isTrue, reason: '${n.id} ${n.lon}');
         }
       });
     });

@@ -397,6 +397,15 @@ class Snapshot {
 
   bool get hasNational => nationalTotal != null;
 
+  /// A file covering every state (the pipeline's national edition, no edition state).
+  bool get allStates => editionState.isEmpty;
+
+  /// Where the file's notices are, in words: "Texas", or "the US".
+  String get editionPlace => allStates ? 'the US' : (editionName.isEmpty ? editionState : editionName);
+
+  /// The state to mark as home on maps: the edition's, or for an all-states file the business's own.
+  String homeState(String businessState) => allStates ? businessState : editionState;
+
   AwardsView? awardsFor(Notice n) => awards?.forNotice(n.id, n.naics, n.state);
 
   CategoryInfo? category(String name) {

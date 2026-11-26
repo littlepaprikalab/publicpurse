@@ -50,7 +50,7 @@ class _BrowseAllScreenState extends State<BrowseAllScreen> {
     // Your lines' group opens first.
     _open ??= order.firstWhere((g) => groups[g]!.any((c) => s.profile.lines.contains(c.name)), orElse: () => order.isEmpty ? '' : order.first);
     final total = national ? (snap.nationalTotal ?? 0) : snap.notices.length;
-    final edition = snap.editionName.isEmpty ? 'Texas' : snap.editionName;
+    final edition = snap.editionPlace;
 
     return Scaffold(
       backgroundColor: t.bg,
@@ -58,7 +58,7 @@ class _BrowseAllScreenState extends State<BrowseAllScreen> {
         ScreenHeader(
           title: t.isPro ? 'All lines of work' : 'Browse all',
           kicker: 'Browse all',
-          trailing: t.isFun ? Sticker('${commas(total)} in ${national ? 'US' : snap.editionState}', angle: -3, size: 12) : null,
+          trailing: t.isFun ? Sticker('${commas(total)} in ${national || snap.allStates ? 'US' : snap.editionState}', angle: -3, size: 12) : null,
         ),
         if (t.isPro) Container(height: 1, color: t.line),
         Expanded(
@@ -68,11 +68,13 @@ class _BrowseAllScreenState extends State<BrowseAllScreen> {
               MaxWidth(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Wrap(spacing: 12, runSpacing: 8, alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                    Segmented<bool>(
-                      options: [(false, edition), (true, 'All states')],
-                      value: national,
-                      onChanged: (v) => setState(() => _national = v && snap.hasNational),
-                    ),
+                    // An all-states file is already everything: no edition-vs-US switch.
+                    if (!snap.allStates)
+                      Segmented<bool>(
+                        options: [(false, edition), (true, 'All states')],
+                        value: national,
+                        onChanged: (v) => setState(() => _national = v && snap.hasNational),
+                      ),
                     if (t.isPro) Text('${commas(total)} open${snap.demo ? ' · sample' : ''}', style: t.body(14, color: t.muted)),
                   ]),
                   if (_national && !snap.hasNational) ...[const SizedBox(height: 10), const AmberNote('This data has no nationwide counts.')],

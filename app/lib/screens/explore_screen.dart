@@ -98,7 +98,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final t = context.t;
     final shell = ShellController.maybeOf(context);
     final snap = s.snapshot;
-    final edition = (snap.editionName.isEmpty ? 'Texas' : snap.editionName).toUpperCase();
+    final edition = (snap.allStates ? 'National' : snap.editionPlace).toUpperCase();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       // Read as one line, not six fragments: "Public Purse, The Morning Bulletin, Texas edition, data from ..."
       Semantics(
@@ -198,7 +198,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         onPressed: () => s.setSource(DataSource.live),
         child: Text.rich(TextSpan(style: t.body(13, color: t.muted), children: [
           const TextSpan(text: 'These notices are made up for the demo. '),
-          TextSpan(text: 'Use the real ${s.snapshot.editionName.isEmpty ? 'Texas' : s.snapshot.editionName} snapshot →', style: t.body(13, weight: FontWeight.w700, color: t.isPro ? t.primary : t.ink).copyWith(decoration: TextDecoration.underline)),
+          TextSpan(text: 'Use the real SAM.gov snapshot →', style: t.body(13, weight: FontWeight.w700, color: t.isPro ? t.primary : t.ink).copyWith(decoration: TextDecoration.underline)),
         ])),
       ),
     );
@@ -317,7 +317,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     if (c == hot) const HandNote('heating up', size: 18, angle: -3),
                   ]),
                 ),
-                SizedBox(width: 44, child: Text('${c.open}', textAlign: TextAlign.right, style: t.mono(14, weight: FontWeight.w600))),
+                SizedBox(width: 52, child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: Text(commas(c.open), textAlign: TextAlign.right, style: t.mono(14, weight: FontWeight.w600)))),
                 SizedBox(
                   width: 72,
                   child: Align(
@@ -500,8 +500,15 @@ class _ExploreScreenState extends State<ExploreScreen> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
                   Icon(categoryIcon(lines[i].name), color: t.onColor(colors[i % colors.length]), size: 26),
-                  const Spacer(),
-                  Text('${lines[i].open}', style: t.display(30, color: t.onColor(colors[i % colors.length]))),
+                  const SizedBox(width: 8),
+                  // National counts run to 4-5 digits: scale down rather than overflow.
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(commas(lines[i].open), style: t.display(30, color: t.onColor(colors[i % colors.length]))),
+                    ),
+                  ),
                 ]),
                 const Spacer(),
                 Text(lines[i].name, style: t.display(17, weight: FontWeight.w700, color: t.onColor(colors[i % colors.length])), maxLines: 2, overflow: TextOverflow.ellipsis),
