@@ -217,4 +217,17 @@ void main() {
     await settle(tester);
     expect(find.text('An older notice'), findsNothing);
   });
+
+  testWidgets('Fun notice: a closed notice says Closed, and an office place says so', (tester) async {
+    final s = (await tester.runAsync(() => makeState(fakeEmber(reply: (_, _) => {}))))!;
+    final n = Notice.fromJson({
+      'id': 'office-1', 'title': 'Snow removal', 'category': 'Grounds', 'city': 'Seattle', 'state': 'WA',
+      'place_note': 'office', 'place_source': 'office', 'due': '2026-11-24',
+    });
+    await tester.pumpWidget(host(s, NoticeScreen(notice: n), skin: Skin.fun));
+    await settle(tester);
+    expect(find.text('Closed'), findsOneWidget);
+    expect(find.text('days to bid'), findsNothing, reason: 'not "0 days to bid" after the due date');
+    expect(find.text('Seattle (office)'), findsOneWidget, reason: 'the office is not the place of work');
+  });
 }

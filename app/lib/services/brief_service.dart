@@ -167,7 +167,8 @@ String _fieldLabel(String field, Notice n) => switch (field) {
       'barriers' => 'Watch out',
       'site_visit_date' => 'Site visit',
       'questions_due' => 'Questions deadline',
-      'city' => 'Place: ${n.place}',
+      // The quote names the place; an office's city (shown when the notice gives none) is not it.
+      'city' => n.placeNote == 'office' || n.place.isEmpty ? 'Place named in the notice' : 'Place: ${n.place}',
       _ => field.replaceAll('_', ' '),
     };
 

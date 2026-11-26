@@ -55,9 +55,12 @@ String awardLine(PastAward a) {
 /// "Past awards like this": who won similar work, for how much, and who may hold
 /// this job now. Code-computed facts from public records; not a price.
 class PastAwardsSection extends StatelessWidget {
-  const PastAwardsSection({super.key, required this.view, this.today});
+  const PastAwardsSection({super.key, required this.view, this.today, this.officeState = false});
   final AwardsView view;
   final DateTime? today;
+
+  /// The notice names no place of work, so its state is the contracting office's.
+  final bool officeState;
 
   Future<void> _open(BuildContext context, String url) async {
     final u = Uri.tryParse(url);
@@ -130,7 +133,8 @@ class PastAwardsSection extends StatelessWidget {
       Text(
         v.demo
             ? 'Made-up demo awards, shaped like USAspending.gov records. Real data uses USAspending.gov and SAM.gov award notices.'
-            : 'Same industry code in $stateName, last 3 years. USAspending.gov and SAM.gov award notices.',
+            : 'Same industry code in $stateName${officeState ? ' (the office\'s state: the notice names no place)' : ''}, last 3 years. '
+                'USAspending.gov and SAM.gov award notices.',
         style: t.body(13, color: t.muted),
       ),
       const SizedBox(height: 10),

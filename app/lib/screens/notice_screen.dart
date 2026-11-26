@@ -108,7 +108,7 @@ class _NoticeScreenState extends State<NoticeScreen> {
                 ..._markup(n, today),
                 if (s.snapshot.awardsFor(n) case final awards?) ...[
                   const SizedBox(height: 26),
-                  PastAwardsSection(view: awards, today: today),
+                  PastAwardsSection(view: awards, today: today, officeState: n.placeNote == 'office'),
                 ],
                 const SizedBox(height: 22),
                 ..._more(s, n),
@@ -255,7 +255,7 @@ class _NoticeScreenState extends State<NoticeScreen> {
         'Time left ${daysLeftText(d)}'
       ),
       ('Size', Text(n.scale.isEmpty ? 'Not stated' : scaleShort(n.scale), style: t.mono(16, color: n.scale.isEmpty ? t.muted : t.ink)), 'Size ${n.scale.isEmpty ? 'not stated' : n.scale}'),
-      ('Place', Text(n.place.isEmpty ? 'Not stated' : n.place + (n.placeNote == 'office' ? '\n(office)' : ''), style: t.mono(16, color: t.ink)), 'Place ${n.place}'),
+      ('Place', Text(n.place.isEmpty ? 'Not stated' : n.place + (n.placeNote == 'office' ? '\n(office)' : ''), style: t.mono(16, color: t.ink)), n.place.isEmpty ? 'Place not stated' : 'Place ${n.placeShown}'),
       (
         'Who can bid',
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -338,7 +338,9 @@ class _NoticeScreenState extends State<NoticeScreen> {
         );
     return [
       SkinCard(
-        semanticLabel: '${daysLeftText(d)} to bid. Due ${dateShort(n.due)}.${sv != null ? ' Site visit ${dateShort(sv)}.' : ''}',
+        semanticLabel: d != null && d < 0
+            ? 'Closed. It was due ${dateShort(n.due)}.'
+            : '${daysLeftText(d)} to bid. Due ${dateShort(n.due)}.${sv != null ? ' Site visit ${dateShort(sv)}.' : ''}',
         child: ExcludeSemantics(
           child: Row(children: [
             SizedBox(
@@ -355,15 +357,15 @@ class _NoticeScreenState extends State<NoticeScreen> {
                     backgroundColor: const Color(0xFFEDE3D2),
                   ),
                 ),
-                Text(d == null ? '—' : '${math.max(0, d)}', style: t.display(34)),
+                Text(d == null || d < 0 ? '—' : '$d', style: t.display(34)),
               ]),
             ),
             const SizedBox(width: 18),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(d == null ? 'no deadline yet' : 'days to bid', style: t.display(22)),
+                Text(d == null ? 'no deadline yet' : (d < 0 ? 'Closed' : 'days to bid'), style: t.display(22)),
                 Text.rich(TextSpan(style: t.body(15), children: [
-                  const TextSpan(text: 'Due '),
+                  TextSpan(text: d != null && d < 0 ? 'Was due ' : 'Due '),
                   TextSpan(text: dateShort(n.due), style: t.body(15, weight: FontWeight.w700)),
                 ])),
                 if (sv != null && !sv.isBefore(today)) ...[
@@ -376,17 +378,17 @@ class _NoticeScreenState extends State<NoticeScreen> {
         ),
       ),
       const SizedBox(height: 18),
-      Row(children: [
+      IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         tile(Icons.grid_view, 'Size', n.scale.isEmpty ? 'Not stated' : scaleShort(n.scale), t.lemon),
         const SizedBox(width: 14),
-        tile(Icons.place_outlined, 'Place', n.city.isEmpty ? 'Not stated' : n.city, t.mint),
-      ]),
+        tile(Icons.place_outlined, 'Place', n.city.isEmpty ? 'Not stated' : n.city + (n.placeNote == 'office' ? ' (office)' : ''), t.mint),
+      ])),
       const SizedBox(height: 14),
-      Row(children: [
+      IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         tile(Icons.star_border, 'Who can bid', whoCanBid(n.setAside).replaceFirst(' small business', '') + (can ? '' : ' (not you)'), t.pink),
         const SizedBox(width: 14),
         tile(n.needsClearance ? Icons.lock_outline : Icons.check, 'Clearance', n.needsClearance ? 'Required' : 'None needed', t.violet),
-      ]),
+      ])),
     ];
   }
 

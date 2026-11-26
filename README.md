@@ -23,7 +23,8 @@ flutter build web --no-web-resources-cdn      # web; works offline once loaded
 
 No key needed. The app opens on clearly labeled **made-up demo data** (72 notices around San Antonio)
 with saved Ember briefs and answers, so the whole flow works offline. One tap on Explore (or Settings →
-Data) switches to the **real Texas snapshot** from SAM.gov (162 open notices, Nov 25, 2026). Paste a Meta
+Data) switches to the **real national snapshot** from SAM.gov: all 10,257 open notices across the US on
+Nov 25, 2026, every one read by Ember (fields, a plain summary and quotes checked against the text). Paste a Meta
 Model API key in Settings → Keys to run live briefs and questions; the key stays in the device's secure
 storage and is sent only to `api.meta.ai`. On phones, briefs also read a notice's attachments from SAM.gov's
 public listing, no SAM.gov key needed (a key is the backup), and Ask Ember answers from them too: the files
@@ -67,27 +68,33 @@ filter occasionally declines a notice; the app says so plainly and never invents
 
 ## Spend
 
-**$0.47 of the $10 credit**, all of it logged in `backend/data/ledger.json`:
+**$6.25 of the $10 credit** (10,483 calls), all of it logged in `backend/data/ledger.json`:
 
 | | |
 |---|---|
 | API checks (M0, and one live brief with a PDF) | ~$0.008 |
 | Texas snapshot + nationwide sort + category summaries (M1) | $0.25 |
 | Saved demo answers: 76 briefs, 226 answers (M5) | $0.21 |
+| National edition: every open notice read (10,229 of 10,257; 16 declined by Ember's content filter, 12 have no text), 34 category summaries | $5.72 |
+| National trial runs (to measure cost per read before the full run) | $0.05 |
 
 ## Data
 
 `backend/pipeline.py` turns SAM.gov's public bulk CSV into `notices.json`. What the real file taught us:
 amendments are new rows under the same solicitation number (old versions stay active), so we group them
 and give each solicitation a stable id; only biddable notice types count; two thirds of open notices name
-no place of work, and a contracting office's city is not the place of work. See `docs/ARCHITECTURE.md`.
+no place of work, and a contracting office's city is not the place of work (such a notice shows its office's
+city marked "(office)" and never counts toward distance). See `docs/ARCHITECTURE.md`.
 
 ```bash
 cd backend && pip install -r requirements.txt
-python pipeline.py build --csv ContractOpportunitiesFullCSV.csv --state TX --national --dry-run
-python pipeline.py build --csv ContractOpportunitiesFullCSV.csv --state TX --national --enrich-limit 200 --max-usd 0.60 --awards
+python pipeline.py build --csv ContractOpportunitiesFullCSV.csv --national --dry-run      # free: about $6.60 to read all
+python pipeline.py build --csv ContractOpportunitiesFullCSV.csv --national --enrich-limit 1000000 --max-usd 8 --workers 8 --awards
 cp data/notices.json ../app/assets/notices.json
 ```
+
+Add `--state TX` instead for one state's edition (162 notices for Texas). Reads are cached by content, so
+a rerun on the same CSV costs nothing; the full national read took about 50 minutes with 8 workers.
 
 ## Checks
 

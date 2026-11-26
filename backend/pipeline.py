@@ -267,7 +267,10 @@ def clean_fields(reply: dict, row: dict, categories: list[str], fallback_categor
     }
 
 
-def enrich(ember, rows: list[dict], categories: list[str], sorted_cats: dict, cache: dict, workers: int = 4) -> dict[str, dict]:
+def enrich(ember, rows: list[dict], categories: list[str], sorted_cats: dict, cache: dict, workers: int = 4,
+           checkpoint=None, every: int = 100) -> dict[str, dict]:
+    """Full reads, cached by content. [checkpoint] runs every [every] reads (it saves the
+    cache), so a long run that's stopped keeps what it paid for."""
     system = ENRICH_SYSTEM.format(categories=", ".join(categories))
     out: dict[str, dict] = {}
     todo = []
@@ -310,10 +313,12 @@ def enrich(ember, rows: list[dict], categories: list[str], sorted_cats: dict, ca
         return r, key, fields
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        for r, key, fields in pool.map(run, todo):
+        for i, (r, key, fields) in enumerate(pool.map(run, todo), 1):
             if fields is not None:
                 out[r["id"]] = fields
                 cache[r["id"]] = {"key": key, "fields": fields}
+            if checkpoint and i % every == 0:
+                checkpoint(i, len(todo))
     return out
 
 
@@ -381,11 +386,17 @@ def nice_city(s: str) -> str:
     return " ".join(w if w.upper() in _ACRONYMS else w.capitalize() for w in (s or "").split())
 
 
-def ember_named_place(fields: dict | None) -> bool:
-    """Ember named a city and state, and its city quote checked out."""
+def city_quoted(fields: dict | None) -> bool:
+    """Ember read a city and its quote checked out."""
     f = fields or {}
     quoted = any(e.get("field") == "city" for e in f.get("evidence", []))
-    return bool(f.get("city") and f.get("state") and quoted and "city" not in f.get("unverified", []))
+    return bool(f.get("city") and quoted and "city" not in f.get("unverified", []))
+
+
+def ember_named_place(fields: dict | None) -> bool:
+    """Ember named a city in a U.S. state, and its city quote checked out."""
+    f = fields or {}
+    return city_quoted(f) and f.get("state") in STATE_NAMES
 
 
 def to_app_notice(r: dict, category: str, fields: dict | None, place: tuple | None = None) -> dict:
@@ -411,19 +422,31 @@ def to_app_notice(r: dict, category: str, fields: dict | None, place: tuple | No
         "contact_email": r.get("contact_email", ""),
         "enriched": False,
     }
+    # SAM.gov gave no place of work: a place Ember read counts only with a verified city quote.
+    # Work abroad keeps SAM's city and its country, never a U.S. place.
+    unstated = not r["state"]
+    abroad = bool(r.get("country"))
+    ember_city = False
+    if abroad:
+        n["country"] = r["country"]
     if r.get("place_from_office"):
         n["city"], n["state"], n["place_note"] = nice_city(r["office_city"]), r["office_state"], "office"
     if fields:
-        office = r.get("place_from_office")
-        named = ember_named_place(fields)
-        skip = {"work_type"} | ({"city", "state"} if office and not named else set())
+        named = ember_named_place(fields) and not abroad
+        skip = {"work_type"} | ({"city", "state"} if unstated and not named else set())
+        if not unstated and not r["city"]:
+            # SAM gave the state but no city: Ember's city only with a verified quote.
+            ember_city = city_quoted(fields)
+            if not ember_city:
+                skip.add("city")
         n.update({k: v for k, v in fields.items() if k not in skip})
         n["work_type"] = fields.get("work_type", "other")
         n["description"] = r["description"][:DESC_LIMIT]
         n["enriched"] = True
-        if office and named:
+        if r.get("place_from_office") and named:
             n.pop("place_note", None)  # the notice itself named the place (quote verified)
-    n["place_source"] = "office" if n.get("place_note") == "office" else ("ember" if r.get("place_from_office") else "sam")
+    n["place_source"] = ("office" if n.get("place_note") == "office"
+                         else "ember" if (unstated and n["state"]) or ember_city else "sam")
     if place:
         n["lat"], n["lon"] = place[0], place[1]
     return n
@@ -454,16 +477,18 @@ def estimate(n_sort: int, enrich_rows: list[dict], n_summaries: int = 0) -> dict
 
 def home_slice(open_rows: list[dict], state: str | None) -> list[dict]:
     """The edition's notices: place of work in the state, or no place given and the
-    contracting office in the state (marked, since the work may be elsewhere)."""
-    if not state:
-        return list(open_rows)
-    st = state.upper()
+    contracting office in the state (marked, since the work may be elsewhere).
+    The all-states edition keeps every notice and marks office places the same way."""
+    st = (state or "").upper()
     out = []
     for r in open_rows:
-        if r["state"] == st:
-            out.append(r)
-        elif not r["state"] and r.get("office_state") == st:
+        if r["state"]:
+            if not st or r["state"] == st:
+                out.append(r)
+        elif not r.get("country") and r.get("office_state") in STATE_NAMES and (not st or r["office_state"] == st):
             out.append({**r, "place_from_office": True})
+        elif not st:
+            out.append(r)
     return out
 
 
@@ -565,30 +590,42 @@ def _build(args, categories, groups, state, national, cap, rows, today, open_all
     print(f"Sorted {len(cats):,} notices. Spend this run ${ledger.usd - spent_before:.4f}")
 
     to_enrich = pick(home, cats)
+
+    def checkpoint(done, total):
+        save_json(DATA / "enrich_cache.json", enrich_cache)
+        ledger.save()
+        if done % 500 == 0:
+            print(f"  read {done:,} of {total:,}; spend this run ${ledger.usd - spent_before:.4f}", flush=True)
+
     try:
-        fields = enrich(ember, to_enrich, categories, cats, enrich_cache, workers=args.workers)
+        fields = enrich(ember, to_enrich, categories, cats, enrich_cache, workers=args.workers, checkpoint=checkpoint)
     finally:
         save_json(DATA / "enrich_cache.json", enrich_cache)
     unverified = sum(1 for f in fields.values() if f.get("unverified"))
     print(f"Filled fields for {len(fields):,} notices ({unverified} had a quote that didn't check out). "
           f"Spend this run ${ledger.usd - spent_before:.4f}")
 
-    states = {state} if state else {r["state"] for r in home if r["state"]}
+    # An all-states edition can place a notice anywhere (Ember may name a place SAM.gov left blank).
+    states = {state} if state else set(STATE_NAMES)
     locator = make_locator(Path(getattr(args, "gaz_dir", DATA / "raw" / "gaz")), states)
 
     notices = []
     for r in home:
         f = fields.get(r["id"])
-        if r.get("place_from_office") and ember_named_place(f) and state and f["state"] != state:
+        named = ember_named_place(f) and not r.get("country")
+        if r.get("place_from_office") and named and state and f["state"] != state:
             continue  # the notice says the work is in another state: not part of this edition
         place = None
         if locator:
-            if r.get("place_from_office"):
-                named = ember_named_place(f)
-                city, st = (f["city"], f["state"]) if named else (r["office_city"], r["office_state"])
+            if r["state"]:
+                city, st = r["city"] or (f["city"] if city_quoted(f) else ""), r["state"]
+            elif named:
+                city, st = f["city"], f["state"]
+            elif r.get("place_from_office"):
+                city, st = r["office_city"], r["office_state"]
             else:
-                city, st = r["city"] or (f or {}).get("city", ""), r["state"]
-            place = locator.locate(city, st, r.get("zip", ""))
+                city, st = "", ""
+            place = locator.locate(city, st, r.get("zip", "")) if st else None
         notices.append(to_app_notice(r, (f or {}).get("category") or cats[r["id"]], f, place))
     notices.sort(key=lambda n: (not n["enriched"], n["due"] or "9999"))
 
@@ -603,18 +640,20 @@ def _build(args, categories, groups, state, national, cap, rows, today, open_all
     nat_states: dict[str, Counter] = {}
     if national:
         # One category per notice everywhere: the full read wins over the title sort,
-        # and home notices placed by their office count in the home state, so the
-        # map's home tile always equals the edition's own count.
+        # and an edition's notices count in the state they're shown in (the office's
+        # when the notice gives no place), so each state's tile matches its list.
         final = {n["id"]: n["category"] for n in notices}
-        home_ids = set(final)
+        shown_in = {n["id"]: n["state"] for n in notices}
         for r in open_all:
             c = final.get(r["id"]) or cats.get(r["id"], "Unclear")
             nat_counts[c] += 1
-            st = r["state"] if r["state"] in STATE_NAMES else (state if r["id"] in home_ids else "")
+            st = r["state"] if r["state"] in STATE_NAMES else shown_in.get(r["id"], "")
+            st = st if st in STATE_NAMES else ""
             if st:
                 nat_states.setdefault(c, Counter())[st] += 1
-    history_dir = DATA / "history"
-    history_dir.mkdir(exist_ok=True)
+    # One folder per edition, so a national run never overwrites a state's snapshot for the same day.
+    history_dir = DATA / "history" / (state or "US")
+    history_dir.mkdir(parents=True, exist_ok=True)
     prev, prev_date = week_ago_counts(history_dir, today)
     if prev is None:
         # No saved snapshot from a week ago: rebuild that day's open list from the

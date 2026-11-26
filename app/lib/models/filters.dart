@@ -151,6 +151,8 @@ List<Notice> sortNotices(List<Notice> list, Filters f, SortMode mode) {
     return pb.compareTo(pa);
   }
 
+  // Each notice's band once, not twice per comparison (10,000 notices: ~130,000 comparisons).
+  final near = mode == SortMode.bestFit && f.nearPlaced ? {for (final n in out) n.id: nearScore(n)} : const <String, int>{};
   out.sort((a, b) {
     if (mode == SortMode.dueSoon) {
       final d = byDue(a, b);
@@ -160,7 +162,7 @@ List<Notice> sortNotices(List<Notice> list, Filters f, SortMode mode) {
       final p = byPosted(a, b);
       return p != 0 ? p : byDue(a, b);
     }
-    final na = nearScore(a), nb = nearScore(b);
+    final na = near[a.id] ?? 0, nb = near[b.id] ?? 0;
     if (na != nb) return nb - na;
     if (a.newcomerFriendly != b.newcomerFriendly) {
       return b.newcomerFriendly - a.newcomerFriendly;

@@ -60,7 +60,21 @@ class AppState extends ChangeNotifier {
   String dataUrl = '';
   double budgetUsd = 10;
 
-  Snapshot snapshot = const Snapshot(notices: []);
+  /// The file as loaded. [snapshot] is it as of [today]: notices that have closed
+  /// since its data date are taken out of the counts, once a day, so counts and
+  /// lists agree even when the app stays open past midnight.
+  Snapshot _loaded = const Snapshot(notices: []);
+  Snapshot? _counted;
+  DateTime? _countedFor;
+  Snapshot get snapshot {
+    final day = today;
+    if (_counted == null || _countedFor != day) {
+      _counted = _loaded.recountAsOf(day);
+      _countedFor = day;
+    }
+    return _counted!;
+  }
+
   Places places = Places.empty;
   bool loading = true;
   String? loadError;
@@ -73,14 +87,14 @@ class AppState extends ChangeNotifier {
   /// The day the app counts from. The made-up demo is a story frozen on its
   /// data date, so its days left, its text and its saved answers always agree.
   /// Real data counts from the real day (and warns when the data is old).
-  DateTime get today => usingDemo && snapshot.dataDate != null ? snapshot.dataDate! : dayOf(_clock());
+  DateTime get today => usingDemo && _loaded.dataDate != null ? _loaded.dataDate! : dayOf(_clock());
 
   /// The real calendar day, for things like the opening streak.
   DateTime get realToday => dayOf(_clock());
   List<Notice> get notices => snapshot.notices;
   bool get hasEmberKey => keys.ember.isNotEmpty;
   bool get hasSamKey => keys.sam.isNotEmpty;
-  bool get usingDemo => snapshot.demo || source == DataSource.demo;
+  bool get usingDemo => _loaded.demo || source == DataSource.demo;
   /// The running total (persisted separately; the itemized ledger is capped).
   double spentUsd = 0;
   int get unreadAlerts => alerts.where((a) => !a.read && byId(a.id) != null).length;
@@ -98,6 +112,21 @@ class AppState extends ChangeNotifier {
       _memo.putIfAbsent('$key|${identityHashCode(snapshot)}|${identityHashCode(profile)}|$today', compute) as T;
 
   List<Notice> get fits => _m('fits', () => ins.goodFits(notices, profile, today));
+
+  /// Explore's one change that would help most (a scan of every notice: once per data, profile and day).
+  (String, int)? get bestChange => _m('best', () => [
+        ?ins.bestChange(notices, profile, today, groupOf: {for (final c in snapshot.categories) c.name: c.group}),
+      ]).firstOrNull;
+
+  /// Open notices due in the next 7 days, by line of work (Browse all's rows).
+  Map<String, int> get closingThisWeek => _m('closing', () {
+        final out = <String, int>{};
+        for (final n in notices) {
+          final d = n.daysLeft(today);
+          if (d != null && d >= 0 && d <= 6) out[n.category] = (out[n.category] ?? 0) + 1;
+        }
+        return out;
+      });
   ins.Shelves get shelves => _m('shelves', () => ins.shelves(notices, profile, today));
 
   // ---------------------------------------------------------------- start up
@@ -121,7 +150,7 @@ class AppState extends ChangeNotifier {
   /// Every U.S. place (~1 MB), parsed off the UI thread on phones, alongside the data.
   Future<void> _loadPlaces() => _placesLoading ??= () async {
         try {
-          places = await compute(Places.parse, await rootBundle.loadString('assets/places.json'));
+          places = await compute(Places.parse, await rootBundle.loadString('assets/places.json', cache: false));
         } catch (_) {
           places = Places.empty;
         }
@@ -182,6 +211,19 @@ class AppState extends ChangeNotifier {
   /// Loads the chosen data. If it fails, falls back to the bundled snapshot,
   /// then to the made-up demo, so the app always has something to show.
   int _loadSeq = 0;
+  DataSource? _loadedFrom;
+
+  /// Pull to refresh. A link is fetched again; the bundled files can't have changed, so
+  /// they're only recounted for today, not read and parsed again (37 MB for the national file).
+  Future<void> refresh() async {
+    if (source != DataSource.url && _loadedFrom == source && loadError == null && _loaded.notices.isNotEmpty) {
+      _counted = null;
+      _memo.clear();
+      notifyListeners();
+      return;
+    }
+    return loadData();
+  }
 
   Future<void> loadData() async {
     final seq = ++_loadSeq;
@@ -194,7 +236,9 @@ class AppState extends ChangeNotifier {
         final snap = await _fetch(s);
         if (seq != _loadSeq) return; // a newer load (another source) started; drop this one
         if (snap.notices.isEmpty) throw const FormatException('the file has no notices');
-        snapshot = snap;
+        _loaded = snap;
+        _counted = null;
+        _loadedFrom = s;
         _index = {for (final n in snap.notices) n.id: n};
         if (s != source) loadError = 'Couldn\'t load ${source.label.toLowerCase()}, so this is the ${s.label.toLowerCase()}.';
         _updateAlerts(s);
@@ -210,24 +254,31 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Bytes, decoded and parsed off the UI thread. Not `loadString`: the asset bundle
+  /// keeps every string it decodes, which for the national file is 37 MB held for good.
   Future<Snapshot> _fetch(DataSource s) async {
-    final String raw;
+    final Uint8List bytes;
     switch (s) {
       case DataSource.live:
-        raw = await rootBundle.loadString('assets/notices.json');
+        bytes = await _asset('assets/notices.json');
       case DataSource.demo:
-        raw = await rootBundle.loadString('assets/sample_notices.json');
+        bytes = await _asset('assets/sample_notices.json');
       case DataSource.url:
         final client = _http ?? http.Client();
         try {
           final r = await client.get(Uri.parse(dataUrl)).timeout(const Duration(seconds: 60));
           if (r.statusCode != 200) throw Exception('the link returned ${r.statusCode}');
-          raw = utf8.decode(r.bodyBytes, allowMalformed: true);
+          bytes = r.bodyBytes;
         } finally {
           if (_http == null) client.close();
         }
     }
-    return compute(parseSnapshot, raw);
+    return compute(parseSnapshotBytes, bytes);
+  }
+
+  static Future<Uint8List> _asset(String key) async {
+    final d = await rootBundle.load(key);
+    return d.buffer.asUint8List(d.offsetInBytes, d.lengthInBytes);
   }
 
   void _updateAlerts(DataSource s) {
@@ -244,7 +295,12 @@ class AppState extends ChangeNotifier {
       alerts = mergeAlerts(alerts, fresh);
       _write(LocalStore.kAlerts, [for (final a in alerts) a.toJson()]);
     }
-    _write(LocalStore.kSeen, remember(snapshot, today, s.name).toJson());
+    // Every notice's dates (~400 KB for the national file): written only when they changed,
+    // not on every start.
+    final next = remember(snapshot, today, s.name);
+    if (seen == null || seen.source != next.source || seen.dataDate != next.dataDate || !mapEquals(seen.posted, next.posted)) {
+      _write(LocalStore.kSeen, next.toJson());
+    }
   }
 
   // ---------------------------------------------------------------- settings

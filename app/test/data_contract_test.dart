@@ -18,7 +18,9 @@ void main() {
         expect(snap.notices, hasLength(rows.length));
         expect(snap.notices.map((n) => n.id).toSet(), hasLength(rows.length));
         expect(snap.dataDate, isNotNull);
-        expect(snap.editionState, 'TX');
+        // A state edition (the demo set: Texas) or an all-states one (the real snapshot can be either).
+        if (file.contains('sample')) expect(snap.editionState, 'TX');
+        if (snap.allStates) expect(snap.hasNational, isTrue, reason: 'an all-states file carries nationwide counts');
       });
 
       test('every quote is in its own description', () {
@@ -39,14 +41,45 @@ void main() {
         }
         for (final c in snap.categories) {
           expect(c.oneLiner, isNot(matches(RegExp(r'\d'))), reason: 'one-liners carry no numbers: ${c.name}');
-          if (c.states.isNotEmpty) expect(c.states['TX'] ?? 0, c.open, reason: 'home tile = edition count: ${c.name}');
+          if (snap.allStates) {
+            // Every notice is in the edition, so the nationwide count is the edition count.
+            if (c.national != null) expect(c.national, c.open, reason: 'national = edition count: ${c.name}');
+          } else if (c.states.isNotEmpty) {
+            expect(c.states[snap.editionState] ?? 0, c.open, reason: 'home tile = edition count: ${c.name}');
+          }
         }
       });
 
-      test('places are real coordinates', () {
+      test('a day later, counts, state tiles and lists still agree', () {
+        final day = snap.dataDate!.add(const Duration(days: 1));
+        final later = snap.recountAsOf(day);
+        final open = snap.notices.where((n) => (n.daysLeft(day) ?? 0) >= 0).toList();
+        final byCat = <String, int>{};
+        final byCatState = <String, Map<String, int>>{};
+        for (final n in open) {
+          byCat[n.category] = (byCat[n.category] ?? 0) + 1;
+          final m = byCatState.putIfAbsent(n.category, () => {});
+          m[n.state] = (m[n.state] ?? 0) + 1;
+        }
+        for (final c in later.categories) {
+          expect(c.open, byCat[c.name] ?? 0, reason: 'list count: ${c.name}');
+          if (later.allStates) {
+            if (c.national != null) expect(c.national, c.open, reason: c.name);
+            for (final e in c.states.entries) {
+              expect(e.value, byCatState[c.name]?[e.key] ?? 0, reason: '${c.name} in ${e.key}');
+            }
+          } else if (c.states.isNotEmpty) {
+            expect(c.states[later.editionState] ?? 0, c.open, reason: 'home tile: ${c.name}');
+          }
+        }
+        if (later.allStates && later.nationalTotal != null) expect(later.nationalTotal, open.length);
+        expect(snap.recountAsOf(snap.dataDate!), same(snap), reason: 'on the data date nothing changes');
+      });
+
+      test('places are real coordinates (states and territories: Guam is at 13 N, 145 E)', () {
         for (final n in snap.notices.where((n) => n.hasPlace)) {
-          expect(n.lat!, inInclusiveRange(18, 72), reason: n.id);
-          expect(n.lon!, inInclusiveRange(-180, -60), reason: n.id);
+          expect(n.lat!, inInclusiveRange(-15, 72), reason: n.id);
+          expect(n.lon! <= -60 || (n.lon! >= 140 && n.lon! <= 150), isTrue, reason: '${n.id} ${n.lon}');
         }
       });
     });

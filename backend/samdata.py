@@ -30,6 +30,7 @@ CANDIDATES: dict[str, list[str]] = {
     "pop_city": ["PopCity", "Place of Performance City"],
     "pop_state": ["PopState", "Place of Performance State"],
     "pop_zip": ["PopZip", "Place of Performance Zip"],
+    "pop_country": ["PopCountry", "Place of Performance Country"],
     "office_city": ["City"],
     "office_state": ["State"],
     "contact_name": ["PrimaryContactFullname"],
@@ -133,6 +134,10 @@ def _read(rows) -> list[dict]:
             continue
         desc = get(row, "description")
         posted_raw = get(row, "posted")
+        pop_state, country = get(row, "pop_state").upper(), get(row, "pop_country").upper()
+        # Work abroad: a foreign country, or an ISO region code ("DE-RP", "GA-1") that cut to
+        # two letters would read as a U.S. state (Delaware, Georgia). Territories come as USA.
+        abroad = (country not in ("", "USA", "US")) or "-" in pop_state or len(pop_state) > 2
         out.append(
             {
                 "notice_id": get(row, "notice_id"),
@@ -147,8 +152,9 @@ def _read(rows) -> list[dict]:
                 "deadline": parse_date(get(row, "deadline")),
                 "naics": get(row, "naics"),
                 "city": get(row, "pop_city"),
-                "state": get(row, "pop_state").upper()[:2],
-                "zip": get(row, "pop_zip")[:5],
+                "state": "" if abroad else pop_state,
+                "zip": "" if abroad else get(row, "pop_zip")[:5],
+                "country": (country or pop_state.split("-")[0]) if abroad else "",
                 "office_city": get(row, "office_city"),
                 "office_state": get(row, "office_state").upper()[:2],
                 "contact_name": get(row, "contact_name"),

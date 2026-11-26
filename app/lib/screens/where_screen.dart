@@ -35,7 +35,7 @@ class _WhereScreenState extends State<WhereScreen> {
     final cats = [...mine, ...others];
     final cat = _cat != null && cats.contains(_cat) ? _cat! : (cats.isEmpty ? '' : cats.first);
     final info = snap.category(cat) ?? CategoryInfo(name: cat);
-    final home = snap.editionState.isEmpty ? 'TX' : snap.editionState;
+    final home = snap.homeState(s.profile.state);
     final notices = openNotices(s.notices.where((n) => n.category == cat), s.today);
     final rows = info.states.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
 
@@ -65,7 +65,7 @@ class _WhereScreenState extends State<WhereScreen> {
                     onChanged: (v) => setState(() => _near = v),
                   ),
                   Text(
-                    snap.demo ? 'sample counts' : '${commas(snap.nationalPlaced ?? 0)} of ${commas(snap.nationalTotal ?? 0)} name a state',
+                    snap.demo ? 'sample counts' : '${commas(snap.nationalPlaced ?? 0)} of ${commas(snap.nationalTotal ?? 0)} have a state',
                     style: t.body(13, color: t.muted),
                   ),
                 ]),
@@ -107,7 +107,7 @@ class _WhereScreenState extends State<WhereScreen> {
                     Expanded(child: Text('Most open notices', style: t.display(t.isPro ? 22 : 24))),
                     TextButton(
                       onPressed: () => ShellController.maybeOf(context)?.goTo(AppTab.explore, push: page(CategoryScreen(category: cat))),
-                      child: Text('$cat in ${snap.editionName.isEmpty ? home : snap.editionName}', style: t.body(14, weight: FontWeight.w600, color: t.isPro ? t.primary : t.ink)),
+                      child: Text('$cat in ${snap.editionPlace}', style: t.body(14, weight: FontWeight.w600, color: t.isPro ? t.primary : t.ink)),
                     ),
                   ]),
                   const SizedBox(height: 10),

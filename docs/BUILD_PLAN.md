@@ -13,9 +13,10 @@
 | M6 Saved and alerts | done | snapshot diff; the demo's amended notice raises an alert |
 | M7 Polish | done except the owner's steps | accessibility, states, airplane mode and README done; **record the video and submit** remain |
 | Extra: national city table | done | every U.S. place (32,109) for the business's city; ambiguous names ask for the state |
+| Extra: national edition | done | Ember read all 10,257 open notices across the US for $5.72 (34 category summaries); the bundled real snapshot. Notices with no place of work show their office's city, marked |
 | Extra: past awards | done | USAspending + SAM award notices per notice's trade and state, nationwide fallback, possible incumbents; no Ember, $0 |
 
-Nothing from the cut list was cut. Total Ember spend so far: $0.48.
+Nothing from the cut list was cut. Total Ember spend so far: $6.25 of $10 (ledger: `backend/data/ledger.json`).
 
 Deadline: **Wed Dec 2, 2026, 9 PM ET**. Budget: **$10** of Ember credits; aim to finish under $5 and keep
 the rest for the live demo. Do the milestones in order; each ends with the Definition of done in `CLAUDE.md`.

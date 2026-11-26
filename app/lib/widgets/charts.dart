@@ -382,10 +382,12 @@ class NearMap extends StatelessWidget {
     }
     final towns = <String, _Town>{};
     for (final n in notices.where(knownPlace)) {
-      final key = n.city.isEmpty ? '${n.lat},${n.lon}' : n.city.toLowerCase();
-      final town = towns.putIfAbsent(key, () => _Town(n.city.isEmpty ? 'Unnamed' : n.city, n.lat!, n.lon!));
+      // A town is a city in its state (Springfield, IL is not Springfield, GA); its miles
+      // are measured to the dot drawn for it.
+      final key = n.city.isEmpty ? '${n.lat},${n.lon}' : '${n.city.toLowerCase()}|${n.state}';
+      final town = towns.putIfAbsent(
+          key, () => _Town(n.city.isEmpty ? 'Unnamed' : n.city, n.lat!, n.lon!)..miles = milesBetween(profile.lat!, profile.lon!, n.lat!, n.lon!));
       town.count++;
-      town.miles = milesBetween(profile.lat!, profile.lon!, n.lat!, n.lon!);
     }
     final all = towns.values.toList()..sort((a, b) => a.miles.compareTo(b.miles));
     final inside = all.where((x) => x.miles <= radiusMi).fold<int>(0, (a, x) => a + x.count);

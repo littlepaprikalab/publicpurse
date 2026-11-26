@@ -45,7 +45,7 @@ Flutter app (no server)
   "cost_usd": 0.23,
   "counts": {"rows": 73086, "open": 10226, "home": 163, "enriched": 160, "placed": 161},
   "week_ago_date": "2026-11-18",
-  "national": {"total": 10226, "place_stated": 2853},
+  "national": {"total": 10257, "place_stated": 9760},
   "categories": [{"name": "Custodial", "group": "Building services", "open": 9, "week_ago": 8, "naics": "561720",
                   "one_liner": "Cleaning and facilities support for government sites",
                   "themes": [["Janitorial services", 5]], "national": 63, "states": {"TX": 9, "VT": 2}}],
@@ -79,8 +79,22 @@ What the real file taught us (Nov 25 CSV, 73,086 rows):
   and gives it a stable `id`. Without this, counts were inflated about 2x.
 - Only biddable types count as open (no Award Notice, Justification, surplus sales). A notice with no deadline
   counts only if posted in the last 60 days.
-- Two thirds of open notices name no place of performance. Across US counts only those that do
-  (`national.place_stated`); home-state notices placed only by their office are marked `place_note: "office"`.
+- Two thirds of open notices name no place of performance. Such a notice is shown at its contracting
+  office's city, marked `place_note: "office"` (never used for distance or a possible incumbent), unless the
+  notice itself names the place with a verified quote (`place_source: "ember"`). Ember's reading of a place
+  without a verified quote is never shown. The all-states edition applies this in every state, so each state's
+  tile counts exactly the notices it lists; `national.place_stated` is the sum of the tiles.
+- Work abroad (PopCountry not USA, or an ISO region code such as "DE-RP" or "GA-1", which cut to two
+  letters read as Delaware and Georgia) keeps its city and gets `country` ("DEU"): never a U.S. state, ZIP,
+  office place or past awards. Territories come as USA and keep their code. 236 notices on Nov 25.
+- Ember's city fills a blank SAM city, or names the place for a notice SAM leaves blank, only with a
+  verified quote and a U.S. state (`place_source: "ember"`). Ember is never told an office's city is the
+  place of work: the prompt sends `place: null` and `contracting_office_city`.
+- Counts are as of the data date. The app takes out notices that have closed since (`Snapshot.recountAsOf`,
+  redone when the day changes, also with the app left open), so counts, state tiles and lists agree on a
+  later day. The week change stays the data date's against 7 days before it.
+- The app loads the file as bytes and decodes and parses it in a background isolate (`parseSnapshotBytes`);
+  `rootBundle.loadString` would keep the decoded 37 MB for good. Pull to refresh re-reads only a link.
 - `value`, `site_visit` and `questions_due` are kept only when their quote checks out.
 - `categories[].one_liner` is Ember's words with no numbers; theme counts and every other number are code.
 - `week_ago` comes from `data/history/` when a snapshot from 7 days earlier exists, else it's rebuilt
@@ -98,8 +112,9 @@ What the real file taught us (Nov 25 CSV, 73,086 rows):
   none). Lookups are cached in `data/awards_cache.json` by trade and state, reused for a week, and dropped
   after 30 days unrefreshed, so a daily run refetches nothing new and the file doesn't grow forever.
   After 5 failed lookups in a row the run stops calling USAspending and uses what's cached (marked partial).
-  The Texas file needs 91 + 91 lookups, about 4 minutes the first time and seconds after; a national edition
-  (1,739 trade+state pairs and 448 codes in the Nov 25 CSV) about 50 minutes the first time, then weekly.
+  The Texas file needs 91 + 91 lookups, about 4 minutes the first time and seconds after; the national edition
+  (2,327 trade+state pairs and 515 codes in the Nov 25 CSV) about 50 minutes the first time, then about
+  4 minutes from the cache (285 possible incumbents).
   `build --awards` writes the Ember-built notices.json first, so a slow or offline USAspending never holds
   back (or loses) the paid part.
 - "Award Amount" is what's been paid so far (0 for a new order); "Base and All Options Value" is the full

@@ -49,7 +49,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
     final today = s.today;
     final info = s.snapshot.category(widget.category) ?? CategoryInfo(name: widget.category);
     final notices = openNotices(s.notices.where((n) => n.category == widget.category), today);
-    final st = s.snapshot.editionState.isEmpty ? 'TX' : s.snapshot.editionState;
+    final st = s.snapshot.allStates ? 'US' : s.snapshot.editionState;
 
     final tabs = t.isPro
         ? Container(
@@ -91,7 +91,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
       CategoryView.best => _best(s, info, notices, today),
       CategoryView.near => _near(s, notices),
       CategoryView.due => _due(s, notices, today),
-      CategoryView.us => _us(s, info, notices, st),
+      CategoryView.us => _us(s, info, notices, s.snapshot.homeState(s.profile.state)),
     };
 
     return Scaffold(
@@ -99,7 +99,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
       body: Column(children: [
         ScreenHeader(
           title: widget.category,
-          kicker: [if (info.naics.isNotEmpty) 'NAICS ${info.naics}', s.snapshot.editionName.isEmpty ? 'Texas' : s.snapshot.editionName].join(' · '),
+          kicker: [if (info.naics.isNotEmpty) 'NAICS ${info.naics}', s.snapshot.allStates ? 'All states' : s.snapshot.editionPlace].join(' · '),
           trailing: t.isPro
               ? Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                   Text('${notices.length}', style: t.display(30)),
@@ -402,7 +402,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
             const SizedBox(height: 14),
             TileMap(counts: info.states, home: home, title: widget.category),
             const SizedBox(height: 8),
-            Text('${commas(placed)} of ${commas(info.national ?? placed)} name a state; the rest give no place of work.', style: t.body(13, color: t.muted)),
+            Text('${commas(placed)} of ${commas(info.national ?? placed)} have a state (the office\'s when the notice gives no place); the rest have none.', style: t.body(13, color: t.muted)),
           ]),
         ),
         const SizedBox(height: 24),
@@ -411,9 +411,9 @@ class _CategoryScreenState extends State<CategoryScreen> {
         BarRows(rows: [for (final e in rows.take(5)) (kStateNames[e.key] ?? e.key, e.value)], semanticsTitle: 'Most open notices by state:'),
       ] else ...[
         if (valued.isEmpty)
-          AmberNote('None of the ${notices.length} ${widget.category} notices in ${snap.editionName.isEmpty ? 'this edition' : snap.editionName} state a dollar value.')
+          AmberNote('None of the ${notices.length} ${widget.category} notices in ${snap.editionPlace} state a dollar value.')
         else ...[
-          Text('Stated values in ${snap.editionName.isEmpty ? 'this edition' : snap.editionName}', style: t.display(t.isPro ? 21 : 22)),
+          Text('Stated values in ${snap.editionPlace}', style: t.display(t.isPro ? 21 : 22)),
           const SizedBox(height: 6),
           Text('${valued.length} of ${notices.length} notices state a value, together ${usdShort(valued.fold<double>(0, (a, n) => a + n.valueUsd!))}. Other states\' values aren\'t in this data.',
               style: t.body(14, color: t.muted)),

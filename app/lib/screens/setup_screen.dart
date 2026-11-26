@@ -100,7 +100,7 @@ class _SetupScreenState extends State<SetupScreen> {
         _p = _p.copyWith(city: parts.first.trim(), state: parts.length > 1 ? parts[1].trim().toUpperCase() : '', clearPlace: true);
         _cityNote = places.isEmpty
             ? 'The city list didn\'t load, so distances won\'t show. Restart the app to try again.'
-            : places.unplacedNote(text, prefer: app.snapshot.editionState, blankOk: true);
+            : places.unplacedNote(text, prefer: app.snapshot.editionState.isNotEmpty ? app.snapshot.editionState : _p.state, blankOk: true);
       } else {
         final (name, lat, lon) = hit;
         final i = name.lastIndexOf(', ');
@@ -412,7 +412,7 @@ class _SetupScreenState extends State<SetupScreen> {
       textEditingController: _city,
       focusNode: _cityFocus,
       // Read at each keystroke: the city table may still be loading when this screen opens.
-      optionsBuilder: (v) => app.places.suggest(v.text, prefer: app.snapshot.editionState),
+      optionsBuilder: (v) => app.places.suggest(v.text, prefer: app.snapshot.editionState.isNotEmpty ? app.snapshot.editionState : _p.state),
       onSelected: (v) {
         _city.text = v;
         _resolveCity();

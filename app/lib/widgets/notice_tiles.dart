@@ -80,7 +80,7 @@ class NewcomerDots extends StatelessWidget {
 /// The second line under a notice: "San Antonio, TX · Sources sought · site visit Dec 3".
 String noticeSubline(Notice n, {Profile? profile, bool stage = true, bool clearance = true}) {
   final parts = <String>[
-    if (n.place.isNotEmpty) n.place + (n.placeNote == 'office' ? ' (office)' : ''),
+    if (n.place.isNotEmpty) n.placeShown,
     if (stage && n.stageLabel.isNotEmpty) n.stageLabel,
     if (clearance && n.needsClearance) 'clearance needed',
     if (n.siteVisit != null) 'site visit ${dateShort(n.siteVisit)}',
