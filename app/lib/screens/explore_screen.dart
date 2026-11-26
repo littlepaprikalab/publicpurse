@@ -40,6 +40,28 @@ class _ExploreScreenState extends State<ExploreScreen> {
     Navigator.of(context).push(page(SearchResultsScreen(query: q)));
   }
 
+  /// Good fits are "within your radius", so this changes the business's area
+  /// (the same as Set up); search and Near you can look elsewhere without saving.
+  Widget _area(AppState s, {Color? color}) {
+    final p = s.profile;
+    final home = homeWhere(p.city, p.state, p.lat, p.lon);
+    return WhereLine(
+      label: home == null ? 'Add your city to find work near you' : 'Within ${p.radiusMi} mi of ${home.name}',
+      color: color,
+      onTap: () async {
+        final got = await showWherePicker(
+          context,
+          current: home,
+          radiusMi: kRadii.contains(p.radiusMi) ? p.radiusMi : 50,
+          note: 'Saved as your business\'s area: good fits use it. You can also change it in Settings.',
+        );
+        final w = got?.$1;
+        if (got == null || w == null || !mounted) return;
+        await s.setProfile(s.profile.copyWith(city: w.city, state: w.state, lat: w.lat, lon: w.lon, radiusMi: got.$2 ?? p.radiusMi));
+      },
+    );
+  }
+
   void _list(String title, List<Notice> notices, {String? note}) =>
       Navigator.of(context).push(page(NoticeListScreen(title: title, notices: notices, note: note)));
 
@@ -111,7 +133,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
       if (s.loadError != null) ...[const SizedBox(height: 10), AmberNote(s.loadError!)],
       const SizedBox(height: 18),
       Text("TODAY'S LEAD", style: t.label(color: t.accentDark)),
-      const SizedBox(height: 10),
+      _area(s),
+      const SizedBox(height: 4),
       // Sections are separate nodes, so a screen reader can move between them.
       Semantics(
         container: true,
@@ -384,6 +407,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     SkinButton(label: 'See my ${fits.length}', onPressed: () => _list('Your ${fits.length} good fits', fits, note: matchingRulesShort(p))),
                     SkinButton(label: 'How matching works', kind: ButtonKind.quiet, onPressed: () => showMatchingRules(context)),
                   ]),
+                  const SizedBox(height: 6),
+                  _area(s, color: t.ink),
                 ]),
         ),
         Positioned(top: -14, right: 18, child: Sticker('Fresh today', color: t.coral, angle: 5, size: 13)),
@@ -424,6 +449,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
       Text(hint == null ? 'Try another lane below.' : 'Quick fix: ${hint.$1}.', style: t.body(16, weight: FontWeight.w500)),
       const SizedBox(height: 12),
       SkinButton(label: 'Change what I do', onPressed: () => ShellController.maybeOf(context)?.goTo(AppTab.settings)),
+      const SizedBox(height: 6),
+      _area(s, color: t.ink),
     ]);
   }
 

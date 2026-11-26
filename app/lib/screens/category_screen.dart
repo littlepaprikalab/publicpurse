@@ -271,26 +271,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
         ),
       ]),
       const SizedBox(height: 4),
-      Semantics(
-        button: true,
-        container: true,
-        label: '${center == null ? 'No city picked' : 'Around ${center.name}'}. Change city',
-        onTap: pick,
-        excludeSemantics: true,
-        child: InkWell(
-          onTap: pick,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: kTap),
-            child: Row(children: [
-              Icon(Icons.place_outlined, size: 18, color: t.muted),
-              const SizedBox(width: 6),
-              Flexible(child: Text(center == null ? 'Pick a city to measure from' : 'Around ${center.name}', style: t.body(15, color: t.muted))),
-              const SizedBox(width: 10),
-              Text('Change', style: t.body(14, weight: FontWeight.w700, color: t.isPro ? t.primary : t.ink).copyWith(decoration: TextDecoration.underline)),
-            ]),
-          ),
-        ),
-      ),
+      WhereLine(label: center == null ? 'Pick a city to measure from' : 'Around ${center.name}', onTap: pick),
       if (_center != null && home != null && _center != home)
         Align(
           alignment: Alignment.centerLeft,

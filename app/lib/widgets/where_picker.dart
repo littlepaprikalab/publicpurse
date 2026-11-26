@@ -78,6 +78,40 @@ class WhereBar extends StatelessWidget {
   }
 }
 
+/// The one-line version: "Within 50 mi of San Antonio, TX  Change" (Explore, Near you).
+class WhereLine extends StatelessWidget {
+  const WhereLine({super.key, required this.label, required this.onTap, this.color});
+  final String label;
+  final VoidCallback onTap;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final c = color ?? t.muted;
+    return Semantics(
+      button: true,
+      container: true,
+      label: '$label. Change',
+      onTap: onTap,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: kTap),
+          child: Row(children: [
+            Icon(Icons.place_outlined, size: 18, color: c),
+            const SizedBox(width: 6),
+            Flexible(child: Text(label, style: t.body(15, color: c))),
+            const SizedBox(width: 10),
+            Text('Change', style: t.body(14, weight: FontWeight.w700, color: color ?? (t.isPro ? t.primary : t.ink)).copyWith(decoration: TextDecoration.underline)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
 /// Opens the picker; returns (place, radius) or null if dismissed. [allowAny]
 /// adds "Any distance" (search); [home] is the business's own place.
 Future<(Where?, int?)?> showWherePicker(
@@ -87,6 +121,7 @@ Future<(Where?, int?)?> showWherePicker(
   Where? home,
   bool allowAny = false,
   String initialText = '',
+  String note = '',
 }) {
   final still = reduceMotion(context);
   return showModalBottomSheet<(Where?, int?)>(
@@ -98,13 +133,13 @@ Future<(Where?, int?)?> showWherePicker(
       duration: still ? Duration.zero : const Duration(milliseconds: 250),
       reverseDuration: still ? Duration.zero : const Duration(milliseconds: 200),
     ),
-    builder: (_) => WherePicker(current: current, radiusMi: radiusMi, home: home, allowAny: allowAny, initialText: initialText),
+    builder: (_) => WherePicker(current: current, radiusMi: radiusMi, home: home, allowAny: allowAny, initialText: initialText, note: note),
   );
 }
 
 /// City (with its state, from the national table) and how far around it.
 class WherePicker extends StatefulWidget {
-  const WherePicker({super.key, required this.current, required this.radiusMi, this.home, this.allowAny = false, this.initialText = ''});
+  const WherePicker({super.key, required this.current, required this.radiusMi, this.home, this.allowAny = false, this.initialText = '', this.note = ''});
   final Where? current;
   final int? radiusMi;
   final Where? home;
@@ -112,6 +147,9 @@ class WherePicker extends StatefulWidget {
 
   /// Words to start from ("kansas city", from a search), with suggestions shown.
   final String initialText;
+
+  /// What applying does, when it's more than this screen ("Saved as your business's area").
+  final String note;
 
   @override
   State<WherePicker> createState() => _WherePickerState();
@@ -252,6 +290,7 @@ class _WherePickerState extends State<WherePicker> {
           Segmented<int?>(options: options, value: _radius, expand: true, onChanged: (v) => setState(() => _radius = v)),
           const SizedBox(height: 6),
           Text('Straight-line miles from the city\'s center to where the work is.', style: t.body(13, color: t.muted)),
+          if (widget.note.isNotEmpty) ...[const SizedBox(height: 12), Text(widget.note, style: t.body(13, color: t.muted))],
           const SizedBox(height: 18),
           SkinButton(
             label: canApply ? whereLabel(_where, _radius) : 'Pick a city first',

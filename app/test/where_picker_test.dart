@@ -101,8 +101,8 @@ void main() {
 
   testWidgets('Near you can look around another city and come back', (tester) async {
     await _open(tester, {'screen': 'category', 'view': 'near', 'cat': 'Custodial', 'skin': 'pro', 'data': 'demo'});
-    expect(find.bySemanticsLabel('Around San Antonio, TX. Change city'), findsOneWidget);
-    await tester.tap(find.bySemanticsLabel('Around San Antonio, TX. Change city'));
+    expect(find.bySemanticsLabel('Around San Antonio, TX. Change'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Around San Antonio, TX. Change'));
     await settle(tester);
     final field = find.byWidgetPredicate((w) => w is TextField && w.decoration?.hintText == 'City, ST').last;
     await tester.enterText(field, 'Austin, TX');
@@ -110,10 +110,35 @@ void main() {
     await settle(tester);
     await tester.tap(find.text('Within 50 mi of Austin, TX'));
     await settle(tester);
-    expect(find.bySemanticsLabel('Around Austin, TX. Change city'), findsOneWidget);
+    expect(find.bySemanticsLabel('Around Austin, TX. Change'), findsOneWidget);
     await tester.tap(find.text('Back to San Antonio, TX'));
     await settle(tester);
-    expect(find.bySemanticsLabel('Around San Antonio, TX. Change city'), findsOneWidget);
+    expect(find.bySemanticsLabel('Around San Antonio, TX. Change'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  for (final skin in ['pro', 'fun']) {
+    testWidgets('Explore ($skin): the area line changes the business\'s area, and good fits follow', (tester) async {
+      final s = await _open(tester, {'screen': 'explore', 'skin': skin, 'data': 'demo'});
+      final before = s.fits.map((n) => n.id).toSet();
+      expect(find.bySemanticsLabel('Within 50 mi of San Antonio, TX. Change'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Within 50 mi of San Antonio, TX. Change'));
+      await settle(tester);
+      expect(find.textContaining('Saved as your business\'s area'), findsOneWidget);
+      final field = find.byWidgetPredicate((w) => w is TextField && w.decoration?.hintText == 'City, ST').last;
+      await tester.enterText(field, 'Austin, TX');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await settle(tester);
+      await tester.tap(find.text('25 mi'));
+      await settle(tester);
+      await tester.tap(find.text('Within 25 mi of Austin, TX'));
+      await settle(tester);
+      expect((s.profile.city, s.profile.state, s.profile.radiusMi), ('Austin', 'TX', 25));
+      expect(find.bySemanticsLabel('Within 25 mi of Austin, TX. Change'), findsOneWidget);
+      expect(s.fits.map((n) => n.id).toSet(), isNot(before), reason: 'good fits are measured from the new area');
+      const austin = Where('Austin, TX', 30.2672, -97.7431);
+      expect(s.fits.every((n) => (austin.milesTo(n) ?? 999) <= 25.5), isTrue);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

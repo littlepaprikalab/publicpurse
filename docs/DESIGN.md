@@ -109,6 +109,10 @@ an occasional pencil note; Fun: stickers and chunky cards).
 - Search results start with a where bar: "Within 50 mi of Austin, TX · Change" when the search named a city
   (the profile's radius), else "Any distance from San Antonio, TX" (the business's city, closest first).
   Near you keeps the mock's count and 25/50/100 control and adds one line under it: "Around San Antonio, TX · Change".
+  Explore's lead carries the same one-line control, "Within 50 mi of San Antonio, TX · Change" (Pro: under
+  "Today's lead"; Fun: at the bottom of the lemon card, and in "Nothing fits today"). Because good fits are defined
+  by the business's radius, this one saves: it's the business's area, the same as Set up. Search and Near you
+  look elsewhere for that screen only.
 - Both open the same sheet: a "City, ST" field with suggestions from every U.S. place (the data's state first),
   "Use my business's city", 25 / 50 / 100 mi (plus Any on search), and a button that says what it will apply.
   A place always carries its state: a name shared by several states ("Springfield": 22) asks which one, in amber.
