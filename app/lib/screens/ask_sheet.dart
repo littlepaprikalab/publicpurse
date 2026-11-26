@@ -47,7 +47,6 @@ class _AskSheetState extends State<AskSheet> {
   final _scroll = ScrollController();
   List<AskTurn> _turns = [];
   final Set<int> _open = {};
-  bool _showAllSuggested = false;
   String? _pending;
 
   /// What's happening while a question runs ("Downloading 1 attachment…").
@@ -218,7 +217,6 @@ class _AskSheetState extends State<AskSheet> {
     final t = context.t;
     final s = AppScope.of(context);
     final suggested = suggestedQuestions(n);
-    final shown = _showAllSuggested ? suggested : suggested.take(4).toList();
     final lastFollow = _turns.isEmpty ? const <String>[] : _turns.last.followUps;
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
 
@@ -250,20 +248,11 @@ class _AskSheetState extends State<AskSheet> {
                 ],
                 Text(t.isPro ? 'SUGGESTED · FROM THIS NOTICE FIRST' : 'Try asking', style: t.isPro ? t.label() : t.body(15, weight: FontWeight.w700)),
                 const SizedBox(height: 10),
-                if (_showAllSuggested)
-                  Wrap(spacing: 10, runSpacing: 10, children: [
-                    for (final (i, q) in shown.indexed) _chip(q, first: i == 0, saved: s.savedAnswers(n.id).any((a) => _same(a.question, q))),
-                  ])
-                else
-                  // One scrolling row, as in the mock; "More questions" shows them all.
-                  SizedBox(
-                    height: 54,
-                    child: ListView(scrollDirection: Axis.horizontal, clipBehavior: Clip.none, children: [
-                      for (final (i, q) in shown.indexed)
-                        Padding(padding: const EdgeInsets.only(right: 10, bottom: 4), child: _chip(q, first: i == 0, saved: s.savedAnswers(n.id).any((a) => _same(a.question, q)))),
-                      if (suggested.length > 4)
-                        TextButton(onPressed: () => setState(() => _showAllSuggested = true), child: Text('More questions', style: t.body(15, weight: FontWeight.w600, color: t.isPro ? t.primary : t.ink))),
-                    ]),
+                // Every suggestion from the start, one per line.
+                for (final (i, q) in suggested.indexed)
+                  Padding(
+                    padding: EdgeInsets.only(bottom: i == suggested.length - 1 ? 0 : 10),
+                    child: Align(alignment: Alignment.centerLeft, child: _chip(q, first: i == 0, saved: s.savedAnswers(n.id).any((a) => _same(a.question, q)))),
                   ),
                 const SizedBox(height: 18),
                 for (final (i, turn) in _turns.indexed)
