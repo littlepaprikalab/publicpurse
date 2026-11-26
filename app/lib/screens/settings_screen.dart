@@ -333,8 +333,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         TextField(controller: _sam, obscureText: !_show, autocorrect: false, enableSuggestions: false, decoration: deco('Optional'), onSubmitted: (_) => _saveKeys()),
         const SizedBox(height: 8),
         Text(
-          'Lets a brief read the full notice and up to 4 attachments. SAM.gov keys have a low daily limit. '
-          'Sent only to api.sam.gov${kIsWebBuild ? ' (not available in the web version)' : ''}.',
+          'Briefs read up to 4 attachments from SAM.gov\'s public listing with no key. A key is the backup '
+          'if that listing is unavailable (keys have a low daily limit). Sent only to api.sam.gov'
+          '${kIsWebBuild ? '. The web version can\'t read attachments' : ''}.',
           style: t.body(14, color: t.muted),
         ),
         const SizedBox(height: 14),

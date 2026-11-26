@@ -100,6 +100,11 @@ see the note in that file).
 - CORS: `api.meta.ai` allows any origin, so web builds can call Ember. `api.sam.gov` does not.
 - Still assumed: prices $0.10 / $0.004 cached / $0.50 per million tokens, and rate limits.
   Keep every API detail inside `EmberClient` (Dart) and `ember.py` (Python).
+- SAM.gov attachments need no key (verified Nov 26): the website's own endpoints list a notice's files
+  (`sam.gov/api/prod/opps/v3/opportunities/{noticeId}/resources`; no `_embedded` = no files; unknown id = 400)
+  and download them (`.../opportunities/resources/files/{resourceId}/download`, a redirect to S3). They're
+  undocumented and send no CORS header, so `SamPublic` is tried first on phones only, with the official API
+  (user's key) as the fallback. Keep all of it in `sam_client.dart`.
 - SAM.gov public API keys have a low daily request limit. Treat attachment fetches as scarce.
 
 ## Definition of done (every milestone)

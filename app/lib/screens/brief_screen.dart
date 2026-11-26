@@ -84,7 +84,7 @@ class _BriefScreenState extends State<BriefScreen> {
       _progress = 'Reading the notice · ${aboutCents(estimateBriefUsd(n))}';
     });
     try {
-      final b = await BriefService(ember: ember, sam: s.sam).run(
+      final b = await BriefService(ember: ember, sam: s.sam, samPublic: s.samPublic).run(
         n,
         profile: s.profile.toPromptText(),
         today: s.today,

@@ -116,3 +116,117 @@ class SamClient {
     return segs.isEmpty ? 'attachment' : segs.last;
   }
 }
+
+/// An attachment as SAM.gov's public listing describes it (before downloading).
+class PublicAttachment {
+  const PublicAttachment({required this.name, required this.resourceId, required this.size, this.order = 0});
+  final String name;
+  final String resourceId;
+
+  /// Bytes, as listed; lets the app skip big files without downloading them.
+  final int size;
+  final int order;
+}
+
+class SamPublicException implements Exception {
+  const SamPublicException(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+/// What a public download produced, and what it left out.
+class PublicDownload {
+  const PublicDownload(this.files, {this.tooBig = 0, this.beyondLimit = 0, this.failed = 0});
+  final List<SamAttachment> files;
+  final int tooBig;
+  final int beyondLimit;
+  final int failed;
+}
+
+/// SAM.gov's own website endpoints for public notices: they list and download
+/// a notice's public attachments with no key (verified Nov 26, 2026).
+///
+/// They're undocumented (the SAM.gov site uses them), so anything unexpected
+/// throws and the brief falls back to the key route or the description.
+/// Browsers block them (no CORS header), so the web build doesn't use them.
+class SamPublic {
+  SamPublic({http.Client? client}) : _http = client ?? http.Client();
+  final http.Client _http;
+
+  static const base = 'https://sam.gov/api/prod/opps/v3/opportunities';
+
+  /// The notice's public, downloadable files, in SAM.gov's order.
+  Future<List<PublicAttachment>> list(String noticeId) async {
+    final r = await _http.get(Uri.parse('$base/${Uri.encodeComponent(noticeId)}/resources')).timeout(const Duration(seconds: 20));
+    if (r.statusCode != 200) throw SamPublicException('the attachment listing returned ${r.statusCode}');
+    final Object? j;
+    try {
+      j = jsonDecode(utf8.decode(r.bodyBytes, allowMalformed: true));
+    } on FormatException {
+      throw const SamPublicException('the attachment listing was not JSON');
+    }
+    final embedded = j is Map ? j['_embedded'] : null;
+    // No "_embedded" at all is how the listing says "no attachments".
+    if (embedded == null) return const [];
+    final lists = embedded is Map ? embedded['opportunityAttachmentList'] : null;
+    if (lists is! List) throw const SamPublicException('the attachment listing had an unexpected shape');
+    final out = <PublicAttachment>[];
+    for (final l in lists) {
+      final atts = l is Map ? l['attachments'] : null;
+      for (final a in atts is List ? atts : const []) {
+        if (a is! Map) continue;
+        String s(String k) => '${a[k] ?? ''}';
+        final public = s('accessLevel') == 'public' && (s('accessStatus').isEmpty || s('accessStatus') == 'public');
+        final usable = s('type') == 'file' && s('deletedFlag') != '1' && s('fileExists') != '0' && s('exportControlled') != '1';
+        if (!public || !usable || s('resourceId').isEmpty) continue;
+        out.add(PublicAttachment(
+          name: s('name').isEmpty ? 'attachment' : s('name'),
+          resourceId: s('resourceId'),
+          size: a['size'] is num ? (a['size'] as num).toInt() : 0,
+          order: a['attachmentOrder'] is num ? (a['attachmentOrder'] as num).toInt() : 0,
+        ));
+      }
+    }
+    out.sort((a, b) => a.order.compareTo(b.order));
+    return out;
+  }
+
+  /// Downloads up to [maxFiles], skipping any listed bigger than [maxBytes]
+  /// before downloading, and stopping at [maxTotal] bytes in all.
+  Future<PublicDownload> download(
+    List<PublicAttachment> listed, {
+    int maxFiles = 4,
+    int maxBytes = 8 * 1024 * 1024,
+    int maxTotal = 20 * 1024 * 1024,
+  }) async {
+    final files = <SamAttachment>[];
+    var tooBig = 0, failed = 0, total = 0;
+    final small = <PublicAttachment>[];
+    for (final a in listed) {
+      if (a.size > maxBytes) {
+        tooBig++;
+      } else {
+        small.add(a);
+      }
+    }
+    for (final a in small.take(maxFiles)) {
+      if (total + a.size > maxTotal) {
+        tooBig++;
+        continue;
+      }
+      try {
+        final r = await _http.get(Uri.parse('$base/resources/files/${a.resourceId}/download')).timeout(const Duration(seconds: 45));
+        if (r.statusCode != 200 || r.bodyBytes.length > maxBytes) {
+          failed++;
+          continue;
+        }
+        total += r.bodyBytes.length;
+        files.add(SamAttachment(a.name, r.bodyBytes, r.headers['content-type'] ?? ''));
+      } catch (_) {
+        failed++;
+      }
+    }
+    return PublicDownload(files, tooBig: tooBig, beyondLimit: small.length > maxFiles ? small.length - maxFiles : 0, failed: failed);
+  }
+}

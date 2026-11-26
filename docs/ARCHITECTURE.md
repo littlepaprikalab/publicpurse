@@ -20,7 +20,8 @@ backend/pipeline.py  (runs on a laptop)
 Flutter app (no server)
   - computes every view from notices.json: counts, shelves, sweet spot, distances, week bins, tile map
   - Ember on user actions only: search → filters, Get bid brief, Ask Ember, officer question
-  - optional SAM.gov API key: fetches the full description and up to 4 attachments at brief / ask time
+  - attachments at brief time: up to 4 public files from SAM.gov's own listing, no key (phones only; browsers
+    are blocked by CORS); the official API with the user's SAM.gov key is the fallback
   - keys in flutter_secure_storage; profile, saved notices, ask history, spend ledger in local storage
 ```
 

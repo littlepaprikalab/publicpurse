@@ -36,10 +36,15 @@ double estimateBriefUsd(Notice n, {int attachmentTokens = 0}) {
 }
 
 class BriefService {
-  const BriefService({this.ember, this.sam});
+  const BriefService({this.ember, this.sam, this.samPublic});
 
   final EmberClient? ember;
+
+  /// The official API, with the user's SAM.gov key. The fallback.
   final SamClient? sam;
+
+  /// SAM.gov's public listing, no key. Tried first (not on web: CORS).
+  final SamPublic? samPublic;
 
   /// Writes a brief with Ember. Without a client, use [fieldsBrief] or a saved one.
   Future<Brief> run(Notice n, {required String profile, required DateTime today, EmberCancel? cancel, void Function(String)? progress}) async {
@@ -51,31 +56,63 @@ class BriefService {
     var files = <SamAttachment>[];
     final s = sam;
 
-    if (s != null && !n.demo) {
-      progress?.call('Getting the full notice from SAM.gov');
-      try {
-        final opp = await s.findOpportunity(n.samId, posted: n.posted);
-        if (opp == null) {
-          notes.add('SAM.gov did not return this notice, so only the saved description was read.');
-        } else {
-          final d = opp['description'];
-          if (d is String && d.isNotEmpty) {
-            final full = await s.fetchDescription(d);
-            if (full.length > text.length) text = full;
+    if (!n.demo) {
+      // 1. SAM.gov's public listing: no key, and it doesn't use the key's small daily quota.
+      var done = false;
+      final p = samPublic;
+      if (p != null) {
+        progress?.call('Checking SAM.gov for attachments');
+        try {
+          final listed = await p.list(n.samId);
+          if (listed.isEmpty) {
+            notes.add('SAM.gov lists no public attachments for this notice, so the description was read.');
+          } else {
+            progress?.call('Downloading ${listed.length > 4 ? 'the first 4 of ${listed.length}' : '${listed.length}'} attachment${listed.length == 1 ? '' : 's'} from SAM.gov');
+            final got = await p.download(listed);
+            files = got.files;
+            if (got.tooBig > 0) notes.add('Skipped ${got.tooBig} attachment${got.tooBig == 1 ? '' : 's'} too large for the phone (over 8 MB, or 20 MB in all).');
+            if (got.beyondLimit > 0) notes.add('Read the first 4 attachments; ${got.beyondLimit} more are on SAM.gov.');
+            if (got.failed > 0) notes.add('${got.failed} attachment${got.failed == 1 ? '' : 's'} wouldn\'t download.');
           }
-          final links = opp['resourceLinks'];
-          if (links is List) {
-            progress?.call('Downloading up to 4 attachments');
-            files = await s.downloadAttachments(links.map((x) => x.toString()).toList());
-          }
+          done = true;
+        } catch (_) {
+          // The listing is undocumented: on any surprise, fall back below.
         }
-      } on SamLimitException {
-        notes.add('Attachments not read today: the SAM.gov key hit its daily limit.');
-      } catch (err) {
-        notes.add('Could not reach SAM.gov, so only the saved description was read.');
       }
-    } else if (!n.demo) {
-      notes.add('Only the description was read. Add a SAM.gov key in Settings to read the attachments too.');
+      // 2. The official API with the user's key: the full description and attachments.
+      if (!done && s != null) {
+        progress?.call('Getting the full notice from SAM.gov');
+        try {
+          final opp = await s.findOpportunity(n.samId, posted: n.posted);
+          if (opp == null) {
+            notes.add('SAM.gov did not return this notice, so only the saved description was read.');
+          } else {
+            final d = opp['description'];
+            if (d is String && d.isNotEmpty) {
+              final full = await s.fetchDescription(d);
+              if (full.length > text.length) text = full;
+            }
+            final links = opp['resourceLinks'];
+            if (links is List) {
+              progress?.call('Downloading up to 4 attachments');
+              files = await s.downloadAttachments(links.map((x) => x.toString()).toList());
+            }
+          }
+          done = true;
+        } on SamLimitException {
+          notes.add('Attachments not read today: the SAM.gov key hit its daily limit.');
+          done = true;
+        } catch (err) {
+          notes.add('Could not reach SAM.gov, so only the saved description was read.');
+          done = true;
+        }
+      }
+      // 3. Neither: the description only, and say so.
+      if (!done) {
+        notes.add(p == null
+            ? 'Only the description was read: this version of the app can\'t fetch SAM.gov attachments.'
+            : 'Couldn\'t reach SAM.gov\'s attachment listing, so only the description was read. A SAM.gov key in Settings adds a second way in.');
+      }
     }
 
     // Plain-text attachments join the text that quotes are checked against.

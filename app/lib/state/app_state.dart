@@ -268,7 +268,10 @@ class AppState extends ChangeNotifier {
       ? EmberClient(apiKey: keys.ember, client: _http, onUsage: (u) => addSpend(what, u.usd))
       : null;
 
-  SamClient? get sam => hasSamKey && !kIsWeb ? SamClient(keys.sam) : null;
+  SamClient? get sam => hasSamKey && !kIsWeb ? SamClient(keys.sam, client: _http) : null;
+
+  /// SAM.gov's public attachment listing: no key. Browsers block it (no CORS), so not on web.
+  SamPublic? get samPublic => kIsWeb ? null : SamPublic(client: _http);
 
   void addSpend(String what, double usd) {
     if (usd <= 0) return;

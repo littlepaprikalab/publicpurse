@@ -25,7 +25,8 @@ No key needed. The app opens on clearly labeled **made-up demo data** (72 notice
 with saved Ember briefs and answers, so the whole flow works offline. One tap on Explore (or Settings →
 Data) switches to the **real Texas snapshot** from SAM.gov (162 open notices, Nov 25, 2026). Paste a Meta
 Model API key in Settings → Keys to run live briefs and questions; the key stays in the device's secure
-storage and is sent only to `api.meta.ai`.
+storage and is sent only to `api.meta.ai`. On phones, briefs also read a notice's attachments from SAM.gov's
+public listing, no SAM.gov key needed (a key is the backup).
 
 The demo persona is Maria's Clean Co., a women-owned custodial business in San Antonio (editable in Set up).
 
@@ -40,7 +41,7 @@ count, rank, distance, chart and match.
 | Read a notice: summary, size, value, place, barriers, site visit, newcomer score, with quotes | pipeline | low | ~$0.0006 each |
 | Category one-liner and themes (Ember lists which notices fit each theme; code counts them) | pipeline | low | tiny |
 | Turn a search into filters (keywords without a key) | on search | minimal | under 0.1¢ |
-| Bid brief: BID / MAYBE / PASS, quoted findings, risks, dated moves | on "Get bid brief" | low | under 1¢ (more with PDFs) |
+| Bid brief: BID / MAYBE / PASS, quoted findings, risks, dated moves, with up to 4 attachments from SAM.gov | on "Get bid brief" | low | under 1¢ (a 3.4 MB PDF: 0.6¢) |
 | Answer a question about one notice, or draft a question for the contracting officer | on Ask | low / minimal | ~0.1¢ |
 
 **Receipts or it didn't happen.** Every quote Ember gives is checked against the notice text (and its
@@ -59,11 +60,11 @@ filter occasionally declines a notice; the app says so plainly and never invents
 
 ## Spend
 
-**$0.46 of the $10 credit**, all of it logged in `backend/data/ledger.json`:
+**$0.47 of the $10 credit**, all of it logged in `backend/data/ledger.json`:
 
 | | |
 |---|---|
-| API checks (M0) | ~$0.002 |
+| API checks (M0, and one live brief with a PDF) | ~$0.008 |
 | Texas snapshot + nationwide sort + category summaries (M1) | $0.25 |
 | Saved demo answers: 76 briefs, 226 answers (M5) | $0.21 |
 
