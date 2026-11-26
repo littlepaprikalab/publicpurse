@@ -356,7 +356,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         if (t.isFun) ...[Text('Data', style: t.display(24)), const SizedBox(height: 12)],
         Segmented<DataSource>(
           expand: true,
-          options: const [(DataSource.live, 'Texas snapshot'), (DataSource.demo, 'Made-up demo')],
+          options: const [(DataSource.live, 'Real snapshot'), (DataSource.demo, 'Made-up demo')],
           value: s.source == DataSource.url ? DataSource.live : s.source,
           onChanged: (v) => s.setSource(v),
         ),

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../models/ask.dart';
 import '../models/notice.dart';
+import '../models/states.dart';
 import 'attachments.dart';
 import 'ember_client.dart';
 import 'quote_check.dart';
@@ -84,7 +85,7 @@ String noticeFieldsText(Notice n) => [
       if (n.due != null) n.due!.toIso8601String().substring(0, 10),
     ].where((x) => x.trim().isNotEmpty).join('\n');
 
-String _stateName(String st) => const {'TX': 'Texas', 'OK': 'Oklahoma', 'NM': 'New Mexico', 'LA': 'Louisiana', 'AR': 'Arkansas'}[st] ?? st;
+String _stateName(String st) => kStateNames[st] ?? st;
 
 /// Checks Ember's reply against [sourceText]: quotes that aren't there are dropped.
 /// A quote that isn't in [sourceText] or [fieldsText] is dropped, unless PDFs

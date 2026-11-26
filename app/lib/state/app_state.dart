@@ -27,7 +27,7 @@ enum DataSource { live, demo, url }
 
 extension DataSourceLabel on DataSource {
   String get label => switch (this) {
-        DataSource.live => 'Texas snapshot',
+        DataSource.live => 'Real snapshot',
         DataSource.demo => 'Made-up demo',
         DataSource.url => 'Your link',
       };
