@@ -26,9 +26,10 @@ class _SavedScreenState extends State<SavedScreen> {
   Widget build(BuildContext context) {
     final t = context.t;
     final s = AppScope.of(context);
-    final amended = s.alerts.where((a) => a.kind == AlertKind.amended).toList();
-    final fresh = s.alerts.where((a) => a.kind == AlertKind.newMatch).toList();
-    final unread = s.unreadAlerts;
+    // Alerts for notices in the data on screen (another data set's alerts wait for it).
+    final amended = s.alerts.where((a) => a.kind == AlertKind.amended && s.byId(a.id) != null).toList();
+    final fresh = s.alerts.where((a) => a.kind == AlertKind.newMatch && s.byId(a.id) != null).toList();
+    final unread = [...amended, ...fresh].where((a) => !a.read).length;
     final saved = s.saved.values.toList()..sort((a, b) => (a.due ?? DateTime(2100)).compareTo(b.due ?? DateTime(2100)));
 
     return Scaffold(
@@ -240,7 +241,7 @@ class _SavedScreenState extends State<SavedScreen> {
       final due = n?.due ?? item.due;
       final d = due?.difference(s.today).inDays;
       final listed = n != null;
-      final drafted = s.store.readString('ask:${item.id}')?.contains('"officer_draft":"') ?? false;
+      final drafted = s.hasOfficerDraft(item.id);
       final tags = <(String, TagTone)>[
         if (!listed) ('No longer listed', TagTone.amber),
         if (n?.amended ?? false) ('Amended', TagTone.amber),

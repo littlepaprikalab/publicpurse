@@ -6,11 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:public_purse/models/ask.dart';
+import 'package:public_purse/models/memory.dart';
 import 'package:public_purse/models/notice.dart';
 import 'package:public_purse/models/profile.dart';
 import 'package:public_purse/screens/ask_sheet.dart';
 import 'package:public_purse/screens/brief_screen.dart';
 import 'package:public_purse/screens/notice_screen.dart';
+import 'package:public_purse/screens/saved_screen.dart';
 import 'package:public_purse/screens/settings_screen.dart';
 import 'package:public_purse/services/ask_service.dart';
 import 'package:public_purse/services/local_store.dart';
@@ -195,5 +197,24 @@ void main() {
       expect(find.textContaining('Add your Meta Model API key'), findsOneWidget);
       expect(s.ledger, isEmpty);
     });
+  });
+
+  testWidgets('M6: the demo shows an amended alert; the watchlist keeps a notice that left the data', (tester) async {
+    final s = (await tester.runAsync(() => makeState(MockClient((_) async => http.Response('', 500)), key: false)))!;
+    expect(s.alerts.where((a) => a.kind == AlertKind.amended).map((a) => a.id), contains('demo-05'));
+    expect(s.unreadAlerts, greaterThan(0));
+    s.toggleSave(s.byId('demo-01')!);
+    s.saved['gone'] = SavedItem(id: 'gone', savedAt: DateTime(2026, 11, 20), summary: 'An older notice', due: DateTime(2026, 12, 1));
+    await tester.pumpWidget(host(s, const SavedScreen()));
+    await settle(tester);
+    expect(find.textContaining('Amended'), findsWidgets);
+    expect(find.text('An older notice'), findsOneWidget);
+    expect(find.text('No longer listed'.toUpperCase()), findsOneWidget);
+    await tester.tap(find.text('Mark read'));
+    await settle(tester);
+    expect(s.unreadAlerts, 0);
+    s.unsave('gone');
+    await settle(tester);
+    expect(find.text('An older notice'), findsNothing);
   });
 }

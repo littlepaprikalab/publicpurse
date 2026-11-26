@@ -79,7 +79,7 @@ class AppState extends ChangeNotifier {
   bool get hasSamKey => keys.sam.isNotEmpty;
   bool get usingDemo => snapshot.demo || source == DataSource.demo;
   double get spentUsd => ledger.fold(0.0, (a, e) => a + e.usd);
-  int get unreadAlerts => alerts.where((a) => !a.read).length;
+  int get unreadAlerts => alerts.where((a) => !a.read && byId(a.id) != null).length;
 
   /// Days between the data date and today; the masthead warns past 2.
   int get dataAgeDays => snapshot.dataDate == null || usingDemo ? 0 : realToday.difference(snapshot.dataDate!).inDays;
