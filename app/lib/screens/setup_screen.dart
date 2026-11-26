@@ -75,7 +75,8 @@ class _SetupScreenState extends State<SetupScreen> {
 
   /// Looks the typed city up offline. Unknown cities keep the text but no map position.
   void _resolveCity() {
-    final places = AppScope.read(context).places;
+    final app = AppScope.read(context);
+    final places = app.places;
     final text = _city.text.trim();
     if (text.isEmpty) {
       setState(() {
@@ -84,14 +85,17 @@ class _SetupScreenState extends State<SetupScreen> {
       });
       return;
     }
-    final hit = places.lookup(text);
+    final hit = places.lookup(text, '', app.snapshot.editionState);
     setState(() {
       if (hit == null) {
         final parts = text.split(',');
         _p = _p.copyWith(city: parts.first.trim(), state: parts.length > 1 ? parts[1].trim().toUpperCase() : '', clearPlace: true);
+        final states = parts.length > 1 ? 0 : places.statesNamed(text);
         _cityNote = places.isEmpty
             ? null
-            : 'We couldn\'t place "$text" on the map, so distances won\'t show. Try a nearby Texas city.';
+            : states > 1
+                ? '"${parts.first.trim()}" is in $states states. Add yours, like "${parts.first.trim()}, OH", so distances are right.'
+                : 'We couldn\'t place "$text" on the map, so distances won\'t show. Check the spelling, or try a nearby city with its state, like "Dayton, OH".';
       } else {
         final (name, lat, lon) = hit;
         final parts = name.split('|');
@@ -375,11 +379,12 @@ class _SetupScreenState extends State<SetupScreen> {
 
   Widget _cityField() {
     final t = context.t;
-    final places = AppScope.read(context).places;
+    final app = AppScope.read(context);
     return Autocomplete<String>(
       textEditingController: _city,
       focusNode: _cityFocus,
-      optionsBuilder: (v) => places.suggest(v.text),
+      // Read at each keystroke: the city table may still be loading when this screen opens.
+      optionsBuilder: (v) => app.places.suggest(v.text, prefer: app.snapshot.editionState),
       onSelected: (v) {
         _city.text = v;
         _resolveCity();

@@ -12,6 +12,7 @@
 | M5 Ask Ember | done | the four `ASK_EMBER.md` cases are tests; saved answers for every demo notice |
 | M6 Saved and alerts | done | snapshot diff; the demo's amended notice raises an alert |
 | M7 Polish | done except the owner's steps | accessibility, states, airplane mode and README done; **record the video and submit** remain |
+| Extra: national city table | done | every U.S. place (32,109) for the business's city; ambiguous names ask for the state |
 | Extra: past awards | done | USAspending + SAM award notices per notice's trade and state, nationwide fallback, possible incumbents; no Ember, $0 |
 
 Nothing from the cut list was cut. Total Ember spend so far: $0.48.
@@ -40,7 +41,7 @@ Check: the app runs in demo mode on a device or emulator; one real Ember call su
 - Add `description` to each enriched notice (needed for Ember's markup and quote checks).
 - Add the **category summary** step: one Ember call per category with its enriched summaries, returning
   `{"one_liner", "themes":[name]}`. Code fills in the counts. Write `categories[]` into `notices.json`.
-- Add the offline **city → lat/long** table (Census gazetteer places for the states in the data).
+- Add the offline **city → lat/long** table (Census gazetteer places; now every state: `pipeline.py places`).
 - Bundle the snapshot as `app/assets/notices.json`. Keep `sample_notices.json` for pure demo mode.
 
 Check: `notices.json` loads in the app; spend so far under $3; 10 random quotes all appear in their notices.

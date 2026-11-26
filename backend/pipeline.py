@@ -724,7 +724,7 @@ def main(argv=None):
     aw.add_argument("--today", help="YYYY-MM-DD; defaults to the file's data date")
 
     pl = sub.add_parser("places", help="Write the app's offline city table for the given states")
-    pl.add_argument("--states", required=True, help="Comma-separated, e.g. TX,OK")
+    pl.add_argument("--states", default="ALL", help="Comma-separated, e.g. TX,OK; ALL (the default) for every state")
     pl.add_argument("--gaz-dir", default=str(DATA / "raw" / "gaz"))
     pl.add_argument("--out", default=str(HERE.parent / "app" / "assets" / "places.json"))
 
@@ -736,7 +736,8 @@ def main(argv=None):
     elif args.cmd == "places":
         from geo import write_places
 
-        n = write_places(Path(args.gaz_dir) / "2024_Gaz_place_national.txt", set(args.states.upper().split(",")), args.out)
+        states = set(STATE_NAMES) if args.states.upper() == "ALL" else set(args.states.upper().split(","))
+        n = write_places(Path(args.gaz_dir) / "2024_Gaz_place_national.txt", states, args.out)
         print(f"Wrote {n:,} places to {args.out}")
     else:
         cmd_build(args)

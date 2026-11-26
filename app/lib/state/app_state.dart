@@ -114,13 +114,17 @@ class AppState extends ChangeNotifier {
     } catch (_) {
       keys = const Keys();
     }
+    _recordOpen();
+    await Future.wait([loadData(), _loadSavedAnswers(), _loadPlaces()]);
+  }
+
+  /// Every U.S. place (~1 MB), parsed off the UI thread on phones, alongside the data.
+  Future<void> _loadPlaces() async {
     try {
-      places = Places.parse(await rootBundle.loadString('assets/places.json'));
+      places = await compute(Places.parse, await rootBundle.loadString('assets/places.json'));
     } catch (_) {
       places = Places.empty;
     }
-    _recordOpen();
-    await Future.wait([loadData(), _loadSavedAnswers()]);
   }
 
   void _loadMemory() {

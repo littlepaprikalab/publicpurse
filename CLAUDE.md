@@ -51,6 +51,7 @@ cd backend && pip install -r requirements.txt
 python pipeline.py build --csv PATH/ContractOpportunitiesFullCSV.csv --state TX --dry-run   # free cost estimate
 python probe_ember.py            # re-checks the API facts below, < $0.001
 python pipeline.py awards --csv PATH/ContractOpportunitiesFullCSV.csv   # past awards into data/notices.json (free, ~4 min for TX)
+python pipeline.py places        # every U.S. place -> app/assets/places.json (the business's city, offline)
 python make_demo.py              # rebuilds the made-up demo set (app/assets/sample_notices.json)
 cd ../app && dart run tool/make_saved_answers.dart --max-usd 0.6   # saved briefs/answers for demo mode (real calls)
 ```

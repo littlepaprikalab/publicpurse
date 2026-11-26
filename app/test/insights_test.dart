@@ -176,11 +176,22 @@ void main() {
     });
   });
 
-  test('places: the business city is found offline, case and "St." forgiven', () {
+  test('places: any U.S. city is found offline, case and "St." forgiven', () {
     final places = Places.parse(File('assets/places.json').readAsStringSync());
     expect(places.lookup('san antonio, tx'), isNotNull);
-    expect(places.lookup('San Antonio')!.$1, 'San Antonio|TX');
+    expect(places.lookup('Dayton, OH'), isNotNull);
+    expect(places.lookup('st. louis, mo')!.$1, 'St. Louis|MO');
     expect(places.lookup('Nowhere Special, TX'), isNull);
     expect(places.suggest('New Bra'), contains('New Braunfels, TX'));
+  });
+
+  test('places: a city with no state uses the data\'s state, else a unique name, else asks', () {
+    final places = Places.parse(File('assets/places.json').readAsStringSync());
+    expect(places.lookup('San Antonio', '', 'TX')!.$1, 'San Antonio|TX', reason: 'the Texas edition prefers Texas');
+    expect(places.lookup('Kalamazoo', '', 'TX')!.$1, 'Kalamazoo|MI', reason: 'only one in the US');
+    expect(places.lookup('San Antonio'), isNull, reason: 'also in FL, NM and PR');
+    expect(places.statesNamed('Springfield'), greaterThan(20));
+    expect(places.suggest('Springfield, I'), ['Springfield, IL']);
+    expect(places.suggest('Dayton', prefer: 'OH').first, 'Dayton, OH');
   });
 }

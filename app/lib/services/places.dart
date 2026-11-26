@@ -1,10 +1,14 @@
 import 'dart:convert';
 
-/// Offline city -> lat/long, from the Census gazetteer (assets/places.json,
-/// written by `pipeline.py places`). Used for the business's own city.
+/// Offline city -> lat/long for every U.S. place in the Census gazetteer
+/// (assets/places.json, written by `pipeline.py places`; ~32,000 places).
+/// Used for the business's own city.
 class Places {
-  Places(Map<String, List<double>> raw)
-      : _byKey = {for (final e in raw.entries) _norm(e.key): (e.key, e.value[0], e.value[1])};
+  Places(Map<String, List<double>> raw) : _byKey = {for (final e in raw.entries) _norm(e.key): (e.key, e.value[0], e.value[1])} {
+    for (final k in _byKey.keys) {
+      (_byCity[k.split('|').first] ??= []).add(k);
+    }
+  }
 
   factory Places.parse(String json) {
     final m = jsonDecode(json);
@@ -23,32 +27,84 @@ class Places {
 
   final Map<String, (String, double, double)> _byKey;
 
+  /// Normalized city name -> its keys in every state ("franklin" -> 28 of them).
+  final Map<String, List<String>> _byCity = {};
+
   bool get isEmpty => _byKey.isEmpty;
 
+  /// Lowercase letters and digits, single spaces, "st" -> "saint", "ft" -> "fort";
+  /// the "|" between city and state is kept. One pass per name: 32,000 at startup.
   static String _norm(String s) {
-    var t = s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9| ]'), ' ');
-    t = t.replaceAll(RegExp(r'\bst\b'), 'saint').replaceAll(RegExp(r'\bft\b'), 'fort');
-    return t.split('|').map((p) => p.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).join(' ')).join('|');
+    final words = <String>[];
+    final out = <String>[];
+    final w = StringBuffer();
+    void endWord() {
+      if (w.isEmpty) return;
+      final x = w.toString();
+      words.add(x == 'st' ? 'saint' : (x == 'ft' ? 'fort' : x));
+      w.clear();
+    }
+
+    for (final c in s.toLowerCase().codeUnits) {
+      if ((c >= 97 && c <= 122) || (c >= 48 && c <= 57)) {
+        w.writeCharCode(c);
+      } else if (c == 124) {
+        endWord();
+        out.add(words.join(' '));
+        words.clear();
+      } else {
+        endWord();
+      }
+    }
+    endWord();
+    out.add(words.join(' '));
+    return out.join('|');
   }
 
-  /// "San Antonio, TX" or ("San Antonio", "TX") -> (display name, lat, lon).
-  (String, double, double)? lookup(String city, [String state = '']) {
+  static (String, String) _split(String city, String state) {
     var c = city.trim(), s = state.trim();
     if (s.isEmpty && c.contains(',')) {
       final parts = c.split(',');
       c = parts.first.trim();
       s = parts.sublist(1).join(',').trim();
     }
-    if (s.isEmpty) s = 'TX';
-    return _byKey[_norm('$c|${s.toUpperCase()}')];
+    return (c, s.toUpperCase());
   }
 
-  /// Up to [max] places starting with [prefix], shortest names first.
-  List<String> suggest(String prefix, {int max = 6}) {
-    final p = _norm(prefix.split(',').first);
+  /// "San Antonio, TX" or ("San Antonio", "TX") -> (display name, lat, lon).
+  /// With no state: the place in [prefer] (the data's own state), else the only
+  /// place with that name; null when several states have one ("Franklin").
+  (String, double, double)? lookup(String city, [String state = '', String prefer = '']) {
+    final (c, s) = _split(city, state);
+    if (s.isNotEmpty) return _byKey[_norm('$c|$s')];
+    if (prefer.isNotEmpty) {
+      final hit = _byKey[_norm('$c|${prefer.toUpperCase()}')];
+      if (hit != null) return hit;
+    }
+    final all = _byCity[_norm(c)];
+    return all != null && all.length == 1 ? _byKey[all.single] : null;
+  }
+
+  /// How many states have a place with this name (0 when none).
+  int statesNamed(String city) => _byCity[_norm(_split(city, '').$1)]?.length ?? 0;
+
+  /// Up to [max] places starting with [prefix] ("Spring", or "Springfield, I"),
+  /// places in [prefer] first, then shortest names.
+  List<String> suggest(String prefix, {int max = 6, String prefer = ''}) {
+    final (c, s) = _split(prefix, '');
+    final p = _norm(c);
     if (p.length < 2) return const [];
-    final hits = _byKey.entries.where((e) => e.key.startsWith(p)).map((e) => e.value.$1).toList()
-      ..sort((a, b) => a.length != b.length ? a.length - b.length : a.compareTo(b));
-    return hits.take(max).map((k) => k.replaceFirst('|', ', ')).toList();
+    final st = s.toLowerCase();
+    final pre = prefer.toLowerCase();
+    final hits = [
+      for (final e in _byKey.entries)
+        if (e.key.startsWith(p) && (st.isEmpty || e.key.split('|').last.startsWith(st))) e,
+    ]..sort((a, b) {
+        final pa = pre.isNotEmpty && a.key.endsWith('|$pre') ? 0 : 1, pb = pre.isNotEmpty && b.key.endsWith('|$pre') ? 0 : 1;
+        if (pa != pb) return pa - pb;
+        final la = a.value.$1.length, lb = b.value.$1.length;
+        return la != lb ? la - lb : a.value.$1.compareTo(b.value.$1);
+      });
+    return hits.take(max).map((e) => e.value.$1.replaceFirst('|', ', ')).toList();
   }
 }

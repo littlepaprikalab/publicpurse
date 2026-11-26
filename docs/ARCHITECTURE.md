@@ -118,7 +118,7 @@ and warns when it's more than 2 days old.
 | Due within 14 days | `due − today ≤ 14` |
 | Sweet spot | x = days left (cap 50), y = newcomer score, dot size = scale bucket; sweet spot = days ≥ 14 and score ≥ 4 |
 | Top 3 picks | in the sweet spot, sorted by score, then distance, then days left |
-| Near you | distance from the profile city to the notice city, using an offline Census gazetteer lookup (city, state → lat/long) |
+| Near you | distance from the profile city to the notice city, using an offline Census gazetteer lookup (city, state → lat/long) for every U.S. place (`assets/places.json`, 32,109 places, 1.1 MB, parsed off the UI thread alongside the data). A city typed without a state uses the data's state, else the only place with that name; an ambiguous one ("Springfield": 22 states) asks for the state |
 | Due when | count by week from today; week 1 is "too soon to prep" |
 | Across US / Where | count by state, 5 bins (under 10, 10–24, 25–49, 50–79, 80+) when the busiest state has 80+; smaller data gets proportional bins so differences still show, and the legend prints the real ranges |
 | Weekly change | this snapshot vs. the one 7 days earlier, per category |
