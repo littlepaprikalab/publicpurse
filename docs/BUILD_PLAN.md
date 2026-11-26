@@ -12,8 +12,9 @@
 | M5 Ask Ember | done | the four `ASK_EMBER.md` cases are tests; saved answers for every demo notice |
 | M6 Saved and alerts | done | snapshot diff; the demo's amended notice raises an alert |
 | M7 Polish | done except the owner's steps | accessibility, states, airplane mode and README done; **record the video and submit** remain |
+| Extra: past awards | done | USAspending + SAM award notices per notice's trade and state, nationwide fallback, possible incumbents; no Ember, $0 |
 
-Nothing from the cut list was cut. Total Ember spend so far: $0.46.
+Nothing from the cut list was cut. Total Ember spend so far: $0.48.
 
 Deadline: **Wed Dec 2, 2026, 9 PM ET**. Budget: **$10** of Ember credits; aim to finish under $5 and keep
 the rest for the live demo. Do the milestones in order; each ends with the Definition of done in `CLAUDE.md`.

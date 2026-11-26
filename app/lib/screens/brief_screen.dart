@@ -15,6 +15,7 @@ import '../state/app_state.dart';
 import '../theme/skin.dart';
 import '../ui.dart';
 import '../widgets/format.dart';
+import '../widgets/past_awards.dart' show monthYear, niceName;
 import '../widgets/pencil.dart';
 import '../widgets/shell.dart';
 import '../widgets/skin_widgets.dart';
@@ -348,9 +349,11 @@ class _BriefScreenState extends State<BriefScreen> {
     );
   }
 
-  /// Ember's risks plus ones code computes from the dates.
+  /// Ember's risks plus ones code computes from the dates and past awards.
   List<Risk> _risks(AppState s, Brief b) {
     final out = <Risk>[];
+    final inc = s.snapshot.awardsFor(n)?.incumbent;
+    if (inc != null) out.add(Risk(RiskLevel.medium, 'Possible incumbent: ${niceName(inc.who)} has similar work nearby through ${monthYear(inc.end)} (public award records)'));
     final sv = n.siteVisit;
     if (sv != null && !sv.isBefore(s.today)) out.add(Risk(daysBetween(s.today, sv) <= 10 ? RiskLevel.high : RiskLevel.medium, 'Site visit is in ${daysLeftText(daysBetween(s.today, sv))}'));
     final d = n.daysLeft(s.today);

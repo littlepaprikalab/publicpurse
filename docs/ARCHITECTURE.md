@@ -13,7 +13,10 @@ backend/pipeline.py  (runs on a laptop)
   3. Ember: enrich a chosen slice (summary, scale, city, barriers, clearance, newcomer score, quotes)
   4. code:  verify every quote against the notice text; drop the ones that aren't there
   5. Ember: one summary per category (one-liner, themes; code counts)
-  6. write data/notices.json (+ ledger with the exact spend)
+  6. code:  past awards (--awards, or the `awards` subcommand): for each trade (NAICS) and state the notices
+            have, plus each trade nationwide, USAspending.gov contract awards (public, no key) and the CSV's
+            own SAM.gov award notices; ranges and possible incumbents computed in code, no Ember
+  7. write data/notices.json (+ ledger with the exact spend)
         │
         ▼  bundled into the app as assets/notices.json for the demo; optionally a URL set in Settings
         │
@@ -78,6 +81,27 @@ What the real file taught us (Nov 25 CSV, 73,086 rows):
 - `categories[].one_liner` is Ember's words with no numbers; theme counts and every other number are code.
 - `week_ago` comes from `data/history/` when a snapshot from 7 days earlier exists, else it's rebuilt
   from the CSV (rows posted by then and still open then).
+- `awards` (optional): `by_state["561720|TX"]` and `national["561720"]`, each `{count, per_year: [p25, median, p75]
+  | null, per_year_n, months_median, recent: [...], partial?}` (nationwide has no `recent`). Keyed by each
+  notice's own state, so any edition works. A notice may carry `incumbent`: a running contract that may be
+  the one it replaces. A broken `awards` block only loses the awards.
+
+### Past awards (`backend/awards.py`)
+- USAspending `POST /api/v2/search/spending_by_award/` and `/spending_by_award_count/` (verified Nov 26, 2026:
+  no key, CORS open). Contracts only (types A–D), place of performance = the state (or the US), last 3 years,
+  the 200 most recent plus the full count. NAICS filters take 2, 4 or 6 digits: a 5-digit code uses its
+  4-digit parent; 3-digit codes are skipped. Lookups are cached a week in `data/awards_cache.json`.
+  The Texas file needs 91 + 91 lookups, about 4 minutes; a national edition a few thousand, once a week.
+- "Award Amount" is what's been paid so far (0 for a new order); "Base and All Options Value" is the full
+  value with options when reported. A year's worth = the full value (else paid so far) × 12 / months; under
+  3 months says little and is left out. Ranges need 3+ awards; too few in a state falls back to nationwide.
+- SAM.gov award notices fill USAspending's lag (defense awards appear ~90 days late). They count only in
+  their place of work's state (never the office's), are matched to USAspending by award number, and only
+  ones newer than the oldest record fetched are added, so nothing counts twice. "Multiple" awards are skipped.
+- Possible incumbent: same department, within 30 miles (award zip → Census ZCTA), a 6+ month contract still
+  running or ended in the last 90 days, and its description shares two work words with the notice title
+  (or one trade word like "janitorial" ~ "custodial"; the notice's own city name doesn't count). On the Nov 25
+  Texas file: 17 of 162. It's a lead, so the app shows the contract's own description and a link.
 
 `assets/sample_notices.json` is made-up demo data from `backend/make_demo.py` (every notice `"demo": true`),
 in the same shape. Demo mode runs frozen on its data date (Nov 25, 2026), so the made-up text, its fields
@@ -98,6 +122,8 @@ and warns when it's more than 2 days old.
 | Due when | count by week from today; week 1 is "too soon to prep" |
 | Across US / Where | count by state, 5 bins (under 10, 10–24, 25–49, 50–79, 80+) when the busiest state has 80+; smaller data gets proportional bins so differences still show, and the legend prints the real ranges |
 | Weekly change | this snapshot vs. the one 7 days earlier, per category |
+| Past awards like this | from the pipeline's `awards` block: count in the notice's state since the start date, middle half and median of a year's worth (state, else nationwide), typical length, 5 most recent with links; never a suggested price |
+| Possible incumbent (Notice, Brief risk) | the notice's `incumbent` (rule above), shown as "similar work running nearby" |
 | Alerts | diff today's snapshot against the last one the app saw: new matches; same id with a later modified date = amended |
 | Spend | sum of `usage` from each Ember reply × list prices |
 

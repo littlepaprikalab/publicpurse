@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'awards.dart';
+
 /// One quote Ember copied from a notice to back up a field it filled in.
 class Evidence {
   const Evidence({required this.field, required this.quote});
@@ -370,6 +372,7 @@ class Snapshot {
     this.nationalTotal,
     this.nationalPlaced,
     this.demo = false,
+    this.awards,
   });
 
   final List<Notice> notices;
@@ -389,7 +392,12 @@ class Snapshot {
   final int? nationalPlaced;
   final bool demo;
 
+  /// Past awards like each notice (USAspending + SAM award notices), if the pipeline added them.
+  final AwardsIndex? awards;
+
   bool get hasNational => nationalTotal != null;
+
+  AwardsView? awardsFor(Notice n) => awards?.forNotice(n.id, n.naics, n.state);
 
   CategoryInfo? category(String name) {
     for (final c in categories) {
@@ -411,6 +419,7 @@ class Snapshot {
         nationalTotal: nationalTotal,
         nationalPlaced: nationalPlaced,
         demo: demo,
+        awards: awards?.shiftedBy(d),
       );
 }
 
@@ -425,11 +434,16 @@ Snapshot parseSnapshot(String raw) {
   final meta = decoded is Map ? Map<String, dynamic>.from(decoded) : <String, dynamic>{};
   final seen = <String>{};
   final notices = <Notice>[];
+  final incumbents = <String, PastAward>{};
   for (final e in list.whereType<Map>()) {
     try {
       final n = Notice.fromJson(Map<String, dynamic>.from(e));
       // Skip rows with no id or a repeated id rather than failing the whole file.
-      if (n.id.isNotEmpty && seen.add(n.id)) notices.add(n);
+      if (n.id.isNotEmpty && seen.add(n.id)) {
+        notices.add(n);
+        final inc = e['incumbent'];
+        if (inc is Map && (inc['who'] ?? '').toString().trim().isNotEmpty) incumbents[n.id] = PastAward.fromJson(Map<String, dynamic>.from(inc));
+      }
     } catch (_) {
       // One malformed row shouldn't hide every other notice.
     }
@@ -455,7 +469,17 @@ Snapshot parseSnapshot(String raw) {
     nationalTotal: national?['total'] is num ? (national!['total'] as num).toInt() : null,
     nationalPlaced: national?['place_stated'] is num ? (national!['place_stated'] as num).toInt() : null,
     demo: demo,
+    awards: _awards(meta['awards'], incumbents),
   );
+}
+
+/// A broken awards block only loses the awards, never the notices.
+AwardsIndex? _awards(Object? raw, Map<String, PastAward> incumbents) {
+  try {
+    return AwardsIndex.fromJson(raw, incumbents);
+  } catch (_) {
+    return null;
+  }
 }
 
 /// An older file without categories[]: count them from the notices.

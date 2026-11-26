@@ -50,6 +50,7 @@ flutter build web                # web: Ember works (CORS allowed); SAM.gov atta
 cd backend && pip install -r requirements.txt
 python pipeline.py build --csv PATH/ContractOpportunitiesFullCSV.csv --state TX --dry-run   # free cost estimate
 python probe_ember.py            # re-checks the API facts below, < $0.001
+python pipeline.py awards --csv PATH/ContractOpportunitiesFullCSV.csv   # past awards into data/notices.json (free, ~4 min for TX)
 python make_demo.py              # rebuilds the made-up demo set (app/assets/sample_notices.json)
 cd ../app && dart run tool/make_saved_answers.dart --max-usd 0.6   # saved briefs/answers for demo mode (real calls)
 ```
@@ -106,6 +107,10 @@ see the note in that file).
   undocumented and send no CORS header, so `SamPublic` is tried first on phones only, with the official API
   (user's key) as the fallback. Keep all of it in `sam_client.dart`.
 - SAM.gov public API keys have a low daily request limit. Treat attachment fetches as scarce.
+- USAspending.gov (verified Nov 26): `POST https://api.usaspending.gov/api/v2/search/spending_by_award/` and
+  `.../spending_by_award_count/`, no key, CORS open. The sort field must be in `fields`; "Awarding Office" breaks
+  the request; NAICS filters take 2, 4 or 6 digits only; "Award Amount" can be 0 for a new order. Keep it in
+  `backend/awards.py`. Past awards are facts for the user to read, never a price suggestion.
 
 ## Definition of done (every milestone)
 

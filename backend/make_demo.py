@@ -16,6 +16,7 @@ from collections import Counter
 from datetime import date, timedelta
 from pathlib import Path
 
+from awards import public, summarize
 from pipeline import STATE_NAMES, _norm, load_categories
 
 HERE = Path(__file__).parent
@@ -199,6 +200,54 @@ def make_extra(rng, n_start: int) -> list[dict]:
     return out
 
 
+# Past awards, made up and shaped like USAspending records. Names are invented.
+AWARD_NAMES = {
+    "561720": ["Bluebonnet Example Cleaning LLC", "Alamo Sample Janitorial Inc", "Riverwalk Demo Facility Services",
+               "Hill Country Example Custodial", "Mission Sample Building Care LLC", "Pecan Demo Services Inc"],
+    "561730": ["Live Oak Example Grounds LLC", "Cedar Sample Landscaping", "Mesquite Demo Lawn Care Inc"],
+    "238220": ["Example Air & Heat LLC", "Sample Mechanical Demo Inc", "Norther Demo HVAC Services"],
+    "561710": ["Example Pest Patrol LLC", "Sample Critter Control Demo"],
+}
+TYPICAL = {"561720": 120_000, "561730": 55_000, "238220": 160_000, "561710": 24_000}
+
+
+def demo_awards(notices: list[dict]) -> dict:
+    """Made-up awards per trade and state (and nationwide), computed by the same code as real ones.
+    demo-01 gets a made-up incumbent, so the re-bid note shows in the demo story."""
+    rng = random.Random(1125)
+    since = TODAY - timedelta(days=365 * 3)
+
+    def records(naics: str, n: int, state: str) -> list[dict]:
+        names = AWARD_NAMES.get(naics, ["Example Contractor LLC", "Sample Services Demo Inc"])
+        out = []
+        for i in range(n):
+            start = since + timedelta(days=rng.randint(0, (TODAY - since).days - 30))
+            months = rng.choice([12, 12, 12, 24, 36, 60])
+            per_year = TYPICAL.get(naics, 150_000) * rng.lognormvariate(0, 0.55)
+            out.append({"id": f"DEMO-{naics}-{state}-{i}", "who": rng.choice(names), "value": round(per_year * months / 12, -2),
+                        "amount": None, "start": start.isoformat(), "end": (start + timedelta(days=round(months * 30.44))).isoformat(),
+                        "agency": rng.choice(["General Services Administration", "Department of Veterans Affairs", "Department of the Army"]),
+                        "what": f"{naics} SERVICES (MADE-UP)", "url": "", "source": "usaspending"})
+        return out
+
+    pairs = sorted({(n["naics"], n["state"]) for n in notices if n.get("naics") and n.get("state")})
+    by_state, national = {}, {}
+    for naics, st in pairs:
+        n = 48 if (naics, st) == ("561720", "TX") else rng.randint(2, 14)
+        rs = records(naics, n, st)
+        by_state[f"{naics}|{st}"] = summarize(rs, count=n + rng.randint(0, n))
+    for naics in sorted({p[0] for p in pairs}):
+        n = rng.randint(200, 900)
+        national[naics] = summarize(records(naics, 60, "US"), count=n, recent=0)
+
+    one = next(n for n in notices if n["id"] == "demo-01")
+    one["incumbent"] = public({"who": "Riverwalk Demo Facility Services", "value": 468_000, "amount": 301_000,
+                               "start": "2022-02-01", "end": "2027-01-31", "agency": "General Services Administration",
+                               "url": "", "source": "usaspending"}, miles=1)
+    return {"since": since.isoformat(), "fetched": TODAY.isoformat(), "demo": True,
+            "note": "Made-up demo awards, shaped like USAspending.gov records.", "by_state": by_state, "national": national}
+
+
 def main() -> None:
     rng = random.Random(20261125)
     base = json.loads(OUT.read_text())["notices"]
@@ -250,6 +299,7 @@ def main() -> None:
         "counts": {"open": len(notices), "home": len(notices), "enriched": len(notices)},
         "national": {"total": sum(c["national"] for c in categories), "place_stated": sum(c["national"] for c in categories)},
         "categories": categories, "notices": notices,
+        "awards": demo_awards(notices),
     }
     OUT.write_text(json.dumps(out, indent=1, ensure_ascii=False))
     print(f"Wrote {OUT.name}: {len(notices)} made-up notices in {len(categories)} categories")

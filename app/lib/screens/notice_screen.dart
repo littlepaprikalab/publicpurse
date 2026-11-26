@@ -13,6 +13,7 @@ import '../theme/skin.dart';
 import '../ui.dart';
 import '../widgets/format.dart';
 import '../widgets/marked_text.dart';
+import '../widgets/past_awards.dart';
 import '../widgets/pencil.dart';
 import '../widgets/skin_widgets.dart';
 import 'ask_sheet.dart';
@@ -105,6 +106,10 @@ class _NoticeScreenState extends State<NoticeScreen> {
                 if (t.isPro) ..._proGlance(s, n, today) else ..._funGlance(s, n, today),
                 const SizedBox(height: 26),
                 ..._markup(n, today),
+                if (s.snapshot.awardsFor(n) case final awards?) ...[
+                  const SizedBox(height: 26),
+                  PastAwardsSection(view: awards, today: today),
+                ],
                 const SizedBox(height: 22),
                 ..._more(s, n),
               ]),

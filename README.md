@@ -29,6 +29,12 @@ storage and is sent only to `api.meta.ai`. On phones, briefs also read a notice'
 public listing, no SAM.gov key needed (a key is the backup), and Ask Ember answers from them too: the files
 are downloaded once per notice and reused, and follow-up questions hit Ember's prompt cache.
 
+Each notice also shows **past awards like it**: how many contracts with the same industry code were
+awarded in that state in the last 3 years, the middle half of what they were worth per year, the most
+recent winners with links, and, when one turns up, a contract for similar work running nearby that this
+notice may replace. That comes from USAspending.gov and SAM.gov award notices (public, no key, no Ember),
+looked up for each notice's own state, so it works the same for any state. Facts, not a price.
+
 The demo persona is Maria's Clean Co., a women-owned custodial business in San Antonio (editable in Set up).
 
 ## How Ember is used
@@ -79,7 +85,7 @@ no place of work, and a contracting office's city is not the place of work. See 
 ```bash
 cd backend && pip install -r requirements.txt
 python pipeline.py build --csv ContractOpportunitiesFullCSV.csv --state TX --national --dry-run
-python pipeline.py build --csv ContractOpportunitiesFullCSV.csv --state TX --national --enrich-limit 200 --max-usd 0.60
+python pipeline.py build --csv ContractOpportunitiesFullCSV.csv --state TX --national --enrich-limit 200 --max-usd 0.60 --awards
 cp data/notices.json ../app/assets/notices.json
 ```
 

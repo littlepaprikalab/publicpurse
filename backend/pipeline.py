@@ -481,6 +481,36 @@ def make_locator(gaz_dir: Path, states: set[str]):
         return None
 
 
+def add_awards(out: dict, rows: list[dict], today: date, gaz_dir: Path, fetch=None) -> dict:
+    """Past awards for every notice in the file (any state): USAspending + SAM award notices.
+    Costs no Ember credits. Lookups are cached for a week in data/awards_cache.json."""
+    from awards import build_awards, fetch_usaspending
+    from geo import load_zctas
+
+    zf = Path(gaz_dir) / "2024_Gaz_zcta_national.txt"
+    zctas = load_zctas(zf) if zf.exists() else {}
+    cache = load_json(DATA / "awards_cache.json", {})
+    try:
+        out["awards"] = build_awards(out["notices"], today, rows, cache, fetch=fetch or fetch_usaspending,
+                                     locate_zip=zctas.get)
+    finally:
+        DATA.mkdir(exist_ok=True)
+        save_json(DATA / "awards_cache.json", cache, separators=(",", ":"))
+    return out["awards"]
+
+
+def cmd_awards(args, fetch=None) -> dict:
+    """Adds past awards to an existing notices.json in place (no Ember calls)."""
+    out = json.loads(Path(args.file).read_text())
+    rows = read_notices(args.csv) if args.csv else []
+    today = date.fromisoformat(args.today or out.get("data_date") or date.today().isoformat())
+    a = add_awards(out, rows, today, Path(args.gaz_dir), fetch)
+    save_json(Path(args.file), out, separators=(",", ":"))
+    print(f"Wrote past awards to {args.file}: {len(a['by_state'])} trade+state, {len(a['national'])} nationwide, "
+          f"{sum(1 for n in out['notices'] if 'incumbent' in n)} possible incumbents")
+    return out
+
+
 def cmd_build(args, ember_factory=EmberClient) -> dict:
     categories, groups = load_categories(args.categories)
     state = (args.state or "").upper() or None
@@ -638,6 +668,8 @@ def _build(args, categories, groups, state, national, cap, rows, today, open_all
         "categories": category_rows,
         "notices": notices,
     }
+    if getattr(args, "awards", False):
+        add_awards(out, rows, today, Path(getattr(args, "gaz_dir", DATA / "raw" / "gaz")))
     save_json(Path(args.out), out, separators=(",", ":"))
     unclear = sum(1 for n in notices if n["category"] == "Unclear")
     print(f"Wrote {args.out}: {len(notices):,} notices, {unclear:,} Unclear, {len(summaries)} category summaries. "
@@ -683,6 +715,13 @@ def main(argv=None):
     b.add_argument("--workers", type=int, default=4)
     b.add_argument("--today", help="YYYY-MM-DD, for testing")
     b.add_argument("--dry-run", action="store_true", help="Estimate cost without calling Ember")
+    b.add_argument("--awards", action="store_true", help="Add past awards from USAspending.gov (free, no key)")
+
+    aw = sub.add_parser("awards", help="Add past awards (USAspending + SAM award notices) to an existing notices.json")
+    aw.add_argument("--file", default=str(DATA / "notices.json"))
+    aw.add_argument("--csv", help="The same SAM.gov CSV, for its award notices (optional)")
+    aw.add_argument("--gaz-dir", default=str(DATA / "raw" / "gaz"))
+    aw.add_argument("--today", help="YYYY-MM-DD; defaults to the file's data date")
 
     pl = sub.add_parser("places", help="Write the app's offline city table for the given states")
     pl.add_argument("--states", required=True, help="Comma-separated, e.g. TX,OK")
@@ -692,6 +731,8 @@ def main(argv=None):
     args = p.parse_args(argv)
     if args.cmd == "discover":
         cmd_discover(args)
+    elif args.cmd == "awards":
+        cmd_awards(args)
     elif args.cmd == "places":
         from geo import write_places
 

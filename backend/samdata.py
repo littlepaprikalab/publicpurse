@@ -35,6 +35,10 @@ CANDIDATES: dict[str, list[str]] = {
     "contact_name": ["PrimaryContactFullname"],
     "contact_email": ["PrimaryContactEmail"],
     "active": ["Active"],
+    "award_number": ["AwardNumber", "Award Number"],
+    "award_date": ["AwardDate", "Award Date"],
+    "award_amount": ["Award$", "Award Amount"],
+    "awardee": ["Awardee"],
     "link": ["Link", "UiLink"],
     "description": ["Description"],
 }
@@ -135,6 +139,7 @@ def _read(rows) -> list[dict]:
                 "sol_number": get(row, "sol_number"),
                 "title": get(row, "title"),
                 "agency": " / ".join(x for x in (get(row, "agency"), get(row, "office")) if x),
+                "sub_tier": get(row, "sub_tier"),
                 "type": get(row, "type"),
                 "set_aside": get(row, "set_aside"),
                 "posted": parse_date(posted_raw),
@@ -150,6 +155,10 @@ def _read(rows) -> list[dict]:
                 "contact_email": get(row, "contact_email"),
                 "active": get(row, "active").lower() not in ("no", "false", "n"),
                 "link": get(row, "link"),
+                # Award notices only: who won, for how much (past awards, see awards.py).
+                **({"award_number": get(row, "award_number"), "award_date": get(row, "award_date"),
+                    "award_amount": get(row, "award_amount"), "awardee": get(row, "awardee")}
+                   if get(row, "awardee") else {}),
                 # Some exports put a link here instead of text; treat that as no text.
                 "description": "" if desc.startswith("http") else clean_text(desc),
             }

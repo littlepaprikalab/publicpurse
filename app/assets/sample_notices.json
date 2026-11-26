@@ -403,7 +403,19 @@
    "contact_email": "officer@example.com",
    "lat": 29.4632,
    "lon": -98.5238,
-   "site_visit": "2026-12-03"
+   "site_visit": "2026-12-03",
+   "incumbent": {
+    "who": "Riverwalk Demo Facility Services",
+    "amount": 301000,
+    "value": 468000,
+    "start": "2022-02-01",
+    "end": "2027-01-31",
+    "agency": "General Services Administration",
+    "source": "usaspending",
+    "per_year": 93600,
+    "months": 60,
+    "miles": 1
+   }
   },
   {
    "id": "demo-02",
@@ -3168,5 +3180,578 @@
    "demo": true,
    "sam_url": ""
   }
- ]
+ ],
+ "awards": {
+  "since": "2023-11-26",
+  "fetched": "2026-11-25",
+  "demo": true,
+  "note": "Made-up demo awards, shaped like USAspending.gov records.",
+  "by_state": {
+   "238220|OK": {
+    "count": 6,
+    "per_year": [
+     105730,
+     131745,
+     143288
+    ],
+    "per_year_n": 4,
+    "months_median": 42,
+    "recent": [
+     {
+      "who": "Norther Demo HVAC Services",
+      "value": 43600.0,
+      "start": "2026-02-18",
+      "end": "2027-02-18",
+      "agency": "Department of Veterans Affairs",
+      "what": "238220 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 43600,
+      "months": 12
+     },
+     {
+      "who": "Example Air & Heat LLC",
+      "value": 274100.0,
+      "start": "2025-11-06",
+      "end": "2027-11-07",
+      "agency": "Department of the Army",
+      "what": "238220 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 137050,
+      "months": 24
+     },
+     {
+      "who": "Example Air & Heat LLC",
+      "value": 632200.0,
+      "start": "2025-10-15",
+      "end": "2030-10-15",
+      "agency": "Department of the Army",
+      "what": "238220 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 126440,
+      "months": 60
+     },
+     {
+      "who": "Example Air & Heat LLC",
+      "value": 810000.0,
+      "start": "2024-08-08",
+      "end": "2029-08-08",
+      "agency": "Department of Veterans Affairs",
+      "what": "238220 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 162000,
+      "months": 60
+     }
+    ]
+   },
+   "238220|TX": {
+    "count": 22,
+    "per_year": [
+     99562,
+     151208,
+     266325
+    ],
+    "per_year_n": 12,
+    "months_median": 24,
+    "recent": [
+     {
+      "who": "Norther Demo HVAC Services",
+      "value": 232300.0,
+      "start": "2026-08-16",
+      "end": "2028-08-16",
+      "agency": "Department of the Army",
+      "what": "238220 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 116150,
+      "months": 24
+     },
+     {
+      "who": "Norther Demo HVAC Services",
+      "value": 354500.0,
+      "start": "2026-05-28",
+      "end": "2027-05-28",
+      "agency": "General Services Administration",
+      "what": "238220 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 354500,
+      "months": 12
+     },
+     {
+      "who": "Sample Mechanical Demo Inc",
+      "value": 789400.0,
+      "start": "2026-05-16",
+      "end": "2029-05-16",
+      "agency": "General Services Administration",
+      "what": "238220 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 263133,
+      "months": 36
+     },
+     {
+      "who": "Sample Mechanical Demo Inc",
+      "value": 220900.0,
+      "start": "2026-04-01",
+      "end": "2028-04-01",
+      "agency": "Department of Veterans Affairs",
+      "what": "238220 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 110450,
+      "months": 24
+     },
+     {
+      "who": "Example Air & Heat LLC",
+      "value": 321800.0,
+      "start": "2025-11-23",
+      "end": "2026-11-23",
+      "agency": "Department of the Army",
+      "what": "238220 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 321800,
+      "months": 12
+     }
+    ]
+   },
+   "339113|TX": {
+    "count": 12,
+    "per_year": [
+     83470,
+     113110,
+     162875
+    ],
+    "per_year_n": 10,
+    "months_median": 24,
+    "recent": [
+     {
+      "who": "Example Contractor LLC",
+      "value": 100000.0,
+      "start": "2026-01-26",
+      "end": "2027-01-26",
+      "agency": "General Services Administration",
+      "what": "339113 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 100000,
+      "months": 12
+     },
+     {
+      "who": "Sample Services Demo Inc",
+      "value": 508800.0,
+      "start": "2025-11-02",
+      "end": "2028-11-02",
+      "agency": "Department of Veterans Affairs",
+      "what": "339113 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 169600,
+      "months": 36
+     },
+     {
+      "who": "Example Contractor LLC",
+      "value": 90400.0,
+      "start": "2025-06-08",
+      "end": "2026-06-08",
+      "agency": "Department of Veterans Affairs",
+      "what": "339113 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 90400,
+      "months": 12
+     },
+     {
+      "who": "Example Contractor LLC",
+      "value": 285400.0,
+      "start": "2025-04-10",
+      "end": "2027-04-11",
+      "agency": "Department of Veterans Affairs",
+      "what": "339113 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 142700,
+      "months": 24
+     },
+     {
+      "who": "Example Contractor LLC",
+      "value": 445100.0,
+      "start": "2025-03-27",
+      "end": "2027-03-28",
+      "agency": "Department of Veterans Affairs",
+      "what": "339113 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 222550,
+      "months": 24
+     }
+    ]
+   },
+   "541513|TX": {
+    "count": 15,
+    "per_year": [
+     52300,
+     113533,
+     164000
+    ],
+    "per_year_n": 9,
+    "months_median": 12,
+    "recent": [
+     {
+      "who": "Example Contractor LLC",
+      "value": 164000.0,
+      "start": "2026-09-14",
+      "end": "2027-09-14",
+      "agency": "General Services Administration",
+      "what": "541513 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 164000,
+      "months": 12
+     },
+     {
+      "who": "Sample Services Demo Inc",
+      "value": 320200.0,
+      "start": "2026-06-01",
+      "end": "2027-06-01",
+      "agency": "Department of Veterans Affairs",
+      "what": "541513 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 320200,
+      "months": 12
+     },
+     {
+      "who": "Sample Services Demo Inc",
+      "value": 24600.0,
+      "start": "2026-03-01",
+      "end": "2027-03-01",
+      "agency": "Department of Veterans Affairs",
+      "what": "541513 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 24600,
+      "months": 12
+     },
+     {
+      "who": "Example Contractor LLC",
+      "value": 167500.0,
+      "start": "2025-09-11",
+      "end": "2026-09-11",
+      "agency": "Department of the Army",
+      "what": "541513 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 167500,
+      "months": 12
+     },
+     {
+      "who": "Sample Services Demo Inc",
+      "value": 52300.0,
+      "start": "2024-12-19",
+      "end": "2025-12-19",
+      "agency": "Department of the Army",
+      "what": "541513 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 52300,
+      "months": 12
+     }
+    ]
+   },
+   "561710|TX": {
+    "count": 7,
+    "per_year": [
+     15600,
+     19800,
+     31200
+    ],
+    "per_year_n": 5,
+    "months_median": 12,
+    "recent": [
+     {
+      "who": "Example Pest Patrol LLC",
+      "value": 31200.0,
+      "start": "2025-10-01",
+      "end": "2026-10-01",
+      "agency": "Department of Veterans Affairs",
+      "what": "561710 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 31200,
+      "months": 12
+     },
+     {
+      "who": "Example Pest Patrol LLC",
+      "value": 15600.0,
+      "start": "2025-02-26",
+      "end": "2026-02-26",
+      "agency": "Department of the Army",
+      "what": "561710 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 15600,
+      "months": 12
+     },
+     {
+      "who": "Example Pest Patrol LLC",
+      "value": 11700.0,
+      "start": "2025-02-05",
+      "end": "2026-02-05",
+      "agency": "Department of Veterans Affairs",
+      "what": "561710 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 11700,
+      "months": 12
+     },
+     {
+      "who": "Sample Critter Control Demo",
+      "value": 39600.0,
+      "start": "2024-04-09",
+      "end": "2026-04-10",
+      "agency": "Department of the Army",
+      "what": "561710 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 19800,
+      "months": 24
+     },
+     {
+      "who": "Example Pest Patrol LLC",
+      "value": 86900.0,
+      "start": "2024-03-15",
+      "end": "2026-03-16",
+      "agency": "Department of the Army",
+      "what": "561710 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 43450,
+      "months": 24
+     }
+    ]
+   },
+   "561720|TX": {
+    "count": 71,
+    "per_year": [
+     90362,
+     131200,
+     188540
+    ],
+    "per_year_n": 48,
+    "months_median": 24,
+    "recent": [
+     {
+      "who": "Alamo Sample Janitorial Inc",
+      "value": 42700.0,
+      "start": "2026-10-18",
+      "end": "2027-10-18",
+      "agency": "General Services Administration",
+      "what": "561720 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 42700,
+      "months": 12
+     },
+     {
+      "who": "Riverwalk Demo Facility Services",
+      "value": 309500.0,
+      "start": "2026-09-27",
+      "end": "2029-09-27",
+      "agency": "General Services Administration",
+      "what": "561720 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 103167,
+      "months": 36
+     },
+     {
+      "who": "Bluebonnet Example Cleaning LLC",
+      "value": 306600.0,
+      "start": "2026-09-12",
+      "end": "2028-09-12",
+      "agency": "Department of Veterans Affairs",
+      "what": "561720 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 153300,
+      "months": 24
+     },
+     {
+      "who": "Pecan Demo Services Inc",
+      "value": 92600.0,
+      "start": "2026-09-09",
+      "end": "2027-09-09",
+      "agency": "Department of the Army",
+      "what": "561720 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 92600,
+      "months": 12
+     },
+     {
+      "who": "Bluebonnet Example Cleaning LLC",
+      "value": 570900.0,
+      "start": "2026-08-30",
+      "end": "2028-08-30",
+      "agency": "Department of the Army",
+      "what": "561720 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 285450,
+      "months": 24
+     }
+    ]
+   },
+   "561730|OK": {
+    "count": 6,
+    "per_year": [
+     33250,
+     38500,
+     60650
+    ],
+    "per_year_n": 3,
+    "months_median": 12,
+    "recent": [
+     {
+      "who": "Mesquite Demo Lawn Care Inc",
+      "value": 82800.0,
+      "start": "2026-07-12",
+      "end": "2027-07-12",
+      "agency": "General Services Administration",
+      "what": "561730 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 82800,
+      "months": 12
+     },
+     {
+      "who": "Live Oak Example Grounds LLC",
+      "value": 28000.0,
+      "start": "2025-11-13",
+      "end": "2026-11-13",
+      "agency": "Department of Veterans Affairs",
+      "what": "561730 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 28000,
+      "months": 12
+     },
+     {
+      "who": "Live Oak Example Grounds LLC",
+      "value": 38500.0,
+      "start": "2025-01-15",
+      "end": "2026-01-15",
+      "agency": "General Services Administration",
+      "what": "561730 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 38500,
+      "months": 12
+     }
+    ]
+   },
+   "561730|TX": {
+    "count": 6,
+    "per_year": [
+     48000,
+     70650,
+     105600
+    ],
+    "per_year_n": 5,
+    "months_median": 36,
+    "recent": [
+     {
+      "who": "Mesquite Demo Lawn Care Inc",
+      "value": 224900.0,
+      "start": "2026-03-21",
+      "end": "2028-03-21",
+      "agency": "General Services Administration",
+      "what": "561730 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 112450,
+      "months": 24
+     },
+     {
+      "who": "Cedar Sample Landscaping",
+      "value": 141300.0,
+      "start": "2025-09-14",
+      "end": "2027-09-15",
+      "agency": "Department of Veterans Affairs",
+      "what": "561730 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 70650,
+      "months": 24
+     },
+     {
+      "who": "Cedar Sample Landscaping",
+      "value": 316800.0,
+      "start": "2025-06-23",
+      "end": "2028-06-23",
+      "agency": "General Services Administration",
+      "what": "561730 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 105600,
+      "months": 36
+     },
+     {
+      "who": "Cedar Sample Landscaping",
+      "value": 95600.0,
+      "start": "2024-12-04",
+      "end": "2027-12-05",
+      "agency": "General Services Administration",
+      "what": "561730 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 31867,
+      "months": 36
+     },
+     {
+      "who": "Mesquite Demo Lawn Care Inc",
+      "value": 240000.0,
+      "start": "2024-05-13",
+      "end": "2029-05-13",
+      "agency": "Department of Veterans Affairs",
+      "what": "561730 SERVICES (MADE-UP)",
+      "source": "usaspending",
+      "per_year": 48000,
+      "months": 60
+     }
+    ]
+   }
+  },
+  "national": {
+   "238220": {
+    "count": 573,
+    "per_year": [
+     125112,
+     164830,
+     249133
+    ],
+    "per_year_n": 60,
+    "months_median": 24
+   },
+   "339113": {
+    "count": 314,
+    "per_year": [
+     106225,
+     147550,
+     208150
+    ],
+    "per_year_n": 60,
+    "months_median": 24
+   },
+   "541513": {
+    "count": 875,
+    "per_year": [
+     112655,
+     153750,
+     240400
+    ],
+    "per_year_n": 60,
+    "months_median": 24
+   },
+   "561710": {
+    "count": 858,
+    "per_year": [
+     15517,
+     23225,
+     35350
+    ],
+    "per_year_n": 60,
+    "months_median": 12
+   },
+   "561720": {
+    "count": 315,
+    "per_year": [
+     85830,
+     125767,
+     152790
+    ],
+    "per_year_n": 60,
+    "months_median": 24
+   },
+   "561730": {
+    "count": 406,
+    "per_year": [
+     40165,
+     53900,
+     81208
+    ],
+    "per_year_n": 60,
+    "months_median": 18
+   }
+  }
+ }
 }
