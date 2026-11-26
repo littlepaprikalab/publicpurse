@@ -452,3 +452,27 @@ def test_city_table_covers_any_state_and_adds_bases_at_their_town(tmp_path):
     assert d["Fort Cavazos|TX"] == d["Killeen|TX"], "a base is placed at its town"
     write_places(gaz, {"OH"}, out)
     assert set(json.loads(out.read_text())) == {"Dayton|OH"}, "only the states asked for"
+
+
+def test_consolidated_cities_keep_their_names():
+    from geo import place_name
+
+    assert place_name("Nashville-Davidson metropolitan government (balance)") == "Nashville"
+    assert place_name("Indianapolis city (balance)") == "Indianapolis"
+    assert place_name("Louisville/Jefferson County metro government (balance)") == "Louisville"
+    assert place_name("Urban Honolulu CDP") == "Honolulu"
+    assert place_name("Lexington-Fayette urban county") == "Lexington"
+    assert place_name("Winston-Salem city") == "Winston-Salem", "a real hyphenated name stays"
+
+
+def test_build_writes_the_paid_file_before_past_awards(tmp_path, monkeypatch):
+    monkeypatch.setattr(pipeline, "DATA", tmp_path / "data")
+    csv = write_csv(tmp_path / "f.csv", ROWS)
+
+    def stuck(*a, **k):
+        raise KeyboardInterrupt  # Ctrl-C while USAspending is slow
+
+    monkeypatch.setattr(pipeline, "add_awards", stuck)
+    with pytest.raises(KeyboardInterrupt):
+        pipeline.cmd_build(_build_args(tmp_path, csv, awards=True), ember_factory=lambda ledger: FakeEmber(ledger))
+    assert json.loads((tmp_path / "notices.json").read_text())["notices"], "the Ember-built file is already saved"

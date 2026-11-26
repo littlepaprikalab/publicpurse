@@ -24,6 +24,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 
@@ -190,12 +191,16 @@ def agency_words(s: str) -> frozenset[str]:
     return frozenset(w for w in re.findall(r"[A-Z]+", (s or "").upper()) if w not in _STOP)
 
 
-def same_agency(notice_agency: str, rec: dict) -> bool:
-    """'DEPT OF THE ARMY / W6QM MICC-FDO FT SAM HOUSTON' ~ 'Department of Defense' / 'Department of the Army'.
-    The notice's department must match the award's agency or sub-agency."""
+def same_agency(notice_agency: str, rec: dict, notice_sub: str = "") -> bool:
+    """'DEPT OF THE ARMY / W6QM MICC-FDO FT SAM HOUSTON' ~ 'Department of the Army'. The notice's
+    department must match the award's agency or sub-agency. Defense is too big for that to mean
+    anything, so a Defense notice must match on its sub-agency (Army ~ Army, DLA ~ DLA)."""
     dept = agency_words(notice_agency.split(" / ")[0])
     if not dept:
         return False
+    if "DEFENSE" in dept:
+        a, b = agency_words(notice_sub), agency_words(rec.get("sub_agency", ""))
+        return bool(a and b) and (a <= b or b <= a)
     for other in (rec.get("sub_agency", ""), rec.get("agency", "")):
         b = agency_words(other)
         if b and (dept <= b or b <= dept):
@@ -298,7 +303,7 @@ def work_words(text: str) -> set[str]:
     return out
 
 
-def find_incumbent(notice: dict, records: list[dict], locate_zip, today: date) -> dict | None:
+def find_incumbent(notice: dict, records: list[dict], locate_zip, today: date, notice_sub: str = "") -> dict | None:
     """A contract that may be the one this notice replaces: same department, within 30 miles,
     a service of 6+ months still running (or ended in the last 90 days), and its description
     shares two work words with the notice's title, or one trade word ("janitorial" ~ "custodial").
@@ -307,7 +312,8 @@ def find_incumbent(notice: dict, records: list[dict], locate_zip, today: date) -
         return None
     from geo import miles as dist
 
-    mine = work_words(f"{notice.get('title', '')} {notice.get('summary', '')}") - work_words(notice.get("city", ""))
+    # The notice's own title, not Ember's summary: the match should rest on the agency's words.
+    mine = work_words(notice.get("title", "")) - work_words(notice.get("city", ""))
     if not mine:
         return None
     best = None
@@ -320,7 +326,7 @@ def find_incumbent(notice: dict, records: list[dict], locate_zip, today: date) -
         shared = mine & work_words(r.get("what", ""))
         if (months(r) or 0) < 6 or not (len(shared) >= 2 or shared & TRADE_WORDS):
             continue  # a one-off purchase, or different work under the same code
-        if not same_agency(notice.get("agency", ""), r):
+        if not same_agency(notice.get("agency", ""), r, notice_sub or notice.get("sub_tier", "")):
             continue
         where = locate_zip(r.get("zip", ""))
         if not where:
@@ -333,34 +339,68 @@ def find_incumbent(notice: dict, records: list[dict], locate_zip, today: date) -
     return public(best[0], best[1]) if best else None
 
 
+BREAKER = 5  # consecutive failed lookups before the rest use the cache only
+PRUNE_DAYS = 30
+
+
+def _migrate(cache: dict) -> None:
+    """Older caches keyed lookups by 'code|state|since', which changes every day.
+    Keep the newest entry per 'code|state'."""
+    for k in [k for k in cache if k.count("|") == 2]:
+        v = cache.pop(k)
+        new = k.rsplit("|", 1)[0]
+        if new not in cache or v.get("fetched", "") > cache[new].get("fetched", ""):
+            cache[new] = v
+
+
 def build_awards(notices: list[dict], today: date, sam_rows: list[dict], cache: dict, fetch=fetch_usaspending,
-                 locate_zip=lambda z: None, workers: int = 2, log=lambda s: print(s, file=sys.stderr)) -> dict:
+                 locate_zip=lambda z: None, workers: int = 2, log=lambda s: print(s, file=sys.stderr),
+                 states: set[str] | None = None, sub_tiers: dict[str, str] | None = None) -> dict:
     """Adds "incumbent" to notices in place; returns the top-level "awards" block.
-    Looks up each (trade, state) the notices have, and each trade nationwide."""
+    Looks up each (trade, state) the notices have, and each trade nationwide. [states] limits
+    lookups to U.S. states (foreign places of work have none); [sub_tiers] maps notice_id -> sub-agency."""
     since = today - timedelta(days=365 * YEARS_BACK)
     pairs = sorted({(n["naics"], n["state"]) for n in notices
-                    if api_naics(n.get("naics", "")) and re.fullmatch(r"[A-Z]{2}", n.get("state", ""))})
+                    if api_naics(n.get("naics", "")) and re.fullmatch(r"[A-Z]{2}", n.get("state", ""))
+                    and (states is None or n["state"] in states)})
     codes = sorted({c for c, _ in pairs})
     jobs = pairs + [(c, NATIONWIDE) for c in codes]
     fresh_after = (today - timedelta(days=FRESH_DAYS)).isoformat()
+    _migrate(cache)
+    failures = {"in_a_row": 0, "tripped": False}
+    lock = threading.Lock()
 
     def get(job):
         code, st = job
-        key = f"{code}|{st}|{since.isoformat()}"
+        key = f"{code}|{st}"
         hit = cache.get(key)
         if hit and hit.get("fetched", "") >= fresh_after and not hit.get("failed"):
             return job, hit
+        if failures["tripped"]:
+            return job, ({**hit, "stale": True} if hit else {"count": 0, "records": [], "failed": True})
         try:
             got = fetch(code, st, since, today)
         except Exception as e:  # one lookup failing shouldn't stop the build
+            with lock:
+                failures["in_a_row"] += 1
+                if failures["in_a_row"] >= BREAKER and not failures["tripped"]:
+                    failures["tripped"] = True
+                    log(f"  USAspending failed {BREAKER} times in a row; using cached awards for the rest")
             log(f"  USAspending failed for {code} in {st}: {e}")
             return job, ({**hit, "stale": True} if hit else {"count": 0, "records": [], "failed": True})
+        with lock:
+            failures["in_a_row"] = 0
         got["fetched"] = today.isoformat()
         cache[key] = got
         return job, got
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
         usa = dict(pool.map(get, jobs))
+
+    # Keep the cache from growing forever: drop lookups nobody has refreshed in a month.
+    old = (today - timedelta(days=PRUNE_DAYS)).isoformat()
+    for k in [k for k, v in cache.items() if v.get("fetched", "") < old]:
+        del cache[k]
 
     sam = sam_award_records(sam_rows, today)
     by_state, national, records_for = {}, {}, {}
@@ -379,7 +419,8 @@ def build_awards(notices: list[dict], today: date, sam_rows: list[dict], cache: 
 
     placed = 0
     for n in notices:
-        inc = find_incumbent(n, records_for.get((n.get("naics"), n.get("state")), []), locate_zip, today)
+        sub = (sub_tiers or {}).get(n.get("notice_id", ""), "")
+        inc = find_incumbent(n, records_for.get((n.get("naics"), n.get("state")), []), locate_zip, today, sub)
         if inc:
             n["incumbent"] = inc
             placed += 1

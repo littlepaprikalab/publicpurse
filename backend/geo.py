@@ -19,10 +19,28 @@ HERE = Path(__file__).parent
 
 # Census place names end in a legal type ("San Antonio city"); drop it.
 _LSAD = re.compile(
-    r"\s+(city and borough|consolidated government|metropolitan government|unified government|"
+    r"\s+(city and borough|consolidated government|metropolitan government|metro government|unified government|"
     r"city|town|village|borough|CDP|municipality|comunidad|zona urbana|urban county)$",
     re.IGNORECASE,
 )
+
+
+# Consolidated city-county governments go by the city's name.
+_CONSOLIDATED = {"Nashville-Davidson": "Nashville", "Lexington-Fayette": "Lexington", "Butte-Silver Bow": "Butte",
+                 "Urban Honolulu": "Honolulu"}
+
+
+def place_name(census_name: str) -> str:
+    """'Indianapolis city (balance)' -> 'Indianapolis'; 'Athens-Clarke County unified government (balance)'
+    -> 'Athens'; 'Lynchburg, Moore County metropolitan government' -> 'Lynchburg'. Real hyphenated
+    names ('Winston-Salem') are kept."""
+    name = re.sub(r"\s*\(balance\)$", "", census_name.strip())
+    name = _LSAD.sub("", name).strip()
+    name = name.split(", ")[0]
+    m = re.fullmatch(r"([^-/]+)[-/].+ County", name)
+    if m:
+        name = m.group(1)
+    return _CONSOLIDATED.get(name, name)
 
 
 def norm_city(name: str) -> str:
@@ -53,7 +71,7 @@ def load_places(path: str | Path, states: set[str] | None = None) -> dict[str, t
             st = cols[ix["USPS"]]
             if states and st not in states:
                 continue
-            name = _LSAD.sub("", cols[ix["NAME"]])
+            name = place_name(cols[ix["NAME"]])
             k = key(name, st)
             land = float(cols[ix["ALAND"]] or 0)
             lat, lon = float(cols[ix["INTPTLAT"]]), float(cols[ix["INTPTLONG"]])
@@ -121,7 +139,7 @@ def write_places(gaz_place_path: str | Path, states: set[str], out: str | Path) 
             cols = [c.strip() for c in line.split("\t")]
             if len(cols) < len(header) or cols[ix["USPS"]] not in states:
                 continue
-            name = _LSAD.sub("", cols[ix["NAME"]]).strip()
+            name = place_name(cols[ix["NAME"]])
             k = f"{name}|{cols[ix['USPS']]}"
             land = float(cols[ix["ALAND"]] or 0)
             if k not in best or land > best[k][2]:

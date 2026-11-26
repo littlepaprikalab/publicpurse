@@ -490,9 +490,10 @@ def add_awards(out: dict, rows: list[dict], today: date, gaz_dir: Path, fetch=No
     zf = Path(gaz_dir) / "2024_Gaz_zcta_national.txt"
     zctas = load_zctas(zf) if zf.exists() else {}
     cache = load_json(DATA / "awards_cache.json", {})
+    sub_tiers = {r["notice_id"]: r.get("sub_tier", "") for r in rows if r.get("notice_id") and r.get("sub_tier")}
     try:
         out["awards"] = build_awards(out["notices"], today, rows, cache, fetch=fetch or fetch_usaspending,
-                                     locate_zip=zctas.get)
+                                     locate_zip=zctas.get, states=set(STATE_NAMES), sub_tiers=sub_tiers)
     finally:
         DATA.mkdir(exist_ok=True)
         save_json(DATA / "awards_cache.json", cache, separators=(",", ":"))
@@ -668,9 +669,11 @@ def _build(args, categories, groups, state, national, cap, rows, today, open_all
         "categories": category_rows,
         "notices": notices,
     }
+    # Write the paid part first: past awards (free, network-bound) can't hold it back.
+    save_json(Path(args.out), out, separators=(",", ":"))
     if getattr(args, "awards", False):
         add_awards(out, rows, today, Path(getattr(args, "gaz_dir", DATA / "raw" / "gaz")))
-    save_json(Path(args.out), out, separators=(",", ":"))
+        save_json(Path(args.out), out, separators=(",", ":"))
     unclear = sum(1 for n in notices if n["category"] == "Unclear")
     print(f"Wrote {args.out}: {len(notices):,} notices, {unclear:,} Unclear, {len(summaries)} category summaries. "
           f"Spend this run ${ledger.usd - spent_before:.4f}, all runs ${ledger.usd:.4f} over {ledger.calls} calls "

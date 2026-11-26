@@ -175,3 +175,64 @@ def test_awards_subcommand_updates_the_file(tmp_path, monkeypatch):
     assert out["awards"]["since"] == "2023-11-26"
     assert out["awards"]["by_state"]["561720|TX"]["per_year"] == [1500, 2000, 2500]
     assert (tmp_path / "awards_cache.json").exists()
+
+
+def test_cache_holds_across_days_migrates_old_keys_and_prunes():
+    calls = []
+
+    def fetch(code, st, since, until):
+        calls.append((code, st))
+        return {"count": 0, "records": [], "complete": True}
+
+    notices = [{"id": "a", "naics": "561720", "state": "TX"}]
+    cache = {
+        "561720|TX|2023-11-26": {"count": 1, "records": [], "fetched": "2026-11-24"},  # old key shape
+        "238220|OK": {"count": 1, "records": [], "fetched": "2026-09-01"},  # nobody refreshed it in months
+    }
+    awards.build_awards(notices, TODAY, [], cache, fetch=fetch, log=lambda s: None)
+    assert calls == [("561720", "US")], "the migrated Texas lookup is a day old: reused"
+    assert "561720|TX" in cache and "561720|TX|2023-11-26" not in cache
+    assert "238220|OK" not in cache, "pruned after 30 days"
+    calls.clear()
+    from datetime import timedelta
+    awards.build_awards(notices, TODAY + timedelta(days=1), [], cache, fetch=fetch, log=lambda s: None)
+    assert calls == [], "the next day's build reuses the week-old lookups"
+
+
+def test_breaker_stops_calling_after_repeated_failures():
+    calls = []
+
+    def fetch(code, st, since, until):
+        calls.append(code)
+        raise RuntimeError("offline")
+
+    notices = [{"id": str(i), "naics": f"5617{i:02d}", "state": "TX"} for i in range(10)]
+    out = awards.build_awards(notices, TODAY, [], {}, fetch=fetch, workers=1, log=lambda s: None)
+    assert len(calls) == awards.BREAKER, "offline: five tries, then the cache only"
+    assert all(s.get("partial") for s in out["by_state"].values())
+
+
+def test_only_us_states_are_looked_up():
+    calls = []
+
+    def fetch(code, st, since, until):
+        calls.append(st)
+        return {"count": 0, "records": [], "complete": True}
+
+    notices = [{"id": "a", "naics": "561720", "state": "TX"}, {"id": "b", "naics": "561720", "state": "JP"}]
+    awards.build_awards(notices, TODAY, [], {}, fetch=fetch, states={"TX"}, log=lambda s: None)
+    assert sorted(calls) == ["TX", "US"]
+
+
+def test_defense_matches_on_sub_agency():
+    army = rec("A", "X", "2025-01-01", "2027-01-01", agency="Department of Defense", sub="Department of the Army")
+    assert not awards.same_agency("DEPT OF DEFENSE / DEFENSE HEALTH AGENCY", army), "all of Defense is too broad"
+    assert awards.same_agency("DEPT OF DEFENSE / W6QM MICC", army, notice_sub="DEPT OF THE ARMY")
+    assert not awards.same_agency("DEPT OF DEFENSE / W6QM MICC", army, notice_sub="DEFENSE LOGISTICS AGENCY")
+
+
+def test_incumbent_words_come_from_the_notice_title_not_embers_summary():
+    notice = {"naics": "561720", "state": "TX", "agency": "GENERAL SERVICES ADMINISTRATION / PBS", "lat": 29.42, "lon": -98.49,
+              "place_source": "sam", "title": "Building services", "summary": "Window washing at the federal building"}
+    rs = [{**rec("w", "WINDOW CO", "2025-01-01", "2027-06-30", zip_="78205"), "what": "WINDOW WASHING"}]
+    assert awards.find_incumbent(notice, rs, {"78205": (29.42, -98.49)}.get, TODAY) is None
