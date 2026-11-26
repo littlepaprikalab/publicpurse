@@ -37,7 +37,9 @@ class SweetSpotChart extends StatelessWidget {
         'Best bets chart: ${spot.points.length} notices by days left and how easy they are to win. '
         '${spot.inSpot} in the sweet spot (at least 2 weeks left, newcomer score 4 or 5). '
         '${top.isEmpty ? 'No top picks.' : 'Top picks: ${spot.top3.asMap().entries.map((e) => '${e.key + 1}, ${e.value.summary}').join('; ')}.'}';
+    // Its own stop: the label states the numbers; each dot stays a button.
     return Semantics(
+      container: true,
       label: label,
       child: LayoutBuilder(
         builder: (context, c) {
@@ -138,27 +140,32 @@ class SweetSpotChart extends StatelessWidget {
                     top: y(s),
                     child: Container(height: 1, color: t.isPro ? t.line : const Color(0xFFE8DCC8)),
                   ),
+                // Axis words are for the eye; the chart's label says it all.
                 Positioned(
                   left: 0,
                   top: y(5) - 9,
-                  child: Text(
-                    'easy',
-                    style: t.body(13, weight: FontWeight.w600, color: t.muted),
+                  child: ExcludeSemantics(
+                    child: Text(
+                      'easy',
+                      style: t.body(13, weight: FontWeight.w600, color: t.muted),
+                    ),
                   ),
                 ),
                 Positioned(
                   left: 0,
                   top: y(1) - 9,
-                  child: Text(
-                    'hard',
-                    style: t.body(13, weight: FontWeight.w600, color: t.muted),
+                  child: ExcludeSemantics(
+                    child: Text(
+                      'hard',
+                      style: t.body(13, weight: FontWeight.w600, color: t.muted),
+                    ),
                   ),
                 ),
                 for (final (d, l) in _xTicks)
                   Positioned(
                     left: x(d) - (d == 0 ? 0 : 16),
                     top: height - bottom + 10,
-                    child: Text(l, style: t.body(12, color: t.muted)),
+                    child: ExcludeSemantics(child: Text(l, style: t.body(12, color: t.muted))),
                   ),
                 // sweet spot zone
                 Positioned(
@@ -178,9 +185,11 @@ class SweetSpotChart extends StatelessWidget {
                 Positioned(
                   right: right + 6,
                   top: zoneB - 26,
-                  child: t.isPro
-                      ? Text('SWEET SPOT', style: t.label(color: t.accentDark, size: 11))
-                      : Sticker('Sweet spot', color: t.lemon, angle: -4, size: 11),
+                  child: ExcludeSemantics(
+                    child: t.isPro
+                        ? Text('SWEET SPOT', style: t.label(color: t.accentDark, size: 11))
+                        : Sticker('Sweet spot', color: t.lemon, angle: -4, size: 11),
+                  ),
                 ),
                 ...dots,
                 if (cluster != null && t.isPro) ...[

@@ -291,19 +291,26 @@ class NumberedHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    return Semantics(
-      header: true,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          if (t.isPro) ...[
-            Text(number.toString().padLeft(2, '0'), style: t.mono(13, color: t.accentDark)),
-            const SizedBox(width: 10),
-          ],
-          Expanded(child: Text(text, style: t.isPro ? t.display(22) : t.display(24, weight: FontWeight.w800))),
-          ?trailing,
-        ],
-      ),
+    // The heading is the number and title only. A button inside a heading's node
+    // (Settings' "Edit") makes the web build drop the heading role.
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: Semantics(
+            header: true,
+            container: true,
+            child: Row(children: [
+              if (t.isPro) ...[
+                Text(number.toString().padLeft(2, '0'), style: t.mono(13, color: t.accentDark)),
+                const SizedBox(width: 10),
+              ],
+              Expanded(child: Text(text, style: t.isPro ? t.display(22) : t.display(24, weight: FontWeight.w800))),
+            ]),
+          ),
+        ),
+        ?trailing,
+      ],
     );
   }
 }

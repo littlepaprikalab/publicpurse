@@ -87,9 +87,12 @@ Every chart needs a `Semantics` label that states the numbers ("Deadlines by wee
   or two small widget variants per screen. Don't fork whole screens.
 - Screen readers: Flutter merges every line inside one list item into a single stop, and a
   `Semantics(header: true)` without `container: true` flags that whole stop as a heading. Wrap a long block
-  in `SeparateStops` (skin_widgets.dart) so each line, card and row is its own stop (Notice and Brief do);
-  mark section titles `Semantics(header: true)`; use `MergeSemantics` for what reads as one thing (a label
-  and its value, a finding with its quote). Check with a semantics test (see "Screen reader" in flows_test).
+  in `SeparateStops` (skin_widgets.dart) so each line, card and row is its own stop (Notice, Brief, Settings
+  and Category do); mark section titles `Semantics(header: true)`, never around a button (the web build then
+  drops the heading); use `MergeSemantics` for what reads as one thing (a label and its value, a finding
+  with its quote). Name a text field on the field: `Semantics(label: …, child: TextField(…))`, not
+  `MergeSemantics` (it swallows the field's own buttons). Give a chart one described stop and hide its axis
+  words. Check with a semantics test (see "Screen reader" in flows_test).
 
 ## Copy voice
 

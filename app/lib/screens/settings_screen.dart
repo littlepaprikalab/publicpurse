@@ -96,7 +96,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           MaxWidth(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-              child: Column(
+              child: SeparateStops(child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (t.isPro) ...[
@@ -122,13 +122,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const SizedBox(height: 6),
                   Text('Not legal or pricing advice. You decide, price and submit.', style: t.body(13, color: t.muted)),
                 ],
-              ),
+              )),
             ),
           ),
         ],
       ),
     );
   }
+
+  /// A text field that a screen reader names on the field itself ("Meta Model API key, text field"),
+  /// not only through its placeholder. Not MergeSemantics: that would swallow the show-keys button.
+  static Widget _named(String name, Widget field) => Semantics(label: name, child: field);
 
   void _edit() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SetupScreen(editing: true)));
 
@@ -201,7 +205,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     return SkinCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (t.isFun) ...[Text('Look', style: t.display(24)), const SizedBox(height: 14)],
+        if (t.isFun) ...[Semantics(header: true, child: Text('Look', style: t.display(24))), const SizedBox(height: 14)],
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           option(Skin.pro, 'Navy, serif, Ember\'s red pencil'),
           const SizedBox(width: 16),
@@ -236,27 +240,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
     final body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (t.isFun) Align(alignment: Alignment.centerRight, child: Sticker('${usd(left.toDouble())} left', color: t.mint, angle: 3, size: 12)),
-      Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+      // The bar's label says spend, credit and what's left; the number, its caption and the sticker are for the eye.
+      if (t.isFun) ExcludeSemantics(child: Align(alignment: Alignment.centerRight, child: Sticker('${usd(left.toDouble())} left', color: t.mint, angle: 3, size: 12))),
+      ExcludeSemantics(child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
         Text(t.isFun ? centsBig(spent) : usd(spent, precise: true), style: t.isPro ? t.display(40) : t.display(54)),
         const SizedBox(width: 12),
         Expanded(child: Text(t.isFun ? 'spent of your ${usd(s.budgetUsd, cents: false)}' : 'of your ${usd(s.budgetUsd, cents: false)} credit', style: t.isPro ? t.body(17, color: t.muted) : t.display(18, weight: FontWeight.w700))),
-      ]),
+      ])),
       const SizedBox(height: 12),
       bar,
       const SizedBox(height: 10),
       Text('Counted from Ember\'s reported token use, at list prices.', style: t.body(14, color: t.isFun ? t.ink : t.muted)),
       if (recent.isNotEmpty) ...[
         const SizedBox(height: 14),
-        Text(t.isPro ? 'LATEST' : 'Latest', style: t.isPro ? t.label() : t.body(14, weight: FontWeight.w700)),
+        Semantics(header: true, child: Text(t.isPro ? 'LATEST' : 'Latest', semanticsLabel: 'Latest', style: t.isPro ? t.label() : t.body(14, weight: FontWeight.w700))),
         const SizedBox(height: 4),
         for (final e in recent)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 3),
-            child: Row(children: [
-              Expanded(child: Text(e.what, style: t.body(14), maxLines: 1, overflow: TextOverflow.ellipsis)),
-              Text(usd(e.usd, precise: true), style: t.mono(13)),
-            ]),
+          MergeSemantics(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(children: [
+                Expanded(child: Text(e.what, style: t.body(14), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                Text(usd(e.usd, precise: true), style: t.mono(13)),
+              ]),
+            ),
           ),
       ],
       const SizedBox(height: 4),
@@ -311,26 +318,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onPressed: () => setState(() => _show = !_show),
           ),
         );
-    Text label(String x) => Text(t.isPro ? x.toUpperCase() : x, style: t.isPro ? t.label() : t.body(16, weight: FontWeight.w700));
+    // The caption is for the eye; the field carries the same name for a screen reader (see [_named]).
+    Widget label(String x) => ExcludeSemantics(child: Text(t.isPro ? x.toUpperCase() : x, style: t.isPro ? t.label() : t.body(16, weight: FontWeight.w700)));
     return SkinCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (t.isFun) ...[Text('Keys', style: t.display(24)), const SizedBox(height: 12)],
+        if (t.isFun) ...[Semantics(header: true, child: Text('Keys', style: t.display(24))), const SizedBox(height: 12)],
         label('Meta Model API key'),
         const SizedBox(height: 8),
-        TextField(
-          controller: _ember,
-          obscureText: !_show,
-          autocorrect: false,
-          enableSuggestions: false,
-          decoration: deco('Paste your key'),
-          onSubmitted: (_) => _saveKeys(),
+        _named(
+          'Meta Model API key',
+          TextField(
+            controller: _ember,
+            obscureText: !_show,
+            autocorrect: false,
+            enableSuggestions: false,
+            decoration: deco('Paste your key'),
+            onSubmitted: (_) => _saveKeys(),
+          ),
         ),
         const SizedBox(height: 8),
         Text('Kept in this phone\'s secure storage. Sent only to api.meta.ai. Without a key, the app runs on saved answers.', style: t.body(14, color: t.muted)),
         const SizedBox(height: 18),
         label('SAM.gov API key (optional)'),
         const SizedBox(height: 8),
-        TextField(controller: _sam, obscureText: !_show, autocorrect: false, enableSuggestions: false, decoration: deco('Optional'), onSubmitted: (_) => _saveKeys()),
+        _named(
+          'SAM.gov API key',
+          TextField(controller: _sam, obscureText: !_show, autocorrect: false, enableSuggestions: false, decoration: deco('Optional'), onSubmitted: (_) => _saveKeys()),
+        ),
         const SizedBox(height: 8),
         Text(
           'Briefs read up to 4 attachments from SAM.gov\'s public listing with no key. A key is the backup '
@@ -353,7 +367,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final snap = s.snapshot;
     return SkinCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (t.isFun) ...[Text('Data', style: t.display(24)), const SizedBox(height: 12)],
+        if (t.isFun) ...[Semantics(header: true, child: Text('Data', style: t.display(24))), const SizedBox(height: 12)],
         Segmented<DataSource>(
           expand: true,
           options: const [(DataSource.live, 'Real snapshot'), (DataSource.demo, 'Made-up demo')],
@@ -369,9 +383,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         if (s.loadError != null) ...[const SizedBox(height: 8), AmberNote(s.loadError!)],
         const SizedBox(height: 14),
-        Text(t.isPro ? 'OR A LINK TO NOTICES.JSON' : 'Or a link to notices.json', style: t.isPro ? t.label() : t.body(15, weight: FontWeight.w700)),
+        ExcludeSemantics(child: Text(t.isPro ? 'OR A LINK TO NOTICES.JSON' : 'Or a link to notices.json', style: t.isPro ? t.label() : t.body(15, weight: FontWeight.w700))),
         const SizedBox(height: 8),
-        TextField(controller: _url, keyboardType: TextInputType.url, autocorrect: false, decoration: const InputDecoration(hintText: 'https://…/notices.json')),
+        _named(
+          'Link to a notices.json file',
+          TextField(controller: _url, keyboardType: TextInputType.url, autocorrect: false, decoration: const InputDecoration(hintText: 'https://…/notices.json')),
+        ),
         const SizedBox(height: 10),
         Align(
           alignment: Alignment.centerLeft,

@@ -13,6 +13,7 @@ import 'package:public_purse/models/notice.dart';
 import 'package:public_purse/models/profile.dart';
 import 'package:public_purse/screens/ask_sheet.dart';
 import 'package:public_purse/screens/brief_screen.dart';
+import 'package:public_purse/screens/category_screen.dart';
 import 'package:public_purse/screens/notice_screen.dart';
 import 'package:public_purse/screens/saved_screen.dart';
 import 'package:public_purse/screens/settings_screen.dart';
@@ -401,6 +402,60 @@ void main() {
         expect(item.hasAction(SemanticsAction.tap), isTrue, reason: 'checklist items still tick');
         sem.dispose();
       });
+    }
+    for (final skin in Skin.values) {
+      testWidgets('${skin.name} settings: fields carry their names, the spend is said once, no long stops', (tester) async {
+        tester.view.physicalSize = const Size(1170, 15000);
+        final sem = tester.ensureSemantics();
+        final s = (await tester.runAsync(() => makeState(fakeEmber(reply: (_, _) => {}))))!;
+        await tester.pumpWidget(host(s, const SettingsScreen(), skin: skin));
+        await settle(tester);
+        final all = nodes(tester);
+        expect([for (final d in all) if (d.flagsCollection.isHeader) d.label],
+            skin == Skin.pro ? ['Settings', '01\nYour business', '02\nLook', '03\nSpend', '04\nKeys', '05\nData'] : ['Settings', 'Look', 'Keys', 'Data']);
+        expect(all.map((d) => d.label.length).reduce(math.max), lessThan(250), reason: 'it was one 689-character stop');
+        expect(all.where((d) => d.label.contains('Counted from') && d.label.contains('Kept in this phone')), isEmpty);
+        // Each field is named on the field itself, not only by its placeholder.
+        final fields = [for (final d in all) if (d.flagsCollection.isTextField) d.label.split('\n').first];
+        expect(fields, ['Meta Model API key', 'SAM.gov API key', 'Link to a notices.json file']);
+        expect(all.where((d) => d.tooltip == 'Show keys' && d.hasAction(SemanticsAction.tap)), hasLength(2), reason: 'still its own button');
+        expect(all.where((d) => d.label.contains(r'$10.00 left')), hasLength(1), reason: 'the meter is said once');
+        sem.dispose();
+      });
+
+      testWidgets('${skin.name} category: the chart is one described stop, its dots still tap', (tester) async {
+        tester.view.physicalSize = const Size(1170, 15000);
+        final sem = tester.ensureSemantics();
+        final s = (await tester.runAsync(() => makeState(fakeEmber(reply: (_, _) => {}))))!;
+        await tester.pumpWidget(host(s, const CategoryScreen(category: 'Custodial'), skin: skin));
+        await settle(tester);
+        final all = nodes(tester);
+        expect([for (final d in all) if (d.flagsCollection.isHeader) d.label], ['Custodial', 'Best bets\n11 in the sweet spot', 'Top 3 picks']);
+        expect(all.map((d) => d.label.length).reduce(math.max), lessThan(400), reason: 'it was one 642-character stop');
+        if (skin == Skin.pro) {
+          expect(all.where((d) => d.label == '39 open'), hasLength(1));
+          expect(all.where((d) => d.label.startsWith("Ember's read\nMostly nightly office cleaning.")), hasLength(1));
+        }
+        expect(all.where((d) => d.label.startsWith('Best bets chart: 39 notices')), hasLength(1));
+        for (final tick in ['easy', 'hard', 'today', '1 wk', 'SWEET SPOT', 'Sweet spot']) {
+          expect(all.where((d) => d.label.split('\n').contains(tick)), isEmpty, reason: 'axis words are for the eye: $tick');
+        }
+        final pick = all.where((d) => d.label.startsWith('Pick 1: ')).first;
+        expect(pick.hasAction(SemanticsAction.tap), isTrue, reason: 'chart dots still open their notice');
+        sem.dispose();
+      });
+
+      for (final view in [CategoryView.near, CategoryView.due, CategoryView.us]) {
+        testWidgets('${skin.name} category ${view.name}: no long stops', (tester) async {
+          tester.view.physicalSize = const Size(1170, 15000);
+          final sem = tester.ensureSemantics();
+          final s = (await tester.runAsync(() => makeState(fakeEmber(reply: (_, _) => {}))))!;
+          await tester.pumpWidget(host(s, CategoryScreen(category: 'Custodial', initial: view), skin: skin));
+          await settle(tester);
+          expect(nodes(tester).map((d) => d.label.length).reduce(math.max), lessThan(400));
+          sem.dispose();
+        });
+      }
     }
   });
 }
