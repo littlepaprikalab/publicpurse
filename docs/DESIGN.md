@@ -39,10 +39,10 @@ pointing at what matters.
   "The Morning Bulletin" sits above it, and "Texas edition · date" below it.
 - **Notice (Pro):** a manila case-file tab with the notice number; numbered form fields with typed (mono)
   values; "What Ember marked"; "Get bid brief · about 5¢".
-- **What Ember marked (Notice, both skins; supersedes the mocks' "Ember's markup" and "Receipts" cards).**
-  The mocks were drawn on a three-sentence demo notice. Real descriptions run to 1,000 words of capitals
-  and boilerplate, and showing a 1,100-character slice of them read as a wall of text, and as a summary.
-  So the section shows short passages, not the description:
+- **What Ember marked (Notice, both skins).** The `*-Notice` mocks and pictures were updated Nov 26 (replacing
+  "Ember's markup" and the "Receipts" quote cards). The first mocks were drawn on a three-sentence demo notice.
+  Real descriptions run to 1,000 words of capitals and boilerplate, and showing a 1,100-character slice of them
+  read as a wall of text, and as a summary. So the section shows short passages, not the description:
   - Heading "What Ember marked" (Pro) or "Receipts from Ember" (Fun), with "in the notice's own words".
   - One passage per verified quote: its whole sentence, or a ~200-character window with "…" when the
     sentence runs on (`services/excerpts.dart`). Quotes in one sentence share a passage. Order: hurdles,
