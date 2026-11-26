@@ -88,22 +88,20 @@ class _SetupScreenState extends State<SetupScreen> {
       });
       return;
     }
-    final hit = places.lookup(text, '', app.snapshot.editionState);
+    // Strict: a city counts only with its state (picked from the list, or typed with it).
+    final hit = places.resolve(text);
     setState(() {
       if (hit == null) {
         final parts = text.split(',');
         _p = _p.copyWith(city: parts.first.trim(), state: parts.length > 1 ? parts[1].trim().toUpperCase() : '', clearPlace: true);
-        final states = parts.length > 1 ? 0 : places.statesNamed(text);
         _cityNote = places.isEmpty
             ? 'The city list didn\'t load, so distances won\'t show. Restart the app to try again.'
-            : states > 1
-                ? '"${parts.first.trim()}" is in $states states. Add yours, like "${parts.first.trim()}, OH", so distances are right.'
-                : 'We couldn\'t place "$text" on the map, so distances won\'t show. Check the spelling, or try a nearby city with its state, like "Dayton, OH".';
+            : '${places.unplacedNote(text, prefer: app.snapshot.editionState)} Until then, distances won\'t show.';
       } else {
         final (name, lat, lon) = hit;
-        final parts = name.split('|');
-        _p = _p.copyWith(city: parts[0], state: parts[1], lat: lat, lon: lon);
-        _city.text = '${parts[0]}, ${parts[1]}';
+        final i = name.lastIndexOf(', ');
+        _p = _p.copyWith(city: name.substring(0, i), state: name.substring(i + 2), lat: lat, lon: lon);
+        _city.text = name;
         _cityNote = null;
       }
     });

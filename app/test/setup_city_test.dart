@@ -17,7 +17,7 @@ Future<AppState> _state() async {
 }
 
 void main() {
-  testWidgets('a city in any state is placed; an ambiguous name asks for the state', (tester) async {
+  testWidgets('a city is placed only with its state; a name alone asks for it', (tester) async {
     tester.view.physicalSize = const Size(390 * 3, 1600 * 3);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -44,12 +44,21 @@ void main() {
     expect(find.textContaining('is in'), findsNothing);
     expect(find.text('Dayton, OH'), findsOneWidget, reason: 'the field shows the place it found');
 
-    await tester.enterText(city, 'San Antonio');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    // Setup waits for the city table, which loaded in real time (runAsync).
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('San Antonio, TX'), findsOneWidget, reason: 'the Texas data prefers Texas');
+    // Strict: a city alone is never filled in, even in the data's own state or when it's the only one.
+    Future<void> type(String text) async {
+      await tester.enterText(city, text);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    await type('San Antonio');
+    expect(find.textContaining('"San Antonio" is in 4 states'), findsOneWidget);
+    await type('Kalamazoo');
+    expect(find.textContaining('"Kalamazoo" needs its state: pick "Kalamazoo, MI"'), findsOneWidget);
+    await type('San Antonio TX');
+    expect(find.text('San Antonio, TX'), findsOneWidget, reason: 'typed with its state: placed, and shown as City, ST');
+    expect(find.textContaining('needs its state'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

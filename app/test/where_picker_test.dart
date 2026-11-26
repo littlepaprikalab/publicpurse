@@ -156,4 +156,23 @@ void main() {
     expect(find.bySemanticsLabel('Where: Any distance from Dayton, OH. Change'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('the picker never fills in a state: a name alone, even a unique one, asks for it', (tester) async {
+    await _open(tester, {'screen': 'search', 'q': 'cleaning', 'skin': 'fun', 'data': 'demo'});
+    await tester.tap(find.bySemanticsLabel('Where: Any distance from San Antonio, TX. Change'));
+    await settle(tester);
+    final field = find.byWidgetPredicate((w) => w is TextField && w.decoration?.hintText == 'City, ST').last;
+    await tester.enterText(field, 'Kalamazoo');
+    await settle(tester);
+    await tester.tap(find.text('Use "Kalamazoo"'));
+    await settle(tester);
+    expect(find.textContaining('"Kalamazoo" needs its state: pick "Kalamazoo, MI"'), findsOneWidget);
+    expect(find.bySemanticsLabel('Where: Any distance from San Antonio, TX. Change'), findsOneWidget, reason: 'nothing applied');
+    await tester.tap(find.bySemanticsLabel('Kalamazoo, MI'));
+    await settle(tester);
+    await tester.tap(find.text('Any distance from Kalamazoo, MI'));
+    await settle(tester);
+    expect(find.bySemanticsLabel('Where: Any distance from Kalamazoo, MI. Change'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

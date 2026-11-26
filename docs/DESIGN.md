@@ -115,7 +115,8 @@ an occasional pencil note; Fun: stickers and chunky cards).
   look elsewhere for that screen only.
 - Both open the same sheet: a "City, ST" field with suggestions from every U.S. place (the data's state first),
   "Use my business's city", 25 / 50 / 100 mi (plus Any on search), and a button that says what it will apply.
-  A place always carries its state: a name shared by several states ("Springfield": 22) asks which one, in amber.
+  A place always carries its state, picked from the list or typed with it; a name alone is never filled in, even when
+  only one state has it. Set up and the picker say so in amber ("Kalamazoo" needs its state: pick "Kalamazoo, MI").
 - With a radius, notices farther out and notices that don't say where the work is are counted under the bar,
   each with a one-tap way to include them ("34 more beyond 50 mi · Any distance", "12 don't say where · Show them too").
 

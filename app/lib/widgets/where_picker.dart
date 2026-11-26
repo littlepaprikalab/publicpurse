@@ -1,6 +1,5 @@
 import '../models/geo.dart';
 import '../models/notice.dart';
-import '../services/places.dart';
 import '../state/app_scope.dart';
 import '../theme/skin.dart';
 import '../ui.dart';
@@ -180,11 +179,11 @@ class _WherePickerState extends State<WherePicker> {
     });
   }
 
-  /// A typed name becomes a place only with its state: picked from the list,
-  /// typed as "City, ST", or the one place with that name (shown with its state).
+  /// Strict: a typed name becomes a place only with its state, picked from the
+  /// list or typed with it ("Dayton, OH", "Dayton Ohio"). A city alone is never filled in.
   void _resolve(String text) {
     final places = AppScope.read(context).places;
-    final hit = places.resolve(text, prefer: _prefer);
+    final hit = places.resolve(text);
     setState(() {
       _suggestions = const [];
       if (hit != null) {
@@ -194,11 +193,9 @@ class _WherePickerState extends State<WherePicker> {
         return;
       }
       final name = text.split(',').first.trim();
-      final n = text.contains(',') ? 0 : places.statesNamed(name);
-      _note = n > 1
-          ? '"$name" is in $n states. Pick yours from the list, or type it like "$name, OH".'
-          : 'We couldn\'t find "${text.trim()}". Check the spelling, or try a nearby city with its state.';
-      _suggestions = n > 1 ? places.suggest(name, max: 8, prefer: _prefer) : const [];
+      _note = places.unplacedNote(text, prefer: _prefer);
+      // The places with that name, to pick from.
+      _suggestions = text.contains(',') || places.statesNamed(name) == 0 ? const [] : places.suggest(name, max: 8, prefer: _prefer);
     });
   }
 
@@ -311,11 +308,3 @@ class _WherePickerState extends State<WherePicker> {
 /// The business's own place, from the profile, if it has one.
 Where? homeWhere(String city, String state, double? lat, double? lon) =>
     lat == null || lon == null || city.isEmpty ? null : Where(state.isEmpty ? city : '$city, $state', lat, lon);
-
-/// Convenience for screens: the picked place, or the profile's.
-extension PlacesWhere on Places {
-  Where? where(String text, {String prefer = ''}) {
-    final hit = resolve(text, prefer: prefer);
-    return hit == null ? null : Where(hit.$1, hit.$2, hit.$3);
-  }
-}

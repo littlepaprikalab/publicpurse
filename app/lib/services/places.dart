@@ -74,17 +74,11 @@ class Places {
   }
 
   /// "San Antonio, TX" or ("San Antonio", "TX") -> (display name, lat, lon).
-  /// With no state: the place in [prefer] (the data's own state), else the only
-  /// place with that name; null when several states have one ("Franklin").
-  (String, double, double)? lookup(String city, [String state = '', String prefer = '']) {
+  /// Strict: a city without its state is never placed, even when only one state
+  /// has that name. The state is how the user says which one they mean.
+  (String, double, double)? lookup(String city, [String state = '']) {
     final (c, s) = _split(city, state);
-    if (s.isNotEmpty) return _byKey[_norm('$c|$s')];
-    if (prefer.isNotEmpty) {
-      final hit = _byKey[_norm('$c|${prefer.toUpperCase()}')];
-      if (hit != null) return hit;
-    }
-    final all = _byCity[_norm(c)];
-    return all != null && all.length == 1 ? _byKey[all.single] : null;
+    return s.isEmpty ? null : _byKey[_norm('$c|$s')];
   }
 
   /// How many states have a place with this name (0 when none).
@@ -110,10 +104,9 @@ class Places {
     return hits.take(max).map((e) => e.value.$1.replaceFirst('|', ', ')).toList();
   }
 
-  /// A place someone typed: "Dayton, OH", "dayton oh", "dayton ohio", or just
-  /// "dayton" (then [prefer]'s, else the only one with that name). A bare state
-  /// name isn't a place. Returns ("Dayton, OH", lat, lon).
-  (String, double, double)? resolve(String phrase, {String prefer = ''}) {
+  /// A place typed with its state: "Dayton, OH", "Dayton OH", "dayton ohio".
+  /// A city alone, or a state alone, isn't a place. Returns ("Dayton, OH", lat, lon).
+  (String, double, double)? resolve(String phrase) {
     final p = phrase.trim().replaceAll(RegExp(r'[.,;:!?]+$'), '');
     if (p.isEmpty) return null;
     (String, double, double)? done((String, double, double)? hit) => hit == null ? null : (hit.$1.replaceFirst('|', ', '), hit.$2, hit.$3);
@@ -129,8 +122,23 @@ class Places {
         if (hit != null) return done(hit);
       }
     }
-    if (stateCode(p) != null) return null;
-    return done(lookup(p, '', prefer));
+    return null;
+  }
+
+  /// What to tell someone whose typed city wasn't placed: it needs its state
+  /// (naming the one place, or how many states share the name), or it wasn't found.
+  String unplacedNote(String typed, {String prefer = ''}) {
+    final name = typed.split(',').first.trim();
+    final all = _byCity[_norm(name)] ?? const <String>[];
+    final hasState = typed.contains(',') || all.isEmpty;
+    if (hasState || all.isEmpty) {
+      return 'We couldn\'t find "${typed.trim()}". Check the spelling, or try a nearby city with its state, like "Dayton, OH".';
+    }
+    if (all.length == 1) {
+      return '"$name" needs its state: pick "${_byKey[all.single]!.$1.replaceFirst('|', ', ')}" from the list, or type it that way.';
+    }
+    final example = suggest(name, max: 1, prefer: prefer).firstOrNull ?? '$name, OH';
+    return '"$name" is in ${all.length} states. Pick yours from the list, or type it with the state, like "$example".';
   }
 }
 
