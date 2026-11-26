@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import math
 import re
+import unicodedata
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -30,6 +31,13 @@ _CONSOLIDATED = {"Nashville-Davidson": "Nashville", "Lexington-Fayette": "Lexing
                  "Urban Honolulu": "Honolulu"}
 
 
+def both_names(name: str) -> list[str]:
+    """'El Paso de Robles (Paso Robles)' -> ['El Paso de Robles', 'Paso Robles']: the Census puts the
+    name people use in parentheses, so both are kept."""
+    m = re.fullmatch(r"(.+?)\s*\((.+)\)", name)
+    return [m.group(1).strip(), m.group(2).strip()] if m else [name]
+
+
 def place_name(census_name: str) -> str:
     """'Indianapolis city (balance)' -> 'Indianapolis'; 'Athens-Clarke County unified government (balance)'
     -> 'Athens'; 'Lynchburg, Moore County metropolitan government' -> 'Lynchburg'. Real hyphenated
@@ -43,9 +51,17 @@ def place_name(census_name: str) -> str:
     return _CONSOLIDATED.get(name, name)
 
 
+def fold(s: str) -> str:
+    """'Cañon City' -> 'Canon City', "O'Fallon" -> 'OFallon': accents folded, apostrophes dropped
+    (the app's matching does the same, so either spelling finds the place)."""
+    s = unicodedata.normalize("NFKD", s or "")
+    s = "".join(c for c in s if not unicodedata.combining(c))
+    return re.sub(r"['\u2019\u2018\u02bb`]", "", s)
+
+
 def norm_city(name: str) -> str:
-    """Lowercase, no punctuation, 'Saint' and 'St.' alike, common prefixes for bases removed."""
-    t = (name or "").lower().strip()
+    """Lowercase, no punctuation, accents folded, 'Saint' and 'St.' alike, common prefixes for bases removed."""
+    t = fold(name).lower().strip()
     t = re.sub(r"\(.*?\)", " ", t)
     t = re.sub(r"[^a-z0-9 ]", " ", t)
     t = re.sub(r"\bst\b", "saint", t)
@@ -72,11 +88,12 @@ def load_places(path: str | Path, states: set[str] | None = None) -> dict[str, t
             if states and st not in states:
                 continue
             name = place_name(cols[ix["NAME"]])
-            k = key(name, st)
             land = float(cols[ix["ALAND"]] or 0)
             lat, lon = float(cols[ix["INTPTLAT"]]), float(cols[ix["INTPTLONG"]])
-            if k not in best or land > best[k][2]:
-                best[k] = (round(lat, 4), round(lon, 4), land)
+            for n in both_names(name):
+                k = key(n, st)
+                if k not in best or land > best[k][2]:
+                    best[k] = (round(lat, 4), round(lon, 4), land)
     return {k: (v[0], v[1]) for k, v in best.items()}
 
 
@@ -139,15 +156,18 @@ def write_places(gaz_place_path: str | Path, states: set[str], out: str | Path) 
             cols = [c.strip() for c in line.split("\t")]
             if len(cols) < len(header) or cols[ix["USPS"]] not in states:
                 continue
-            name = place_name(cols[ix["NAME"]])
-            k = f"{name}|{cols[ix['USPS']]}"
+            # One Unicode form (the Census file writes "ġ" as g + a combining dot).
+            name = unicodedata.normalize("NFC", place_name(cols[ix["NAME"]]))
             land = float(cols[ix["ALAND"]] or 0)
-            if k not in best or land > best[k][2]:
-                best[k] = (round(float(cols[ix["INTPTLAT"]]), 4), round(float(cols[ix["INTPTLONG"]]), 4), land)
+            for n in both_names(name):
+                k = f"{n}|{cols[ix['USPS']]}"
+                if k not in best or land > best[k][2]:
+                    best[k] = (round(float(cols[ix["INTPTLAT"]]), 4), round(float(cols[ix["INTPTLONG"]]), 4), land)
     # Bases and installations aren't Census places: add them at their nearest town
     # (place_aliases.json), so "Fort Cavazos, TX" or "near JBSA" can be placed too.
     raw = json.loads((HERE / "place_aliases.json").read_text()) if (HERE / "place_aliases.json").exists() else {}
     for alias, target in raw.items():
+        alias, target = unicodedata.normalize("NFC", alias), unicodedata.normalize("NFC", target)
         if not alias.startswith("_") and alias.split("|")[-1] in states and target in best and alias not in best:
             best[alias] = best[target]
     data = {k: [v[0], v[1]] for k, v in sorted(best.items())}

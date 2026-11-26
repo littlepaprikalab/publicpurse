@@ -476,3 +476,27 @@ def test_build_writes_the_paid_file_before_past_awards(tmp_path, monkeypatch):
     with pytest.raises(KeyboardInterrupt):
         pipeline.cmd_build(_build_args(tmp_path, csv, awards=True), ember_factory=lambda ledger: FakeEmber(ledger))
     assert json.loads((tmp_path / "notices.json").read_text())["notices"], "the Ember-built file is already saved"
+
+
+def test_city_table_keeps_both_census_names_and_one_unicode_form(tmp_path):
+    import unicodedata
+
+    from geo import both_names, norm_city, write_places
+
+    assert both_names("El Paso de Robles (Paso Robles)") == ["El Paso de Robles", "Paso Robles"]
+    assert norm_city("Cañon City") == norm_city("Canon City") and norm_city("O'Fallon") == "ofallon"
+    gaz = tmp_path / "gaz.txt"
+    decomposed = unicodedata.normalize("NFD", "Utqiaġvik")  # how the Census file writes it
+    gaz.write_text(
+        "USPS\tGEOID\tANSICODE\tNAME\tLSAD\tFUNCSTAT\tALAND\tAWATER\tALAND_SQMI\tAWATER_SQMI\tINTPTLAT\tINTPTLONG\n"
+        f"AK\t1\t1\t{decomposed} city\t25\tA\t100\t0\t1\t0\t71.2644\t-156.7537\n"
+        "CA\t2\t2\tEl Paso de Robles (Paso Robles) city\t25\tA\t100\t0\t1\t0\t35.6285\t-120.6504\n"
+        "ID\t3\t3\tBoise City city\t25\tA\t100\t0\t1\t0\t43.5993\t-116.2298\n",
+        encoding="utf-8",
+    )
+    out = tmp_path / "places.json"
+    write_places(gaz, {"AK", "CA", "ID"}, out)
+    d = json.loads(out.read_text())
+    assert d["Paso Robles|CA"] == d["El Paso de Robles|CA"]
+    assert d["Barrow|AK"] == d["Utqiaġvik|AK"], "the alias finds the Census name in either Unicode form"
+    assert d["Boise|ID"] == d["Boise City|ID"]
