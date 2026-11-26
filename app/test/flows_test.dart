@@ -230,4 +230,64 @@ void main() {
     expect(find.text('days to bid'), findsNothing, reason: 'not "0 days to bid" after the due date');
     expect(find.text('Seattle (office)'), findsOneWidget, reason: 'the office is not the place of work');
   });
+
+  group('Notice: what Ember marked', () {
+    Future<AppState> state(WidgetTester tester) async => (await tester.runAsync(() => makeState(fakeEmber(reply: (_, _) => {}))))!;
+
+    testWidgets('Pro: short passages in the notice\'s words, the catch first, jargon in plain words, the rest folded', (tester) async {
+      final sem = tester.ensureSemantics();
+      final s = await state(tester);
+      await tester.pumpWidget(host(s, NoticeScreen(notice: s.byId('demo-01')!)));
+      await settle(tester);
+      expect(find.text('What Ember marked'), findsOneWidget);
+      expect(find.text('Ember\'s markup'), findsNothing, reason: 'renamed: it read like a summary');
+      expect(find.text('in the notice\'s own words'), findsOneWidget);
+      final watch = tester.getTopLeft(find.text('WATCH OUT')).dy;
+      expect(watch, lessThan(tester.getTopLeft(find.text('SIZE')).dy), reason: 'hurdles before size');
+      // One screen-reader stop per passage: what it is, the notice's words, Ember's note, the plain words.
+      expect(
+          find.bySemanticsLabel(RegExp(r"^WATCH OUT\nA site visit will be held on December 3, 2026; attendance is mandatory\.\n"
+              r"Ember marked: “attendance is mandatory”\nEmber's note: This is the catch\.[\s\S]*\n"
+              r'Site visit, in plain words: a scheduled tour')),
+          findsOneWidget,
+          reason: 'the passage is the whole sentence, with what Ember marked');
+      expect(find.bySemanticsLabel(RegExp(r'^SIZE\nThe contractor shall provide')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('Award will be made')), findsNothing, reason: 'unmarked sentences stay folded');
+
+      await tester.tap(find.textContaining('Read the whole notice ('));
+      await settle(tester);
+      expect(find.bySemanticsLabel(RegExp(r'^The contractor shall provide[\s\S]*Award will be made to the lowest priced')), findsOneWidget);
+      expect(find.text('Hide the whole notice'), findsOneWidget);
+      sem.dispose();
+    });
+
+    testWidgets('Fun: the same passages as receipts', (tester) async {
+      final sem = tester.ensureSemantics();
+      final s = await state(tester);
+      await tester.pumpWidget(host(s, NoticeScreen(notice: s.byId('demo-01')!), skin: Skin.fun));
+      await settle(tester);
+      expect(find.text('Receipts from Ember'), findsOneWidget);
+      expect(find.text('Watch out'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'^Watch out\nA site visit[\s\S]*\nSite visit, in plain words')), findsOneWidget);
+      expect(find.textContaining('Read the whole notice ('), findsOneWidget);
+      sem.dispose();
+    });
+
+    testWidgets('nothing marked: a short notice is shown whole; a long one stays folded', (tester) async {
+      final sem = tester.ensureSemantics();
+      final s = await state(tester);
+      Notice bare(String text) => Notice.fromJson({'id': 'bare', 'title': 'Mowing', 'category': 'Grounds', 'description': text});
+      await tester.pumpWidget(host(s, NoticeScreen(notice: bare('Mow the lawn at the reserve center twice a month.'))));
+      await settle(tester);
+      expect(find.textContaining('Here it is in full'), findsOneWidget);
+      expect(find.bySemanticsLabel('Mow the lawn at the reserve center twice a month.'), findsOneWidget);
+      expect(find.textContaining('Read the whole notice'), findsNothing);
+
+      await tester.pumpWidget(host(s, NoticeScreen(notice: bare(List.filled(120, 'The government is under no obligation.').join(' ')))));
+      await settle(tester);
+      expect(find.textContaining('read it in full below'), findsOneWidget);
+      expect(find.text('Read the whole notice (720 words)'), findsOneWidget);
+      sem.dispose();
+    });
+  });
 }

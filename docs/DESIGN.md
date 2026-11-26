@@ -30,15 +30,32 @@ pointing at what matters.
 - At most one or two handwritten notes per screen, at 18px or larger, short ("This is the catch.").
 - Marks are drawn with a `CustomPainter`: a hand-drawn ellipse (two overlapping loops) for circles and
   a slightly wavy line for underlines. Paths are in `design/mocks` (search for `stroke="#B8321A"`).
-- Ember's markup on the Notice screen highlights spans the pipeline found and verified (`evidence[]`).
-  Margin notes come from the brief's risks or barriers.
+- "What Ember marked" on the Notice screen marks spans the pipeline found and verified (`evidence[]`).
+  The margin note ("This is the catch.") comes from the barriers and dates.
 
 ## Screen notes
 
 - **Explore (Pro):** the nameplate "Public Purse" is centered between a double rule. The section line
   "The Morning Bulletin" sits above it, and "Texas edition · date" below it.
 - **Notice (Pro):** a manila case-file tab with the notice number; numbered form fields with typed (mono)
-  values; Ember's markup of the description text; "Get bid brief · about 5¢".
+  values; "What Ember marked"; "Get bid brief · about 5¢".
+- **What Ember marked (Notice, both skins; supersedes the mocks' "Ember's markup" and "Receipts" cards).**
+  The mocks were drawn on a three-sentence demo notice. Real descriptions run to 1,000 words of capitals
+  and boilerplate, and showing a 1,100-character slice of them read as a wall of text, and as a summary.
+  So the section shows short passages, not the description:
+  - Heading "What Ember marked" (Pro) or "Receipts from Ember" (Fun), with "in the notice's own words".
+  - One passage per verified quote: its whole sentence, or a ~200-character window with "…" when the
+    sentence runs on (`services/excerpts.dart`). Quotes in one sentence share a passage. Order: hurdles,
+    clearance and site visit first, then size, value, questions due, place (code ranks, never Ember).
+  - A label per passage ("WATCH OUT" in amber, "SIZE", "PLACE"); Pro's pencil marks or Fun's lemon
+    highlight on the quote; the margin note once, under the first hurdle (Pro).
+  - "*Term*, in plain words: …" under a passage when the marked words use jargon, from the fixed list in
+    `services/glossary.dart` (definitions we wrote, not Ember's, never advice; one per term per screen;
+    if the marked words hold no term, at most one from the rest of the sentence). Set apart on the page
+    background with a book icon, never red.
+  - The whole description, with every mark, behind "Read the whole notice (N words)". When Ember marked
+    nothing, the screen says so; a notice under 600 characters is then shown whole.
+  - Each passage is one screen-reader stop (label, words, what Ember marked, note, plain words).
 - **Brief (Pro):** the memo letterhead "PUBLIC PURSE MEMO", TO / FROM / RE, Ember's handwritten initials,
   a rubber stamp in green ink (BID), MAYBE in amber, PASS in muted gray (not red).
 - **Settings:** the Look picker shows both skins. Tapping the other one switches the whole app.

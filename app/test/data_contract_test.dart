@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:public_purse/models/notice.dart';
+import 'package:public_purse/services/excerpts.dart';
 import 'package:public_purse/services/quote_check.dart';
 
 void main() {
@@ -27,6 +28,21 @@ void main() {
         for (final n in snap.notices) {
           for (final e in n.evidence) {
             expect(quoteFound(e.quote, n.description), isTrue, reason: '${n.id} ${e.field}: ${e.quote}');
+          }
+        }
+      });
+
+      test('"What Ember marked": every mark is on its quote, and passages stay short', () {
+        // Every 10th notice of the big file (the whole check takes ~11 s), all of the demo set.
+        final step = file.contains('sample') ? 1 : 10;
+        for (var i = 0; i < snap.notices.length; i += step) {
+          final n = snap.notices[i];
+          for (final e in noticeExcerpts(n.description, n.evidence)) {
+            expect(n.description.contains(e.text.replaceAll('…', '')), isTrue, reason: '${n.id}: the notice\'s own words');
+            expect(e.text.length, lessThanOrEqualTo(4 * kExcerptMax), reason: n.id);
+            for (final s in e.spans) {
+              expect(normalizeForMatch(e.text.substring(s.start, s.end)), normalizeForMatch(s.quote), reason: '${n.id} ${s.field}');
+            }
           }
         }
       });

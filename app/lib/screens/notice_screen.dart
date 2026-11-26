@@ -5,8 +5,9 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/notice.dart';
 import '../models/profile.dart';
 import '../services/brief_service.dart';
+import '../services/excerpts.dart';
+import '../services/glossary.dart';
 import '../services/insights.dart';
-import '../services/quote_check.dart';
 import '../state/app_scope.dart';
 import '../state/app_state.dart';
 import '../theme/skin.dart';
@@ -23,20 +24,12 @@ import 'brief_screen.dart';
 void showNotice(BuildContext context, Notice n) =>
     Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (_) => NoticeScreen(notice: n)));
 
-/// The marks Ember's markup draws on the description: verified evidence only.
-/// Barriers and clearance get circles ("the catch"); sizes and values get underlines.
-List<Mark> evidenceMarks(Notice n, String text) {
-  final marks = <Mark>[];
-  for (final e in n.evidence) {
-    final span = findSpan(e.quote, text);
-    if (span == null) continue;
-    final circle = e.field == 'barriers' || e.field == 'needs_clearance' || e.field == 'site_visit_date';
-    if (marks.any((m) => m.start < span.$2 && span.$1 < m.end)) continue;
-    marks.add(Mark(span.$1, span.$2, circle ? MarkKind.circle : MarkKind.underline));
-  }
-  marks.sort((a, b) => a.start.compareTo(b.start));
-  return marks;
-}
+/// How Ember marks a verified quote: hurdles, clearance and the site visit get
+/// circles ("the catch"); sizes, values, dates and places get underlines.
+Mark markFor(QuoteSpan s) => Mark(s.start, s.end, isCatchField(s.field) ? MarkKind.circle : MarkKind.underline);
+
+/// The marks Ember draws on the whole description: verified evidence only.
+List<Mark> evidenceMarks(Notice n, String text) => [for (final s in quoteSpans(text, n.evidence)) markFor(s)];
 
 /// Ember's margin note, from the barriers and dates the pipeline verified.
 String? catchNote(Notice n, DateTime today) {
@@ -392,115 +385,147 @@ class _NoticeScreenState extends State<NoticeScreen> {
     ];
   }
 
-  // ---------------------------------------------------------------- Ember's markup
+  // ---------------------------------------------------------------- What Ember marked
 
+  /// A notice this short is shown whole when Ember marked nothing in it.
+  static const _shortNotice = 600;
+
+  /// What Ember marked, as short passages in the notice's own words (hurdles
+  /// first), each with a plain-words note for its jargon. The whole notice is
+  /// folded away below; real notices run to thousands of words of boilerplate.
   List<Widget> _markup(Notice n, DateTime today) {
     final t = context.t;
+    // Each part is its own stop for a screen reader: the heading, each passage, the whole text.
+    final head = Semantics(
+      container: true,
+      header: true,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.end,
+        spacing: 12,
+        children: [
+          Text(t.isPro ? 'What Ember marked' : 'Receipts from Ember', style: t.display(t.isPro ? 22 : 24)),
+          Padding(padding: const EdgeInsets.only(bottom: 2), child: Text('in the notice\'s own words', style: t.body(14, color: t.muted))),
+        ],
+      ),
+    );
     if (n.description.isEmpty) {
       return [
-        Text(t.isPro ? 'Ember\'s markup' : 'Receipts from Ember', style: t.display(t.isPro ? 22 : 24)),
+        head,
         const SizedBox(height: 8),
         Text('This notice had no description to read. Open it on SAM.gov, or get a bid brief with a SAM.gov key.', style: t.body(15, color: t.muted)),
       ];
     }
-    if (t.isFun) {
-      // Shown as "in the notice's words" only if they really are (checked here, like Pro's markup).
-      final ev = [for (final e in n.evidence) if (quoteFound(e.quote, n.description)) e];
-      String label(String f) => switch (f) {
-            'scale' => 'Size, in the notice\'s words',
-            'barriers' => 'Watch out, in the notice\'s words',
-            'needs_clearance' => 'Clearance, in the notice\'s words',
-            'value' => 'Value, in the notice\'s words',
-            'site_visit_date' => 'Site visit, in the notice\'s words',
-            'questions_due' => 'Questions, in the notice\'s words',
-            _ => 'In the notice\'s words',
-          };
-      return [
-        Text('Receipts from Ember', style: t.display(24)),
-        const SizedBox(height: 12),
-        if (ev.isEmpty) Text('Ember didn\'t quote anything from this notice.', style: t.body(15, color: t.muted)),
-        for (final e in ev)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 14),
-            child: SkinCard(
-              semanticLabel: '${label(e.field)}: ${e.quote}. Found in the notice text.',
-              child: ExcludeSemantics(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(label(e.field), style: t.body(14, weight: FontWeight.w500, color: t.muted)),
-                  const SizedBox(height: 6),
-                  Text('“${e.quote}”', style: t.body(18, weight: FontWeight.w500).copyWith(backgroundColor: t.lemon)),
-                ]),
-              ),
+    final ex = noticeExcerpts(n.description, n.evidence);
+    final note = catchNote(n, today);
+    final noteAt = note == null || t.isFun ? -1 : ex.indexWhere((e) => e.hasCatch);
+    final showWhole = ex.isEmpty && n.description.length <= _shortNotice;
+    return [
+      head,
+      const SizedBox(height: 12),
+      if (ex.isEmpty)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Semantics(
+            container: true,
+            child: Text(
+              showWhole
+                  ? 'Ember didn\'t mark anything in this notice. Here it is in full.'
+                  : 'Ember didn\'t mark anything in this notice. Ask Ember about it, get a bid brief, or read it in full below.',
+              style: t.body(15, color: t.muted),
             ),
           ),
-        if (n.unverified.isNotEmpty) AmberNote('Check this: Ember\'s reading of ${n.unverified.join(', ').replaceAll('_', ' ')} couldn\'t be matched to the notice text.'),
-        const SizedBox(height: 6),
-        _fullText(n, const []),
-      ];
-    }
-    final marks = evidenceMarks(n, n.description);
-    final note = catchNote(n, today);
-    return [
-      Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-        Expanded(child: Text('Ember\'s markup', style: t.display(22))),
-        Text('from the notice text', style: t.body(14, color: t.muted)),
-      ]),
-      const SizedBox(height: 12),
-      _fullText(n, marks),
+        )
+      else if (t.isPro)
+        SkinCard(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final (i, e) in ex.indexed) ...[
+              if (i > 0) Container(height: 1, color: t.line),
+              Padding(padding: const EdgeInsets.symmetric(vertical: 14), child: _excerpt(e, i == noteAt ? note : null)),
+            ],
+          ]),
+        )
+      else
+        for (final e in ex) Padding(padding: const EdgeInsets.only(bottom: 14), child: SkinCard(child: _excerpt(e, null))),
+      if (n.unverified.isNotEmpty) ...[
+        const SizedBox(height: 10),
+        AmberNote('Check this: Ember\'s reading of ${n.unverified.join(', ').replaceAll('_', ' ')} couldn\'t be matched to the notice text, so it isn\'t marked.'),
+      ],
+      const SizedBox(height: 6),
+      _fullText(n, showWhole),
+    ];
+  }
+
+  /// One passage: what it is ("Watch out"), the notice's words with Ember's
+  /// marks, Ember's margin note (once, Pro), and the plain-words notes.
+  Widget _excerpt(Excerpt e, String? note) {
+    final t = context.t;
+    final labelColor = e.hasCatch ? t.warn : t.muted;
+    return Semantics(
+      container: true,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(
+        t.isPro ? e.label.toUpperCase() : e.label,
+        style: t.isPro ? t.label(size: 11, color: labelColor) : t.body(14, weight: FontWeight.w700, color: labelColor),
+      ),
+      const SizedBox(height: 6),
+      MarkedText(
+        text: e.text,
+        style: t.isPro ? t.display(17, weight: FontWeight.w400, height: 1.55, color: t.ink) : t.body(17, weight: FontWeight.w500, height: 1.45),
+        marks: [for (final s in e.spans) markFor(s)],
+        semanticsNote: 'Ember marked: ${e.spans.map((s) => '“${s.quote}”').join('; ')}',
+      ),
       if (note != null)
         Padding(
-          padding: const EdgeInsets.only(top: 6, left: 40),
+          padding: const EdgeInsets.only(top: 2, left: 24),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const PencilArrow(size: Size(30, 26)),
             const SizedBox(width: 10),
             Expanded(child: HandNote(note, size: 22, angle: -2)),
           ]),
         ),
-      if (n.unverified.isNotEmpty) ...[
-        const SizedBox(height: 10),
-        AmberNote('Check this: Ember\'s reading of ${n.unverified.join(', ').replaceAll('_', ' ')} couldn\'t be matched to the notice text, so it isn\'t marked.'),
-      ],
-    ];
-  }
-
-  /// The description, starting near the first mark; the whole text on request.
-  Widget _fullText(Notice n, List<Mark> marks) {
-    final t = context.t;
-    final text = n.description;
-    const window = 1100;
-    var start = 0;
-    var shown = text;
-    var ms = marks;
-    if (!_expanded && text.length > window + 200) {
-      if (marks.isNotEmpty && marks.first.start > 400) {
-        final sentence = text.lastIndexOf(RegExp(r'[.;:]\s'), marks.first.start - 1);
-        start = sentence < 0 ? 0 : sentence + 2;
-      }
-      final end = math.min(text.length, start + window);
-      shown = '${start > 0 ? '…' : ''}${text.substring(start, end).trim()}${end < text.length ? '…' : ''}';
-      final shift = start > 0 ? 1 - start : 0;
-      ms = [for (final m in marks) if (m.start >= start && m.end <= end) Mark(m.start + shift, m.end + shift, m.kind)];
-    }
-    final marked = n.evidence.map((e) => '“${e.quote}”').join('; ');
-    return SkinCard(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        MarkedText(
-          text: shown,
-          style: t.isPro ? t.display(17, weight: FontWeight.w400, height: 1.62, color: t.ink) : t.body(16, height: 1.55),
-          marks: ms,
-          semanticsNote: marked.isEmpty ? '' : 'Ember marked: $marked',
-        ),
-        if (text.length > window + 200)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              onPressed: () => setState(() => _expanded = !_expanded),
-              child: Text(_expanded ? 'Show less' : 'Read the whole notice (${commas(text.length ~/ 6)} words)', style: t.body(14, weight: FontWeight.w600, color: t.isPro ? t.primary : t.ink)),
-            ),
-          ),
+      for (final g in e.glosses) Padding(padding: const EdgeInsets.only(top: 10), child: _GlossNote(g)),
       ]),
     );
+  }
+
+  /// The whole notice with every mark, folded away unless it's short and unmarked.
+  Widget _fullText(Notice n, bool alwaysOpen) {
+    final t = context.t;
+    final text = n.description;
+    final open = _expanded || alwaysOpen;
+    final words = RegExp(r'\S+').allMatches(text).length;
+    final spans = quoteSpans(text, n.evidence);
+    final color = t.isPro ? t.primary : t.ink;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (!alwaysOpen)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => setState(() => _expanded = !_expanded),
+            style: TextButton.styleFrom(minimumSize: const Size(kTap, kTap), foregroundColor: color, padding: const EdgeInsets.symmetric(horizontal: 4)),
+            icon: Icon(open ? Icons.expand_less : Icons.expand_more, size: 20),
+            label: Text(
+              open ? 'Hide the whole notice' : 'Read the whole notice (${commas(words)} ${words == 1 ? 'word' : 'words'})',
+              style: t.body(14, weight: FontWeight.w600, color: color),
+            ),
+          ),
+        ),
+      if (open)
+        Semantics(
+          container: true,
+          child: SkinCard(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+            child: MarkedText(
+              text: text,
+              style: t.isPro ? t.display(17, weight: FontWeight.w400, height: 1.62, color: t.ink) : t.body(16, height: 1.55),
+              marks: [for (final s in spans) markFor(s)],
+              semanticsNote: spans.isEmpty ? '' : 'Ember marked: ${spans.map((s) => '“${s.quote}”').join('; ')}',
+            ),
+          ),
+        ),
+    ]);
   }
 
   // ---------------------------------------------------------------- more details
@@ -597,6 +622,36 @@ String setAsideShort(String s) {
   if (l.contains('small business')) return 'Small business set-aside';
   if (l.contains('no set aside') || l.contains('no set-aside')) return 'Open to all';
   return s;
+}
+
+/// A fixed glossary definition under a passage. Ours, not Ember's, so it's
+/// set apart from the notice's words and carries no pencil.
+class _GlossNote extends StatelessWidget {
+  const _GlossNote(this.gloss);
+  final Gloss gloss;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 8, 12, 9),
+      decoration: BoxDecoration(color: t.bg, borderRadius: BorderRadius.circular(t.isPro ? 6 : 14)),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(padding: const EdgeInsets.only(top: 2), child: Icon(Icons.menu_book_outlined, size: 16, color: t.muted)),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text.rich(
+            TextSpan(style: t.body(14, color: t.ink), children: [
+              TextSpan(text: gloss.term, style: const TextStyle(fontWeight: FontWeight.w700)),
+              TextSpan(text: ', in plain words: ', style: TextStyle(color: t.muted)),
+              TextSpan(text: gloss.meaning),
+            ]),
+            semanticsLabel: '${gloss.term}, in plain words: ${gloss.meaning}',
+          ),
+        ),
+      ]),
+    );
+  }
 }
 
 class _PencilCheck extends StatelessWidget {
