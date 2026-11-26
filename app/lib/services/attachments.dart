@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../models/notice.dart';
+import 'ember_client.dart' show EmberCancel;
 import 'quote_check.dart';
 import 'sam_client.dart';
 
@@ -8,7 +9,7 @@ import 'sam_client.dart';
 /// attachments, and notes on anything it couldn't read. Brief and Ask share
 /// one of these per notice, so the files are downloaded once.
 class AttachmentBundle {
-  const AttachmentBundle({required this.text, this.pdfs = const [], this.textFiles = const [], this.notes = const [], this.reached = true});
+  AttachmentBundle({required this.text, this.pdfs = const [], this.textFiles = const [], this.notes = const [], this.reached = true});
 
   /// False when no route reached SAM.gov (worth trying again later).
   final bool reached;
@@ -28,26 +29,52 @@ class AttachmentBundle {
   List<String> get names => [for (final f in [...pdfs, ...textFiles]) f.name];
 
   /// The text quotes are checked against: the description plus text attachments.
-  String get sourceText {
+  /// Built once (decoding several MB of text per question adds up).
+  late final String sourceText = () {
     final b = StringBuffer(text);
     for (final f in textFiles) {
       b.write('\n\n--- ${f.name} ---\n${stripHtml(utf8.decode(f.bytes, allowMalformed: true))}');
     }
     return b.toString();
-  }
+  }();
 
   /// PDFs as chat content parts (OpenAI-style file parts; verified with the API).
-  List<Map<String, dynamic>> get pdfParts => [
-        for (final f in pdfs)
+  /// Encoded once and reused: base64 of 20 MB is ~27 MB.
+  late final List<Map<String, dynamic>> pdfParts = _parts(pdfs);
+
+  /// Rough input tokens for the PDFs (a 3.4 MB solicitation PDF measured ~55,000).
+  int get pdfTokens => pdfBytes ~/ 62;
+
+  /// Ask sends its files with every question, so it takes PDFs (newest first) up
+  /// to [kAskPdfBytes]; the brief, sent once, reads them all.
+  static const kAskPdfBytes = 6 * 1024 * 1024;
+  late final List<SamAttachment> askPdfs = () {
+    final out = <SamAttachment>[];
+    var total = 0;
+    for (final f in pdfs) {
+      if (total + f.bytes.length > kAskPdfBytes) continue;
+      total += f.bytes.length;
+      out.add(f);
+    }
+    return out;
+  }();
+  late final List<Map<String, dynamic>> askPdfParts = _parts(askPdfs);
+  int get askPdfTokens => askPdfs.fold(0, (a, f) => a + f.bytes.length) ~/ 62;
+  List<String> get notSentToAsk => [for (final f in pdfs) if (!askPdfs.contains(f)) f.name];
+
+  static List<Map<String, dynamic>> _parts(List<SamAttachment> files) => [
+        for (final f in files)
           {
             'type': 'file',
             'file': {'filename': f.name, 'file_data': 'data:application/pdf;base64,${base64Encode(f.bytes)}'},
           },
       ];
-
-  /// Rough input tokens for the PDFs (a 3.4 MB solicitation PDF measured ~55,000).
-  int get pdfTokens => pdfBytes ~/ 62;
 }
+
+/// Waits for [f] unless [cancel] comes first (then null). The download keeps going
+/// in the background and stays cached, so the next try doesn't start over.
+Future<AttachmentBundle?> untilCanceled(Future<AttachmentBundle> f, EmberCancel cancel) =>
+    Future.any<AttachmentBundle?>([f, cancel.whenCanceled.then((_) => null)]);
 
 /// Gets a notice's attachments: SAM.gov's public listing first (no key, and it
 /// doesn't use the key's small daily quota), then the official API with the
@@ -65,11 +92,13 @@ Future<AttachmentBundle> fetchAttachments(Notice n, {SamPublic? pub, SamClient? 
         if (listed.isEmpty) {
           notes.add('SAM.gov lists no public attachments for this notice, so the description was read.');
         } else {
-          progress?.call('Downloading ${listed.length > 4 ? 'the first 4 of ${listed.length}' : '${listed.length}'} attachment${listed.length == 1 ? '' : 's'} from SAM.gov');
+          final readable = listed.where((a) => a.readable).length;
+          progress?.call(readable > 4 ? 'Downloading the 4 newest of $readable attachments from SAM.gov' : 'Downloading $readable attachment${readable == 1 ? '' : 's'} from SAM.gov');
           final got = await pub.download(listed);
           files = got.files;
           if (got.tooBig > 0) notes.add('Skipped ${got.tooBig} attachment${got.tooBig == 1 ? '' : 's'} too large for the phone (over 8 MB, or 20 MB in all).');
-          if (got.beyondLimit > 0) notes.add('Read the first 4 attachments; ${got.beyondLimit} more are on SAM.gov.');
+          if (got.beyondLimit > 0) notes.add('Read the 4 newest attachments; ${got.beyondLimit} older ones are on SAM.gov.');
+          if (got.unreadable > 0) notes.add('Skipped ${got.unreadable} attachment${got.unreadable == 1 ? '' : 's'} the phone can\'t read, such as Word or Excel files.');
           if (got.failed > 0) notes.add('${got.failed} attachment${got.failed == 1 ? '' : 's'} wouldn\'t download.');
         }
         done = true;

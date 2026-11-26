@@ -36,6 +36,27 @@ double estimateBriefUsd(Notice n, {int attachmentTokens = 0}) {
   return input * kPriceInput + output * kPriceOutput;
 }
 
+/// The most attachments can add: 20 MB of PDFs (the download cap) at ~62 bytes a token.
+const kMaxAttachmentTokens = 20 * 1024 * 1024 ~/ 62;
+
+/// The brief's price as the button shows it. Once the files are known (or can't be
+/// fetched: demo, web), an estimate; before that, the most it could cost, since a
+/// notice's PDFs can be most of the price.
+String briefPriceLabel(Notice n, {int? knownTokens, bool canFetch = false, bool short = false}) {
+  if (knownTokens != null || !canFetch || n.demo) {
+    final usd = estimateBriefUsd(n, attachmentTokens: knownTokens ?? 0);
+    return short ? _centsShort(usd) : (usd * 100 < 1 ? 'under 1¢' : 'about ${(usd * 100).round()}¢');
+  }
+  final most = estimateBriefUsd(n, attachmentTokens: kMaxAttachmentTokens);
+  return 'up to ${_centsShort(most)}';
+}
+
+String _centsShort(double usd) {
+  final c = usd * 100;
+  if (c > 0 && c < 1) return 'under 1¢';
+  return usd >= 1 ? '\$${usd.toStringAsFixed(2)}' : '${c.round()}¢';
+}
+
 class BriefService {
   const BriefService({this.ember, this.sam, this.samPublic});
 

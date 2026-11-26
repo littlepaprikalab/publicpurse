@@ -125,6 +125,7 @@ class AppState extends ChangeNotifier {
         } catch (_) {
           places = Places.empty;
         }
+        notifyListeners(); // screens that suggest or place cities can now
       }();
   Future<void>? _placesLoading;
 

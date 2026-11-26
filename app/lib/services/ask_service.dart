@@ -63,13 +63,18 @@ String _md(DateTime d) => '${const ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'J
 /// With [attachments], the text includes plain-text files and names the PDFs
 /// that follow as file parts.
 String askContext(Notice n, String profile, [AttachmentBundle? attachments]) {
-  final text = attachments?.sourceText ?? n.description;
-  final pdfs = attachments?.pdfs ?? const [];
+  final text = _clip(attachments?.sourceText ?? n.description, 60000);
+  final pdfs = attachments?.askPdfs ?? const [];
+  final notSent = attachments?.notSentToAsk ?? const [];
   return 'Business profile:\n$profile\n\n'
       'Notice fields:\n${jsonEncode(n.toPromptJson())}\n\n'
       'Notice text (description):\n${text.isEmpty ? '(no description saved)' : text}'
-      '${pdfs.isEmpty ? '' : '\n\nAttached files: ${pdfs.map((f) => f.name).join(', ')}. For quotes from a file, use its name as the source.'}';
+      '${pdfs.isEmpty ? '' : '\n\nAttached files: ${pdfs.map((f) => f.name).join(', ')}. For quotes from a file, use its name as the source.'}'
+      '${notSent.isEmpty ? '' : '\n\nNot attached here (too large to send with each question): ${notSent.join(', ')}.'}';
 }
+
+/// The same cut as the brief's, so a huge text attachment can't blow up every question.
+String _clip(String s, int max) => s.length > max ? '${s.substring(0, max)}\n[cut off]' : s;
 
 /// The notice's own SAM.gov form fields, which quotes may also come from.
 /// Only fields from SAM.gov itself; never Ember's own readings (summary, scale).
@@ -144,7 +149,7 @@ class AskService {
   /// question about this notice shares one cached prefix.
   Future<AskTurn> ask(Notice n, String question, {required String profile, DateTime? now, EmberCancel? cancel, AttachmentBundle? attachments}) async {
     final context = askContext(n, profile, attachments);
-    final pdfs = attachments?.pdfs ?? const [];
+    final pdfs = attachments?.askPdfs ?? const [];
     Future<EmberResult> call(Object user, {Duration timeout = const Duration(seconds: 90)}) => ember.json(
           system: kAskSystem,
           user: user,
@@ -162,7 +167,7 @@ class AskService {
       try {
         r = await call([
           {'type': 'text', 'text': context},
-          ...attachments!.pdfParts,
+          ...attachments!.askPdfParts,
           {'type': 'text', 'text': 'Question: $question'},
         ], timeout: const Duration(seconds: 150));
         sentPdfs = true;
@@ -187,7 +192,7 @@ class AskService {
   /// A rough cost for the next question: the whole context the first time,
   /// mostly cached after that.
   static double estimateUsd(Notice n, AttachmentBundle? a, {required bool first}) {
-    final input = 900 + (a?.sourceText ?? n.description).length ~/ 4 + (a?.pdfTokens ?? 0);
+    final input = 900 + _clip(a?.sourceText ?? n.description, 60000).length ~/ 4 + (a?.askPdfTokens ?? 0);
     // After the first question only the new question is uncached; the rest is read from the cache.
     return (first ? input * kPriceInput : 150 * kPriceInput + input * kPriceCachedInput) + 900 * kPriceOutput;
   }

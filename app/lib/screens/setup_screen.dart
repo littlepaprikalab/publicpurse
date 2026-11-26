@@ -74,8 +74,11 @@ class _SetupScreenState extends State<SetupScreen> {
       });
 
   /// Looks the typed city up offline. Unknown cities keep the text but no map position.
-  void _resolveCity() {
+  Future<void> _resolveCity() async {
     final app = AppScope.read(context);
+    // The city table loads in the background at launch; wait for it rather than miss the city.
+    await app.placesReady;
+    if (!mounted) return;
     final places = app.places;
     final text = _city.text.trim();
     if (text.isEmpty) {
@@ -92,7 +95,7 @@ class _SetupScreenState extends State<SetupScreen> {
         _p = _p.copyWith(city: parts.first.trim(), state: parts.length > 1 ? parts[1].trim().toUpperCase() : '', clearPlace: true);
         final states = parts.length > 1 ? 0 : places.statesNamed(text);
         _cityNote = places.isEmpty
-            ? null
+            ? 'The city list didn\'t load, so distances won\'t show. Restart the app to try again.'
             : states > 1
                 ? '"${parts.first.trim()}" is in $states states. Add yours, like "${parts.first.trim()}, OH", so distances are right.'
                 : 'We couldn\'t place "$text" on the map, so distances won\'t show. Check the spelling, or try a nearby city with its state, like "Dayton, OH".';

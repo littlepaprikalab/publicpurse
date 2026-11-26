@@ -141,4 +141,18 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('typing over a picked city can\'t apply the old one', (tester) async {
+    await _open(tester, {'screen': 'search', 'q': 'cleaning', 'skin': 'pro', 'data': 'demo'});
+    await tester.tap(find.bySemanticsLabel('Where: Any distance from San Antonio, TX. Change'));
+    await settle(tester);
+    final field = find.byWidgetPredicate((w) => w is TextField && w.decoration?.hintText == 'City, ST').last;
+    await tester.enterText(field, 'Dayton, OH'); // typed, not submitted or picked
+    await settle(tester);
+    expect(find.text('Use "Dayton, OH"'), findsOneWidget, reason: 'the button offers the typed city, not the old one');
+    await tester.tap(find.text('Use "Dayton, OH"'));
+    await settle(tester);
+    expect(find.bySemanticsLabel('Where: Any distance from Dayton, OH. Change'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

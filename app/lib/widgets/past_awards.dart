@@ -24,12 +24,17 @@ String moneyShort(double v) {
 String niceName(String s) {
   const upper = {'LLC', 'INC', 'LLP', 'LP', 'PC', 'PLLC', 'JV', 'USA', 'II', 'III', 'IV', 'DBA'};
   if (s != s.toUpperCase()) return s;
-  return s.split(' ').map((w) {
-    final bare = w.replaceAll(RegExp(r'[^A-Z0-9]'), '');
-    if (w.isEmpty || upper.contains(bare)) return w;
-    if (bare == 'AND' || bare == 'OF' || bare == 'THE') return w.toLowerCase();
-    return w[0] + w.substring(1).toLowerCase();
-  }).join(' ');
+  final words = s.split(' ');
+  return [
+    for (final (i, w) in words.indexed)
+      () {
+        final bare = w.replaceAll(RegExp(r'[^A-Z0-9]'), '');
+        if (w.isEmpty || upper.contains(bare)) return w;
+        // "and", "of", "the" stay small inside a name, never as its first word.
+        if (i > 0 && (bare == 'AND' || bare == 'OF' || bare == 'THE')) return w.toLowerCase();
+        return w[0] + w.substring(1).toLowerCase();
+      }(),
+  ].join(' ');
 }
 
 /// One award's numbers in plain words.
@@ -131,12 +136,18 @@ class PastAwardsSection extends StatelessWidget {
       const SizedBox(height: 10),
       if (inc != null) ...[
         AmberNote(
-          'Similar work running nearby: ${niceName(inc.who)} has a contract'
-          '${inc.agency.isEmpty ? '' : ' with ${niceName(inc.agency)}'}'
-          '${inc.miles == null ? '' : ', ${inc.miles} mi from here'}, through ${dateShort(inc.end)}, ${inc.end?.year ?? ''}'
-          '${inc.what.isEmpty ? '.' : ': "${inc.what.toLowerCase()}".'}'
-          '${inc.perYear != null ? ' About ${moneyShort(inc.perYear!)} a year.' : ''}'
-          ' If this notice replaces it, they may bid again.',
+          inc.end != null && today != null && inc.end!.isBefore(today!)
+              ? 'Similar work nearby ended ${dateShort(inc.end)}, ${inc.end!.year}: ${niceName(inc.who)} had a contract'
+                  '${inc.agency.isEmpty ? '' : ' with ${niceName(inc.agency)}'}${inc.miles == null ? '' : ', ${inc.miles} mi from here'}'
+                  '${inc.what.isEmpty ? '.' : ': "${inc.what.toLowerCase()}".'}'
+                  '${inc.perYear != null ? ' About ${moneyShort(inc.perYear!)} a year.' : ''}'
+                  ' This notice may be its replacement.'
+              : 'Similar work running nearby: ${niceName(inc.who)} has a contract'
+                  '${inc.agency.isEmpty ? '' : ' with ${niceName(inc.agency)}'}'
+                  '${inc.miles == null ? '' : ', ${inc.miles} mi from here'}, through ${dateShort(inc.end)}, ${inc.end?.year ?? ''}'
+                  '${inc.what.isEmpty ? '.' : ': "${inc.what.toLowerCase()}".'}'
+                  '${inc.perYear != null ? ' About ${moneyShort(inc.perYear!)} a year.' : ''}'
+                  ' If this notice replaces it, they may bid again.',
           icon: Icons.history,
           action: inc.url.isEmpty ? null : 'See it',
           onAction: inc.url.isEmpty ? null : () => _open(context, inc.url),

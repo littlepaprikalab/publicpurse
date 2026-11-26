@@ -44,10 +44,14 @@ class KeywordParser {
     // A place the table couldn't pin down ("near kansas city": KS or MO) is still
     // a place, not a state; "near texas" is a state.
     String? typed;
+    var nearMe = false;
     if (hit == null) {
       final m = _near.firstMatch(' ${text.toLowerCase()} ');
       final words = m?.group(1)?.trim() ?? '';
-      if (words.isNotEmpty && stateCode(words) == null) {
+      if (kNearMe.contains(words)) {
+        nearMe = true;
+        rest = rest.replaceFirst(RegExp('near ${RegExp.escape(words)}', caseSensitive: false), ' ');
+      } else if (words.isNotEmpty && stateCode(words) == null) {
         typed = words;
         rest = rest.replaceFirst(RegExp(RegExp.escape(words), caseSensitive: false), ' ');
       }
@@ -93,6 +97,7 @@ class KeywordParser {
       near: (near == null || near.isEmpty) ? null : near,
       nearLat: hit?.lat,
       nearLon: hit?.lon,
+      nearMe: nearMe,
     );
   }
 }

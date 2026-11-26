@@ -88,6 +88,7 @@ void main() {
     expect([moneyShort(850), moneyShort(95400), moneyShort(1250000), moneyShort(12500000)], [r'$850', r'$95K', r'$1.3M', r'$13M']);
     expect(niceName('BUCKEYE CLEANING AND SUPPLY LLC'), 'Buckeye Cleaning and Supply LLC');
     expect(niceName('Already Mixed Case Inc'), 'Already Mixed Case Inc');
+    expect(niceName('THE NATIONAL REGISTRY OF EMERGENCY MEDICAL TECHNICIANS INC'), 'The National Registry of Emergency Medical Technicians INC');
   });
 
   for (final skin in Skin.values) {

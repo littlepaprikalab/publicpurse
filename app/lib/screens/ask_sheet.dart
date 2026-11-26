@@ -3,6 +3,7 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import '../models/ask.dart';
 import '../models/notice.dart';
 import '../services/ask_service.dart';
+import '../services/attachments.dart';
 import '../services/ember_client.dart';
 import '../state/app_scope.dart';
 import '../state/app_state.dart';
@@ -125,13 +126,13 @@ class _AskSheetState extends State<AskSheet> {
     _scrollToEnd();
     try {
       // The same files the brief uses: downloaded once per notice per session.
-      final attachments = await s.attachmentsFor(n, progress: (p) {
+      final attachments = await untilCanceled(s.attachmentsFor(n, progress: (p) {
         if (mounted) setState(() => _pendingNote = p);
-      });
-      if (cancel.isCanceled || !mounted) return;
+      }), cancel);
+      if (attachments == null || cancel.isCanceled || !mounted) return;
       final first = !_turns.any((x) => !x.saved);
       final cost = aboutCents(AskService.estimateUsd(n, attachments, first: first));
-      final files = attachments.pdfs.length;
+      final files = attachments.askPdfs.length;
       setState(() => _pendingNote = files == 0
           ? 'Ember is reading the notice · $cost'
           : 'Ember is reading the notice and $files attachment${files == 1 ? '' : 's'} · $cost');
@@ -586,7 +587,7 @@ class _AskSheetState extends State<AskSheet> {
     final a = s.attachmentsKnown(n.id);
     final first = !_turns.any((x) => !x.saved);
     final where = t.isPro ? 'Answers come only from this notice' : 'Only from this notice';
-    if (a == null || a.pdfs.isEmpty) return '$where · about 0.1¢ a question';
+    if (a == null || a.askPdfs.isEmpty) return '$where · about 0.1¢ a question';
     final cost = aboutCents(AskService.estimateUsd(n, a, first: first));
     return '$where and its attachments · $cost${first ? ' the first time, less after' : ' a question'}';
   }

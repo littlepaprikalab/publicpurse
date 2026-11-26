@@ -119,13 +119,25 @@ class SamClient {
 
 /// An attachment as SAM.gov's public listing describes it (before downloading).
 class PublicAttachment {
-  const PublicAttachment({required this.name, required this.resourceId, required this.size, this.order = 0});
+  const PublicAttachment({required this.name, required this.resourceId, required this.size, this.order = 0, this.mime = ''});
   final String name;
   final String resourceId;
 
   /// Bytes, as listed; lets the app skip big files without downloading them.
   final int size;
+
+  /// SAM.gov's attachmentOrder: higher is newer (an amendment's files come last).
   final int order;
+  final String mime;
+
+  /// What Ember and the phone can read: PDFs and plain text or HTML. Word and
+  /// Excel files aren't downloaded, so they don't use up the 4 slots.
+  bool get readable {
+    // SAM.gov's "mimeType" is extension-style (".pdf"); the file name's extension wins when it has one.
+    final n = name.toLowerCase(), m = mime.toLowerCase();
+    final ext = RegExp(r'\.([a-z0-9]+)$').firstMatch(n)?.group(1) ?? RegExp(r'([a-z0-9]+)$').firstMatch(m.split('/').last)?.group(1) ?? '';
+    return const {'pdf', 'txt', 'htm', 'html', 'plain'}.contains(ext) || (ext.isEmpty && m.isEmpty);
+  }
 }
 
 class SamPublicException implements Exception {
@@ -137,11 +149,14 @@ class SamPublicException implements Exception {
 
 /// What a public download produced, and what it left out.
 class PublicDownload {
-  const PublicDownload(this.files, {this.tooBig = 0, this.beyondLimit = 0, this.failed = 0});
+  const PublicDownload(this.files, {this.tooBig = 0, this.beyondLimit = 0, this.failed = 0, this.unreadable = 0});
   final List<SamAttachment> files;
   final int tooBig;
   final int beyondLimit;
   final int failed;
+
+  /// Word, Excel and other files the phone can't read (not downloaded).
+  final int unreadable;
 }
 
 /// SAM.gov's own website endpoints for public notices: they list and download
@@ -156,7 +171,7 @@ class SamPublic {
 
   static const base = 'https://sam.gov/api/prod/opps/v3/opportunities';
 
-  /// The notice's public, downloadable files, in SAM.gov's order.
+  /// The notice's public, downloadable files, newest first.
   Future<List<PublicAttachment>> list(String noticeId) async {
     final r = await _http.get(Uri.parse('$base/${Uri.encodeComponent(noticeId)}/resources')).timeout(const Duration(seconds: 20));
     if (r.statusCode != 200) throw SamPublicException('the attachment listing returned ${r.statusCode}');
@@ -185,14 +200,16 @@ class SamPublic {
           resourceId: s('resourceId'),
           size: a['size'] is num ? (a['size'] as num).toInt() : 0,
           order: a['attachmentOrder'] is num ? (a['attachmentOrder'] as num).toInt() : 0,
+          mime: s('mimeType'),
         ));
       }
     }
-    out.sort((a, b) => a.order.compareTo(b.order));
+    // Newest first: amendments change the rules, so they're read before older files.
+    out.sort((a, b) => b.order.compareTo(a.order));
     return out;
   }
 
-  /// Downloads up to [maxFiles], skipping any listed bigger than [maxBytes]
+  /// Downloads up to [maxFiles] readable files (newest first), skipping any listed bigger than [maxBytes]
   /// before downloading, and stopping at [maxTotal] bytes in all.
   Future<PublicDownload> download(
     List<PublicAttachment> listed, {
@@ -201,10 +218,12 @@ class SamPublic {
     int maxTotal = 20 * 1024 * 1024,
   }) async {
     final files = <SamAttachment>[];
-    var tooBig = 0, failed = 0, total = 0;
+    var tooBig = 0, failed = 0, total = 0, unreadable = 0;
     final small = <PublicAttachment>[];
     for (final a in listed) {
-      if (a.size > maxBytes) {
+      if (!a.readable) {
+        unreadable++;
+      } else if (a.size > maxBytes) {
         tooBig++;
       } else {
         small.add(a);
@@ -227,6 +246,6 @@ class SamPublic {
         failed++;
       }
     }
-    return PublicDownload(files, tooBig: tooBig, beyondLimit: small.length > maxFiles ? small.length - maxFiles : 0, failed: failed);
+    return PublicDownload(files, tooBig: tooBig, beyondLimit: small.length > maxFiles ? small.length - maxFiles : 0, failed: failed, unreadable: unreadable);
   }
 }

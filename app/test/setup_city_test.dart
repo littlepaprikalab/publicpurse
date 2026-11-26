@@ -31,17 +31,23 @@ void main() {
 
     await tester.enterText(city, 'Springfield');
     await tester.testTextInput.receiveAction(TextInputAction.done);
+    // Setup waits for the city table, which loaded in real time (runAsync).
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.textContaining('"Springfield" is in 22 states'), findsOneWidget);
 
     await tester.enterText(city, 'dayton, oh');
     await tester.testTextInput.receiveAction(TextInputAction.done);
+    // Setup waits for the city table, which loaded in real time (runAsync).
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.textContaining('is in'), findsNothing);
     expect(find.text('Dayton, OH'), findsOneWidget, reason: 'the field shows the place it found');
 
     await tester.enterText(city, 'San Antonio');
     await tester.testTextInput.receiveAction(TextInputAction.done);
+    // Setup waits for the city table, which loaded in real time (runAsync).
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('San Antonio, TX'), findsOneWidget, reason: 'the Texas data prefers Texas');
     expect(tester.takeException(), isNull);

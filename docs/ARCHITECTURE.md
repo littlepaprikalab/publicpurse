@@ -24,9 +24,13 @@ Flutter app (no server)
   - computes every view from notices.json: counts, shelves, sweet spot, distances, week bins, tile map
   - Ember on user actions only: search → filters, Get bid brief, Ask Ember, officer question
   - attachments at brief or ask time: up to 4 public files from SAM.gov's own listing, no key (phones only;
-    browsers are blocked by CORS), with the official API and the user's SAM.gov key as the fallback. Downloaded
-    once per notice per session and shared by Brief and Ask. Ask sends the notice and files first and the
-    question last, so follow-ups hit the prompt cache (measured: $0.0058 first question, $0.0006 the next)
+    browsers are blocked by CORS), with the official API and the user's SAM.gov key as the fallback. Newest
+    first (amendments), PDFs and text only (Word/Excel aren't downloaded or counted against the 4). Downloaded
+    once per notice per session and shared by Brief and Ask; Cancel stops the wait at once and the download
+    finishes in the background for next time. Ask sends the notice and files first and the question last, so
+    follow-ups hit the prompt cache (measured: $0.0058 first question, $0.0006 the next); because the files
+    go with every question, Ask sends PDFs up to 6 MB (the brief reads up to 20 MB) and clips text like Brief.
+    Before the files are known, the brief button shows the most it could cost ("up to 4¢")
   - keys in flutter_secure_storage; profile, saved notices, ask history, spend ledger in local storage
 ```
 
@@ -90,18 +94,28 @@ What the real file taught us (Nov 25 CSV, 73,086 rows):
 - USAspending `POST /api/v2/search/spending_by_award/` and `/spending_by_award_count/` (verified Nov 26, 2026:
   no key, CORS open). Contracts only (types A–D), place of performance = the state (or the US), last 3 years,
   the 200 most recent plus the full count. NAICS filters take 2, 4 or 6 digits: a 5-digit code uses its
-  4-digit parent; 3-digit codes are skipped. Lookups are cached a week in `data/awards_cache.json`.
-  The Texas file needs 91 + 91 lookups, about 4 minutes; a national edition a few thousand, once a week.
+  4-digit parent; 3-digit codes are skipped. Only U.S. states are looked up (a foreign place of work has
+  none). Lookups are cached in `data/awards_cache.json` by trade and state, reused for a week, and dropped
+  after 30 days unrefreshed, so a daily run refetches nothing new and the file doesn't grow forever.
+  After 5 failed lookups in a row the run stops calling USAspending and uses what's cached (marked partial).
+  The Texas file needs 91 + 91 lookups, about 4 minutes the first time and seconds after; a national edition
+  (1,739 trade+state pairs and 448 codes in the Nov 25 CSV) about 50 minutes the first time, then weekly.
+  `build --awards` writes the Ember-built notices.json first, so a slow or offline USAspending never holds
+  back (or loses) the paid part.
 - "Award Amount" is what's been paid so far (0 for a new order); "Base and All Options Value" is the full
   value with options when reported. A year's worth = the full value (else paid so far) × 12 / months; under
   3 months says little and is left out. Ranges need 3+ awards; too few in a state falls back to nationwide.
 - SAM.gov award notices fill USAspending's lag (defense awards appear ~90 days late). They count only in
   their place of work's state (never the office's), are matched to USAspending by award number, and only
   ones newer than the oldest record fetched are added, so nothing counts twice. "Multiple" awards are skipped.
-- Possible incumbent: same department, within 30 miles (award zip → Census ZCTA), a 6+ month contract still
-  running or ended in the last 90 days, and its description shares two work words with the notice title
-  (or one trade word like "janitorial" ~ "custodial"; the notice's own city name doesn't count). On the Nov 25
-  Texas file: 17 of 162. It's a lead, so the app shows the contract's own description and a link.
+  Most award notices (10,582 of 11,506 in the Nov 25 CSV) name no place of work, so in practice they fill
+  the nationwide numbers more than a state's.
+- Possible incumbent: same department (for Defense, the same sub-agency: Army ~ Army, since all of Defense
+  matches too much), within 30 miles (award zip → Census ZCTA), a 6+ month contract still running or ended
+  in the last 90 days, and its description shares two work words with the notice's own title (not Ember's
+  summary), or one trade word like "janitorial" ~ "custodial"; the notice's city name doesn't count. On the
+  Nov 25 Texas file: 11 of 162. It's a lead, so the app shows the contract's own description and a link, and
+  says "ended" when the contract has.
 
 `assets/sample_notices.json` is made-up demo data from `backend/make_demo.py` (every notice `"demo": true`),
 in the same shape. Demo mode runs frozen on its data date (Nov 25, 2026), so the made-up text, its fields
@@ -118,9 +132,9 @@ and warns when it's more than 2 days old.
 | Due within 14 days | `due − today ≤ 14` |
 | Sweet spot | x = days left (cap 50), y = newcomer score, dot size = scale bucket; sweet spot = days ≥ 14 and score ≥ 4 |
 | Top 3 picks | in the sweet spot, sorted by score, then distance, then days left |
-| Near you | distance from the profile city to the notice city, using an offline Census gazetteer lookup (city, state → lat/long) for every U.S. place (`assets/places.json`, 32,109 places, 1.1 MB, parsed off the UI thread alongside the data). A city typed without a state uses the data's state, else the only place with that name; an ambiguous one ("Springfield": 22 states) asks for the state |
+| Near you | distance from the profile city to the notice city, using an offline Census gazetteer lookup (city, state → lat/long) for every U.S. place (`assets/places.json`, 32,109 places, 1.1 MB, parsed off the UI thread alongside the data). A city typed without a state uses the data's state, else the only place with that name; an ambiguous one ("Springfield": 22 states) asks for the state. Consolidated city-counties keep the city's name (Nashville, Louisville, Indianapolis, Honolulu, Lexington, Athens, Augusta) |
 | Explore: your area | the line under the lead count is the business's city and radius (the profile, same as Set up); changing it saves and good fits recount from it |
-| Search: where | a where bar (city with its state + 25 / 50 / 100 mi or any distance) on search results, and "Around <city>" on Near you, both from one picker over the national city table. A city the search names ("near fort worth", "in Dayton, OH"; by keywords or by Ember, placed by code) only pre-fills the bar; an ambiguous one ("kansas city") is offered, not guessed. Within a radius: place of work only (an office's city doesn't count), sorted by best fit, with counts and one-tap links for those farther out and those that don't say where. Any distance: closest first by 25 / 50 / 100 / 200 mi bands, then best fit. A city never adds a state filter |
+| Search: where | a where bar (city with its state + 25 / 50 / 100 mi or any distance) on search results, and "Around <city>" on Near you, both from one picker over the national city table. A city the search names ("near fort worth", "in Dayton, OH"; by keywords or by Ember, placed by code) only pre-fills the bar; an ambiguous one ("kansas city") is offered, not guessed. Within a radius: place of work only (an office's city doesn't count), sorted by best fit, with counts and one-tap links for those farther out and those that don't say where. Any distance: closest first by 25 / 50 / 100 / 200 mi bands, then best fit. After "in" or "by" (mostly dates and everyday words: "by may", "in house"), a lone word counts only if it isn't an everyday word and the place is in the data's state; "near me" is the business's own area. When Ember reads the search and names no place, there is none. A city never adds a state filter |
 | Due when | count by week from today; week 1 is "too soon to prep" |
 | Across US / Where | count by state, 5 bins (under 10, 10–24, 25–49, 50–79, 80+) when the busiest state has 80+; smaller data gets proportional bins so differences still show, and the legend prints the real ranges |
 | Weekly change | this snapshot vs. the one 7 days earlier, per category |

@@ -183,6 +183,8 @@ class _WherePickerState extends State<WherePicker> {
     final places = AppScope.read(context).places;
     setState(() {
       _note = null;
+      // Typing over a picked city un-picks it, so Apply can't use the old one.
+      if (text.trim() != _where?.name) _where = null;
       _suggestions = text.trim().length < 2 || text == _where?.name ? const [] : places.suggest(text, max: 8, prefer: _prefer);
     });
   }
@@ -220,7 +222,8 @@ class _WherePickerState extends State<WherePicker> {
     final bottom = MediaQuery.viewInsetsOf(context).bottom + MediaQuery.paddingOf(context).bottom;
     final home = widget.home;
     final options = <(int?, String)>[for (final r in kRadii) (r, '$r mi'), if (widget.allowAny) (null, 'Any')];
-    final canApply = _where != null || (widget.allowAny && _radius == null);
+    final typed = _city.text.trim();
+    final canApply = _where != null || typed.isNotEmpty || (widget.allowAny && _radius == null);
     return Container(
       decoration: BoxDecoration(
         color: t.bg,
@@ -293,11 +296,20 @@ class _WherePickerState extends State<WherePicker> {
           if (widget.note.isNotEmpty) ...[const SizedBox(height: 12), Text(widget.note, style: t.body(13, color: t.muted))],
           const SizedBox(height: 18),
           SkinButton(
-            label: canApply ? whereLabel(_where, _radius) : 'Pick a city first',
+            label: _where == null && typed.isNotEmpty ? 'Use "$typed"' : (canApply ? whereLabel(_where, _radius) : 'Pick a city first'),
             icon: Icons.check,
             trailing: null,
             expand: true,
-            onPressed: canApply ? () => Navigator.of(context).pop((_where, _radius)) : null,
+            onPressed: canApply
+                ? () {
+                    // Typed but not picked: find it first; if it can't be found, say so and stay.
+                    if (_where == null && typed.isNotEmpty) {
+                      _resolve(typed);
+                      if (_where == null) return;
+                    }
+                    Navigator.of(context).pop((_where, _radius));
+                  }
+                : null,
           ),
         ]),
       ),

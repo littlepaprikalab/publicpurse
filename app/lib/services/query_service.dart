@@ -68,17 +68,13 @@ class QueryService {
     }
   }
 
-  /// Ember names the city ("near": "fort worth"); code finds it on the map. If Ember
-  /// named none, the search's own words may still name one ("cleaning in dayton").
+  /// Ember names the city ("near": "fort worth"); code finds it on the map. When Ember
+  /// names none, there is none: it reads "by may" better than a word list does.
   Filters placeNear(Filters f, String text) {
     final p = places;
-    if (p == null || p.isEmpty || f.nearPlaced) return f;
     final named = (f.near ?? '').trim();
-    if (named.isNotEmpty) {
-      final hit = p.resolve(named, prefer: prefer);
-      return hit == null ? f : f.copyWith(near: hit.$1, nearLat: hit.$2, nearLon: hit.$3);
-    }
-    final found = p.findIn(text, prefer: prefer);
-    return found == null ? f : f.copyWith(near: found.name, nearLat: found.lat, nearLon: found.lon);
+    if (p == null || p.isEmpty || f.nearPlaced || named.isEmpty) return f;
+    final hit = p.resolve(named, prefer: prefer);
+    return hit == null ? f : f.copyWith(near: hit.$1, nearLat: hit.$2, nearLon: hit.$3);
   }
 }

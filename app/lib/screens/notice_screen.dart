@@ -542,12 +542,14 @@ class _NoticeScreenState extends State<NoticeScreen> {
   Widget _actions(AppState s, Notice n) {
     final t = context.t;
     final bottom = MediaQuery.paddingOf(context).bottom;
+    final canFetch = s.samPublic != null || s.sam != null;
+    final known = s.attachmentsKnown(n.id)?.pdfTokens;
     final cost = s.hasEmberKey
-        ? aboutCents(estimateBriefUsd(n, attachmentTokens: s.attachmentsKnown(n.id)?.pdfTokens ?? 0))
+        ? briefPriceLabel(n, knownTokens: known, canFetch: canFetch)
         : s.hasSavedBrief(n.id)
             ? 'saved'
             : 'free';
-    final label = t.isPro ? 'Get bid brief · $cost' : 'Brief me · ${s.hasEmberKey ? centsBig(estimateBriefUsd(n, attachmentTokens: s.attachmentsKnown(n.id)?.pdfTokens ?? 0)).replaceFirst('<', 'under ') : cost}';
+    final label = t.isPro ? 'Get bid brief · $cost' : 'Brief me · ${s.hasEmberKey ? briefPriceLabel(n, knownTokens: known, canFetch: canFetch, short: true) : cost}';
     return Container(
       decoration: t.isPro ? BoxDecoration(color: t.surface, border: Border(top: BorderSide(color: t.line))) : null,
       padding: EdgeInsets.fromLTRB(20, 12, 20, 12 + bottom),

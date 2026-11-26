@@ -685,8 +685,12 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
       _filters = f;
       _source = r.source;
       _cost = r.costUsd;
+      final home = homeWhere(p.city, p.state, p.lat, p.lon);
       if (f.nearPlaced) {
         _where = Where(f.near!, f.nearLat!, f.nearLon!);
+        _radius = kRadii.contains(p.radiusMi) ? p.radiusMi : 50;
+      } else if (f.nearMe && home != null) {
+        _where = home;
         _radius = kRadii.contains(p.radiusMi) ? p.radiusMi : 50;
       } else {
         _where = homeWhere(p.city, p.state, p.lat, p.lon);

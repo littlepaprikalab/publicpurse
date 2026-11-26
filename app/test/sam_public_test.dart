@@ -29,7 +29,7 @@ Map<String, dynamic> att(String name, {String rid = 'r1', int size = 1000, Strin
       'accessLevel': access,
       'accessStatus': access,
       'exportControlled': exportControlled,
-      'mimeType': '.pdf',
+      'mimeType': name.contains('.') ? '.${name.split('.').last}' : '',  // SAM.gov lists the extension
       'size': size,
       'deletedFlag': deleted,
     };
@@ -95,7 +95,7 @@ Future<dynamic> brief(Net net, {bool key = false, bool public = true}) => BriefS
     ).run(n, profile: 'p', today: DateTime(2026, 11, 26));
 
 void main() {
-  test('the public listing keeps only public, downloadable files, in order', () async {
+  test('the public listing keeps only public, downloadable files, newest first', () async {
     final net = Net(listBody: listing([
       att('b.pdf', rid: 'b', order: 2),
       att('a.pdf', rid: 'a', order: 1),
@@ -105,7 +105,7 @@ void main() {
       att('Link', rid: 'l', type: 'link'),
     ]));
     final got = await SamPublic(client: net.client).list('abc123');
-    expect(got.map((a) => a.name), ['a.pdf', 'b.pdf']);
+    expect(got.map((a) => a.name), ['b.pdf', 'a.pdf'], reason: 'a higher attachmentOrder is newer (an amendment)');
   });
 
   test('no "_embedded" means no attachments (as SAM.gov answers)', () async {
@@ -152,11 +152,23 @@ void main() {
     expect(b.notes.join(' '), contains('too large'));
   });
 
-  test('at most 4 attachments, and the brief says how many more there are', () async {
+  test('at most 4 attachments, the newest, and the brief says how many older ones there are', () async {
     final net = Net(listBody: listing([for (var i = 1; i <= 6; i++) att('f$i.pdf', rid: 'r$i', order: i)]));
     final b = await brief(net);
-    expect(net.fileParts, ['f1.pdf', 'f2.pdf', 'f3.pdf', 'f4.pdf']);
-    expect(b.notes.join(' '), contains('2 more are on SAM.gov'));
+    expect(net.fileParts, ['f6.pdf', 'f5.pdf', 'f4.pdf', 'f3.pdf']);
+    expect(b.notes.join(' '), contains('2 older ones are on SAM.gov'));
+  });
+
+  test('Word and Excel files are not downloaded and don\'t use up the 4 slots', () async {
+    final net = Net(listBody: listing([
+      att('Wage determination.docx', rid: 'w', order: 9),
+      att('Price sheet.xlsx', rid: 'x', order: 8),
+      for (var i = 1; i <= 4; i++) att('f$i.pdf', rid: 'r$i', order: i),
+    ]));
+    final b = await brief(net);
+    expect(net.calls.where((c) => c.contains('/files/w/') || c.contains('/files/x/')), isEmpty);
+    expect(net.fileParts, ['f4.pdf', 'f3.pdf', 'f2.pdf', 'f1.pdf']);
+    expect(b.notes.join(' '), contains('Skipped 2 attachments the phone can\'t read'));
   });
 
   test('the web build (no public client, no key) reads the description and says why', () async {

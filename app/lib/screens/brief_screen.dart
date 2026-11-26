@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import '../models/brief.dart';
 import '../models/notice.dart';
 import '../services/brief_pdf.dart';
+import '../services/attachments.dart';
 import '../services/brief_service.dart';
 import '../services/ember_client.dart';
 import '../services/insights.dart';
@@ -82,16 +83,16 @@ class _BriefScreenState extends State<BriefScreen> {
       _cancel = cancel;
       _error = null;
       _authError = false;
-      _progress = 'Reading the notice · ${aboutCents(estimateBriefUsd(n, attachmentTokens: AppScope.read(context).attachmentsKnown(n.id)?.pdfTokens ?? 0))}';
+      _progress = 'Reading the notice · ${_price()}';
     });
     try {
       void progress(String p) {
-        if (mounted) setState(() => _progress = '$p · ${aboutCents(estimateBriefUsd(n, attachmentTokens: AppScope.read(context).attachmentsKnown(n.id)?.pdfTokens ?? 0))}');
+        if (mounted) setState(() => _progress = '$p · ${_price()}');
       }
 
       // Shared with Ask: one download per notice per session.
-      final attachments = await s.attachmentsFor(n, progress: progress);
-      if (cancel.isCanceled) throw EmberException('Canceled', canceled: true);
+      final attachments = await untilCanceled(s.attachmentsFor(n, progress: progress), cancel);
+      if (attachments == null || cancel.isCanceled) throw EmberException('Canceled', canceled: true);
       final b = await BriefService(ember: ember, sam: s.sam, samPublic: s.samPublic).run(
         n,
         profile: s.profile.toPromptText(),
@@ -349,11 +350,24 @@ class _BriefScreenState extends State<BriefScreen> {
     );
   }
 
+  /// The price for this notice now: an estimate once its files are known, else the most it could be.
+  String _price() {
+    final s = AppScope.read(context);
+    return briefPriceLabel(n, knownTokens: s.attachmentsKnown(n.id)?.pdfTokens, canFetch: s.samPublic != null || s.sam != null);
+  }
+
   /// Ember's risks plus ones code computes from the dates and past awards.
   List<Risk> _risks(AppState s, Brief b) {
     final out = <Risk>[];
     final inc = s.snapshot.awardsFor(n)?.incumbent;
-    if (inc != null) out.add(Risk(RiskLevel.medium, 'Possible incumbent: ${niceName(inc.who)} has similar work nearby through ${monthYear(inc.end)} (public award records)'));
+    if (inc != null) {
+      final ended = inc.end != null && inc.end!.isBefore(s.today);
+      out.add(Risk(
+          RiskLevel.medium,
+          ended
+              ? 'Possible re-bid: ${niceName(inc.who)}\'s similar contract nearby ended ${monthYear(inc.end)} (public award records)'
+              : 'Possible incumbent: ${niceName(inc.who)} has similar work nearby through ${monthYear(inc.end)} (public award records)'));
+    }
     final sv = n.siteVisit;
     if (sv != null && !sv.isBefore(s.today)) out.add(Risk(daysBetween(s.today, sv) <= 10 ? RiskLevel.high : RiskLevel.medium, 'Site visit is in ${daysLeftText(daysBetween(s.today, sv))}'));
     final d = n.daysLeft(s.today);
@@ -430,7 +444,7 @@ class _BriefScreenState extends State<BriefScreen> {
       Wrap(spacing: 12, runSpacing: 10, children: [
         SkinButton(label: 'Ask Ember', icon: Icons.chat_outlined, trailing: null, kind: ButtonKind.secondary, onPressed: () => showAsk(context, n)),
         if (s.hasEmberKey && (b.saved || b.fromFields))
-          SkinButton(label: 'Full read · ${aboutCents(estimateBriefUsd(n, attachmentTokens: AppScope.read(context).attachmentsKnown(n.id)?.pdfTokens ?? 0))}', trailing: null, onPressed: () => _load(force: true)),
+          SkinButton(label: 'Full read · ${_price()}', trailing: null, onPressed: () => _load(force: true)),
         if (t.isFun) SkinButton(label: 'Share', icon: Icons.ios_share, trailing: null, kind: ButtonKind.secondary, onPressed: _share),
       ]),
     ]);

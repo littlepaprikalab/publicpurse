@@ -25,6 +25,7 @@ class Filters {
     this.near,
     this.nearLat,
     this.nearLon,
+    this.nearMe = false,
   });
 
   final String? category;
@@ -45,6 +46,9 @@ class Filters {
   final String? near;
   final double? nearLat;
   final double? nearLon;
+
+  /// "near me": the business's own city and radius.
+  final bool nearMe;
 
   bool get nearPlaced => nearLat != null && nearLon != null;
 
@@ -69,6 +73,7 @@ class Filters {
     Object? near = _keep,
     Object? nearLat = _keep,
     Object? nearLon = _keep,
+    bool? nearMe,
   }) {
     return Filters(
       category: identical(category, _keep) ? this.category : category as String?,
@@ -80,6 +85,7 @@ class Filters {
       near: identical(near, _keep) ? this.near : near as String?,
       nearLat: identical(nearLat, _keep) ? this.nearLat : nearLat as double?,
       nearLon: identical(nearLon, _keep) ? this.nearLon : nearLon as double?,
+      nearMe: nearMe ?? this.nearMe,
     );
   }
 
@@ -127,7 +133,8 @@ class Filters {
       noClearance: j['needs_clearance'] == false,
       newcomerMin: n(j['newcomer_min'], 5),
       dueWithinDays: n(j['due_within_days'], 365),
-      near: near is String && near.trim().isNotEmpty ? near.trim().toLowerCase() : null,
+      near: near is String && near.trim().isNotEmpty && !_nearMe.contains(near.trim().toLowerCase()) ? near.trim().toLowerCase() : null,
+      nearMe: near is String && _nearMe.contains(near.trim().toLowerCase()),
     );
   }
 
@@ -141,6 +148,9 @@ class Filters {
         if (dueWithinDays > 0) 'due_within_days': dueWithinDays,
       };
 }
+
+/// Words that mean "where I am" (kept here so the model doesn't import services).
+const _nearMe = {'me', 'here', 'us', 'home', 'my area', 'my city', 'my location', 'my business', 'my town'};
 
 /// Miles bands for "near" a placed city: closest band first, then best fit inside it.
 const kNearBands = [25, 50, 100, 200];
