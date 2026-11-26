@@ -14,7 +14,8 @@ notice and its attachments stay in context, and follow-ups are cheap.
 
 ## Suggested questions (yes, offer them)
 
-People don't know what to ask, especially first-time bidders. Show **4 chips**, then "More questions".
+People don't know what to ask, especially first-time bidders. Show **every suggestion from the start**, one per line (no
+horizontal scroll, no "More questions" button).
 They come from two places.
 
 **1. A fixed set by notice type**
