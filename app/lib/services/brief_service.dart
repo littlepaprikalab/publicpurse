@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../models/brief.dart';
 import '../models/notice.dart';
+import 'ask_service.dart' show noticeFieldsText;
 import 'ember_client.dart';
 import 'quote_check.dart';
 import 'sam_client.dart';
@@ -21,7 +22,8 @@ Return only a JSON object:
 }
 Give 3 to 5 findings, when the notice states them: site visit, scope and size, what it takes to bid
 (references, insurance, licenses, clearance, bonding), how the winner is picked, and wage rules.
-Every quote must be copied word for word. If something is not stated, leave it out.
+Every finding needs a quote copied word for word from the notice text or the notice fields.
+If you can't quote it, leave the finding out.
 Give 3 actions with dates on or before the response deadline. Today is {today}.
 BID if it fits the profile and nothing blocks it, PASS if something rules the business out, otherwise MAYBE.
 No legal or pricing advice.''';
@@ -119,7 +121,7 @@ class BriefService {
 
     return Brief.fromEmber(
       result.data,
-      sourceText: sourceText,
+      sourceText: '$sourceText\n${noticeFieldsText(n)}',
       due: n.due,
       today: today,
       attachmentsSent: sentPdfs,

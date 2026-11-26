@@ -263,10 +263,10 @@ class _BriefScreenState extends State<BriefScreen> {
               const SizedBox(height: 8),
               Container(height: 1, color: t.line),
               const SizedBox(height: 14),
-              Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+              // The note sits beside the stamp when there's room, else below it.
+              Wrap(spacing: 12, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 _Stamp(verdict: b.verdict, date: b.createdAt ?? s.today, animate: _fresh),
-                const SizedBox(width: 12),
-                if (b.note.isNotEmpty) Expanded(child: HandNote(b.note, size: 22, angle: -3)),
+                if (b.note.isNotEmpty) ConstrainedBox(constraints: const BoxConstraints(maxWidth: 210), child: HandNote(b.note, size: 22, angle: -3)),
               ]),
               if (b.saved || b.fromFields) ...[
                 const SizedBox(height: 10),

@@ -218,16 +218,24 @@ class _AskSheetState extends State<AskSheet> {
               controller: _scroll,
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
               children: [
-                if (_turns.isEmpty || _showAllSuggested) ...[
-                  Text(t.isPro ? 'SUGGESTED · FROM THIS NOTICE FIRST' : 'Try asking', style: t.isPro ? t.label() : t.body(15, weight: FontWeight.w700)),
-                  const SizedBox(height: 10),
+                Text(t.isPro ? 'SUGGESTED · FROM THIS NOTICE FIRST' : 'Try asking', style: t.isPro ? t.label() : t.body(15, weight: FontWeight.w700)),
+                const SizedBox(height: 10),
+                if (_showAllSuggested)
                   Wrap(spacing: 10, runSpacing: 10, children: [
                     for (final (i, q) in shown.indexed) _chip(q, first: i == 0, saved: s.savedAnswers(n.id).any((a) => _same(a.question, q))),
-                    if (suggested.length > 4 && !_showAllSuggested)
-                      TextButton(onPressed: () => setState(() => _showAllSuggested = true), child: Text('More questions', style: t.body(15, weight: FontWeight.w600, color: t.isPro ? t.primary : t.ink))),
-                  ]),
-                  const SizedBox(height: 18),
-                ],
+                  ])
+                else
+                  // One scrolling row, as in the mock; "More questions" shows them all.
+                  SizedBox(
+                    height: 54,
+                    child: ListView(scrollDirection: Axis.horizontal, clipBehavior: Clip.none, children: [
+                      for (final (i, q) in shown.indexed)
+                        Padding(padding: const EdgeInsets.only(right: 10, bottom: 4), child: _chip(q, first: i == 0, saved: s.savedAnswers(n.id).any((a) => _same(a.question, q)))),
+                      if (suggested.length > 4)
+                        TextButton(onPressed: () => setState(() => _showAllSuggested = true), child: Text('More questions', style: t.body(15, weight: FontWeight.w600, color: t.isPro ? t.primary : t.ink))),
+                    ]),
+                  ),
+                const SizedBox(height: 18),
                 for (final (i, turn) in _turns.indexed)
                   if (i < _turns.length - 1 && !_open.contains(i)) _collapsed(i, turn) else _turnView(i, turn),
                 if (_pending != null) _pendingView(),
@@ -250,8 +258,6 @@ class _AskSheetState extends State<AskSheet> {
                     const SizedBox(height: 10),
                     Wrap(spacing: 10, runSpacing: 10, children: [for (final q in lastFollow) _chip(q)]),
                   ],
-                  if (!_showAllSuggested)
-                    TextButton(onPressed: () => setState(() => _showAllSuggested = true), child: Text('Suggested questions', style: t.body(14, weight: FontWeight.w600, color: t.isPro ? t.primary : t.ink))),
                 ],
               ],
             ),
@@ -391,13 +397,19 @@ class _AskSheetState extends State<AskSheet> {
 
   Widget _turnView(int i, AskTurn turn) {
     final t = context.t;
+    if (turn.filtered) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _question(turn.question),
+        const AmberNote('Ember\'s safety filter declined this question about this notice, so there\'s no answer. Read the notice on SAM.gov, or ask the contracting officer.'),
+        const SizedBox(height: 16),
+      ]);
+    }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _question(turn.question),
       SkinCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
+          Wrap(spacing: 10, runSpacing: 6, alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
             _status(turn.status),
-            const Spacer(),
             Text(turn.saved ? 'saved answer' : centsBig(turn.costUsd), style: t.mono(13, color: t.muted)),
           ]),
           const SizedBox(height: 10),
@@ -416,7 +428,7 @@ class _AskSheetState extends State<AskSheet> {
             const SizedBox(height: 10),
             Text('“${q.quote}”', style: t.isPro ? t.display(17, weight: FontWeight.w400, style: FontStyle.italic, color: t.ink, height: 1.35) : t.body(16).copyWith(backgroundColor: t.lemon)),
             const SizedBox(height: 4),
-            Row(children: [
+            Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
               Icon(q.fromAttachment ? Icons.help_outline : Icons.check_circle_outline, size: 16, color: q.fromAttachment ? t.warn : t.good),
               const SizedBox(width: 6),
               Text(q.fromAttachment ? 'From the attachment; check it' : 'Found in notice', style: t.body(14, weight: FontWeight.w600, color: q.fromAttachment ? t.warn : t.good)),

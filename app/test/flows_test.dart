@@ -1,0 +1,199 @@
+// End-to-end checks from docs/BUILD_PLAN.md (M4, M5) against a fake Ember.
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:public_purse/models/ask.dart';
+import 'package:public_purse/models/notice.dart';
+import 'package:public_purse/models/profile.dart';
+import 'package:public_purse/screens/ask_sheet.dart';
+import 'package:public_purse/screens/brief_screen.dart';
+import 'package:public_purse/screens/notice_screen.dart';
+import 'package:public_purse/screens/settings_screen.dart';
+import 'package:public_purse/services/ask_service.dart';
+import 'package:public_purse/services/local_store.dart';
+import 'package:public_purse/services/settings_store.dart';
+import 'package:public_purse/state/app_scope.dart';
+import 'package:public_purse/state/app_state.dart';
+import 'package:public_purse/theme/skin.dart';
+import 'package:public_purse/ui.dart';
+import 'package:public_purse/widgets/format.dart';
+
+/// A fake Meta Model API: answers by which prompt it was sent.
+MockClient fakeEmber({required Map<String, dynamic> Function(String system, String user) reply}) => MockClient((req) async {
+      final body = jsonDecode(req.body) as Map<String, dynamic>;
+      final msgs = body['messages'] as List;
+      final system = (msgs[0] as Map)['content'] as String;
+      final user = '${(msgs[1] as Map)['content']}';
+      return http.Response(
+        jsonEncode({
+          'choices': [
+            {
+              'finish_reason': 'stop',
+              'message': {'content': jsonEncode(reply(system, user))}
+            }
+          ],
+          'usage': {'prompt_tokens': 3000, 'completion_tokens': 1500, 'prompt_tokens_details': {'cached_tokens': 0}},
+        }),
+        200,
+      );
+    });
+
+Future<AppState> makeState(http.Client client, {bool key = true}) async {
+  final s = AppState(store: LocalStore(MemoryKeyValue()), persist: false, clock: () => DateTime(2026, 11, 25, 9), httpClient: client);
+  s.loadMemoryNow();
+  s.source = DataSource.demo;
+  s.profile = Profile.example.copyWith(setupDone: true);
+  await s.init();
+  if (key) s.keys = const Keys(ember: 'test-key');
+  return s;
+}
+
+Widget host(AppState s, Widget child, {Skin skin = Skin.pro}) => AppScope(
+      state: s,
+      child: MaterialApp(theme: buildTheme(skin), home: child),
+    );
+
+Future<void> settle(WidgetTester t) async {
+  for (var i = 0; i < 12; i++) {
+    await t.pump(const Duration(milliseconds: 100));
+  }
+}
+
+void main() {
+  setUp(() {
+    // Tall enough to show a whole brief without scrolling.
+    TestWidgetsFlutterBinding.ensureInitialized().platformDispatcher.views.first.physicalSize = const Size(1170, 6000);
+  });
+
+  testWidgets('M4: a fabricated quote shows "Check this"; the cost lands on the button and in Settings', (tester) async {
+    final client = fakeEmber(reply: (system, user) => {
+          'verdict': 'BID',
+          'headline': 'Nightly cleaning, San Antonio',
+          'why': 'Fits your work and set-aside',
+          'note': 'Worth it.',
+          'findings': [
+            {'text': 'Site visit is required', 'quote': 'attendance is mandatory'},
+            {'text': 'Bond required', 'quote': 'a bid bond of one million dollars is required'},
+          ],
+          'risks': [],
+          'actions': [{'text': 'Register for the site visit', 'by': '2026-11-25'}],
+        });
+    final s = (await tester.runAsync(() => makeState(client)))!;
+    final notice = s.byId('demo-01')!;
+
+    await tester.pumpWidget(host(s, NoticeScreen(notice: notice)));
+    await settle(tester);
+    expect(find.textContaining('Get bid brief · under 1¢'), findsOneWidget, reason: 'the cost is on the button');
+
+    await tester.pumpWidget(host(s, BriefScreen(notice: notice)));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await settle(tester);
+    expect(find.text('Site visit is required'), findsOneWidget);
+    expect(find.text('“attendance is mandatory”'), findsOneWidget);
+    expect(find.textContaining('Check this'), findsOneWidget);
+    expect(find.textContaining('one million dollars'), findsNothing, reason: 'an unverified quote is never shown');
+
+    expect(s.ledger, hasLength(1));
+    final cost = s.ledger.single.usd;
+    expect(cost, closeTo(3000 * 0.10e-6 + 1500 * 0.50e-6, 1e-9));
+    expect(find.textContaining('This read cost'), findsOneWidget);
+
+    await tester.pumpWidget(host(s, const SettingsScreen()));
+    await settle(tester);
+    expect(find.text(usd(cost, precise: true)), findsWidgets, reason: 'the spend meter shows it');
+  });
+
+  group('M5: Ask Ember', () {
+    testWidgets('1. a fabricated quote is dropped and the answer says to check it', (tester) async {
+      final client = fakeEmber(reply: (system, user) => {
+            'status': 'answered',
+            'answer': 'Yes, you need a bond.',
+            'quotes': [{'quote': 'a payment bond of 100 percent is required', 'source': 'description'}],
+            'follow_ups': ['How much?'],
+          });
+      final s = (await tester.runAsync(() => makeState(client)))!;
+      await tester.pumpWidget(host(s, Scaffold(body: AskSheet(notice: s.byId('demo-01')!))));
+      await settle(tester);
+      await tester.enterText(find.byType(TextField), 'Do I need a bond?');
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await settle(tester);
+      expect(find.text('Yes, you need a bond.'), findsOneWidget);
+      expect(find.textContaining('payment bond of 100 percent'), findsNothing);
+      expect(find.textContaining("couldn't point to the notice"), findsOneWidget);
+      expect(find.textContaining('1 quote Ember gave'), findsOneWidget);
+      expect(find.text(kNotAdvice), findsOneWidget);
+    });
+
+    testWidgets('2. "not stated" always offers the officer draft', (tester) async {
+      final client = fakeEmber(
+        reply: (system, user) => system.contains('contracting officer')
+            ? {'draft': 'Will the contractor provide all cleaning supplies?'}
+            : {'status': 'not_stated', 'answer': "The notice doesn't say who provides supplies.", 'quotes': [], 'follow_ups': []},
+      );
+      final s = (await tester.runAsync(() => makeState(client)))!;
+      await tester.pumpWidget(host(s, Scaffold(body: AskSheet(notice: s.byId('demo-01')!))));
+      await settle(tester);
+      await tester.enterText(find.byType(TextField), 'Who provides supplies?');
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await settle(tester);
+      expect(find.textContaining('Not in the notice'.toUpperCase()), findsOneWidget);
+      final draft = find.textContaining('Draft a question for the contracting officer');
+      expect(draft, findsOneWidget);
+      expect(find.textContaining("couldn't point to the notice"), findsNothing, reason: 'not stated is a real answer, not an unsupported one');
+      await tester.tap(draft);
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await settle(tester);
+      expect(find.text('Will the contractor provide all cleaning supplies?'), findsOneWidget);
+      expect(find.text('Copy it'), findsOneWidget);
+      expect(s.ledger, hasLength(2), reason: 'the answer and the draft were both billed');
+    });
+
+    test('3. a notice with a site visit gets the site-visit question first', () {
+      final demo = parseSnapshot(File('assets/sample_notices.json').readAsStringSync());
+      final n = demo.notices.firstWhere((x) => x.id == 'demo-01');
+      expect(suggestedQuestions(n).first, 'What happens at the Dec 3 site visit, and how do I sign up?');
+      final noVisit = demo.notices.firstWhere((x) => x.siteVisit == null && x.isSolicitation && x.barriers.isEmpty);
+      expect(suggestedQuestions(noVisit).first, 'Can I bid on this?');
+      final sought = demo.notices.firstWhere((x) => x.isSourcesSought && x.barriers.isEmpty);
+      expect(suggestedQuestions(sought).first, 'Should I reply?');
+    });
+
+    test('4. demo mode: the 3 most common questions per demo notice have saved answers', () {
+      final demo = parseSnapshot(File('assets/sample_notices.json').readAsStringSync());
+      final saved = jsonDecode(File('assets/demo_answers.json').readAsStringSync()) as Map<String, dynamic>;
+      final answers = saved['answers'] as Map<String, dynamic>;
+      final briefs = saved['briefs'] as Map<String, dynamic>;
+      final missing = <String>[];
+      for (final n in demo.notices) {
+        // A question Ember's safety filter declined is saved as such (shown as a note, never an invented answer).
+        final have = [for (final a in (answers[n.id] as List? ?? const [])) AskTurn.fromJson(a)!.question];
+        for (final q in suggestedQuestions(n).take(3)) {
+          if (!have.contains(q)) missing.add('${n.id}: $q');
+        }
+        if (!briefs.containsKey(n.id)) missing.add('${n.id}: brief');
+      }
+      expect(missing, isEmpty);
+    });
+
+    testWidgets('with no key, a saved answer still works and free text asks for a key', (tester) async {
+      final s = (await tester.runAsync(() => makeState(MockClient((_) async => http.Response('', 500)), key: false)))!;
+      final n = s.byId('demo-01')!;
+      await tester.pumpWidget(host(s, Scaffold(body: AskSheet(notice: n))));
+      await settle(tester);
+      final first = suggestedQuestions(n).first;
+      await tester.tapAt(tester.getTopLeft(find.text(first)) + const Offset(8, 8));
+      await settle(tester);
+      expect(find.text('saved answer'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'Something nobody asked?');
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await settle(tester);
+      expect(find.textContaining('Add your Meta Model API key'), findsOneWidget);
+      expect(s.ledger, isEmpty);
+    });
+  });
+}

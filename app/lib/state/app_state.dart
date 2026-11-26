@@ -67,7 +67,13 @@ class AppState extends ChangeNotifier {
   List<AlertItem> alerts = [];
   List<DateTime> openedDays = [];
 
-  DateTime get today => dayOf(_clock());
+  /// The day the app counts from. The made-up demo is a story frozen on its
+  /// data date, so its days left, its text and its saved answers always agree.
+  /// Real data counts from the real day (and warns when the data is old).
+  DateTime get today => usingDemo && snapshot.dataDate != null ? snapshot.dataDate! : dayOf(_clock());
+
+  /// The real calendar day, for things like the opening streak.
+  DateTime get realToday => dayOf(_clock());
   List<Notice> get notices => snapshot.notices;
   bool get hasEmberKey => keys.ember.isNotEmpty;
   bool get hasSamKey => keys.sam.isNotEmpty;
@@ -76,7 +82,7 @@ class AppState extends ChangeNotifier {
   int get unreadAlerts => alerts.where((a) => !a.read).length;
 
   /// Days between the data date and today; the masthead warns past 2.
-  int get dataAgeDays => snapshot.dataDate == null ? 0 : today.difference(snapshot.dataDate!).inDays;
+  int get dataAgeDays => snapshot.dataDate == null || usingDemo ? 0 : realToday.difference(snapshot.dataDate!).inDays;
 
   Notice? byId(String id) {
     for (final n in notices) {
@@ -129,14 +135,14 @@ class AppState extends ChangeNotifier {
   }
 
   void _recordOpen() {
-    final d = today;
+    final d = realToday;
     if (!openedDays.contains(d)) {
       openedDays = [...openedDays.where((x) => d.difference(x).inDays < 60), d];
       _write(LocalStore.kOpenDays, [for (final x in openedDays) x.toIso8601String().substring(0, 10)]);
     }
   }
 
-  int get streak => ins.streak(openedDays, today);
+  int get streak => ins.streak(openedDays, realToday);
 
   /// Loads the chosen data. If it fails, falls back to the bundled snapshot,
   /// then to the made-up demo, so the app always has something to show.
@@ -178,13 +184,7 @@ class AppState extends ChangeNotifier {
           if (_http == null) client.close();
         }
     }
-    var snap = await compute(parseSnapshot, raw);
-    if (snap.demo && snap.dataDate != null) {
-      // Made-up data is dated Nov 25, 2026; keep its deadlines ahead of today.
-      final shift = today.difference(snap.dataDate!);
-      if (shift.inDays != 0) snap = snap.shiftedBy(Duration(days: shift.inDays));
-    }
-    return snap;
+    return compute(parseSnapshot, raw);
   }
 
   void _updateAlerts(DataSource s) {

@@ -35,7 +35,11 @@ class AskTurn {
     this.at,
     this.saved = false,
     this.templateDraft = false,
+    this.filtered = false,
   });
+
+  /// The API's safety filter declined this question; there is no answer.
+  final bool filtered;
 
   final String question;
   final AskStatus status;
@@ -63,7 +67,7 @@ class AskTurn {
   final bool templateDraft;
 
   /// Answered, but no quote survived the check: "check it yourself".
-  bool get unsupported => status != AskStatus.notStated && quotes.isEmpty;
+  bool get unsupported => !filtered && status != AskStatus.notStated && quotes.isEmpty;
 
   AskTurn withDraft(String draft, {double cost = 0, bool template = false}) => AskTurn(
         question: question,
@@ -78,6 +82,7 @@ class AskTurn {
         at: at,
         saved: saved,
         templateDraft: template,
+        filtered: filtered,
       );
 
   Map<String, dynamic> toJson() => {
@@ -92,6 +97,7 @@ class AskTurn {
         'cost_usd': costUsd,
         'at': at?.toIso8601String(),
         'template': templateDraft,
+        if (filtered) 'filtered': true,
       };
 
   static AskTurn? fromJson(Object? j, {bool saved = false}) {
@@ -112,6 +118,7 @@ class AskTurn {
       at: DateTime.tryParse('${j['at'] ?? ''}'),
       saved: saved,
       templateDraft: j['template'] == true,
+      filtered: j['filtered'] == true,
     );
   }
 }

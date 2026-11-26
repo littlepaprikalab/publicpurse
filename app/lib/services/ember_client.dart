@@ -87,11 +87,16 @@ class EmberException implements Exception {
   bool get isAuth => statusCode == 401 || statusCode == 403;
   bool get isRateLimit => statusCode == 429;
 
+  /// The API's safety filter declined the prompt (verified: HTTP 400,
+  /// "filtered due to the prompt triggering our content management policy").
+  bool get isFiltered => message.contains('content management policy') || message.contains('was filtered');
+
   /// A short, plain message for the screen. Amber, never red.
   String get friendly {
     if (canceled) return 'Canceled.';
     if (isAuth) return 'Ember didn\'t accept your key. Check it in Settings → Keys.';
     if (isRateLimit) return 'Ember is busy. Try again in a minute.';
+    if (isFiltered) return 'Ember\'s safety filter declined this notice. Read it on SAM.gov, or try a different question.';
     return 'Ember couldn\'t answer. Try again.';
   }
 

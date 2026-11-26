@@ -238,7 +238,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (t.isFun) Align(alignment: Alignment.centerRight, child: Sticker('${usd(left.toDouble())} left', color: t.mint, angle: 3, size: 12)),
       Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-        Text(t.isFun ? centsBig(spent) : usd(spent), style: t.isPro ? t.display(40) : t.display(54)),
+        Text(t.isFun ? centsBig(spent) : usd(spent, precise: true), style: t.isPro ? t.display(40) : t.display(54)),
         const SizedBox(width: 12),
         Expanded(child: Text(t.isFun ? 'spent of your ${usd(s.budgetUsd, cents: false)}' : 'of your ${usd(s.budgetUsd, cents: false)} credit', style: t.isPro ? t.body(17, color: t.muted) : t.display(18, weight: FontWeight.w700))),
       ]),

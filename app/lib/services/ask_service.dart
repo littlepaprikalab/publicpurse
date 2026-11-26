@@ -62,8 +62,20 @@ String askContext(Notice n, String profile) => 'Business profile:\n$profile\n\n'
     'Notice fields:\n${jsonEncode(n.toPromptJson())}\n\n'
     'Notice text (description):\n${n.description.isEmpty ? '(no description saved)' : n.description}';
 
-/// The notice's own form fields, which quotes may also come from.
-String noticeFieldsText(Notice n) => [n.title, n.setAside, n.agency, n.noticeType, n.solNumber].join('\n');
+/// The notice's own SAM.gov form fields, which quotes may also come from.
+/// Only fields from SAM.gov itself; never Ember's own readings (summary, scale).
+String noticeFieldsText(Notice n) => [
+      n.title,
+      n.setAside,
+      n.agency,
+      n.noticeType,
+      n.solNumber,
+      n.naics,
+      if (n.placeNote != 'office') ...[n.place, '${n.city}, ${_stateName(n.state)}', '${n.city} ${n.state}'],
+      if (n.due != null) n.due!.toIso8601String().substring(0, 10),
+    ].where((x) => x.trim().isNotEmpty).join('\n');
+
+String _stateName(String st) => const {'TX': 'Texas', 'OK': 'Oklahoma', 'NM': 'New Mexico', 'LA': 'Louisiana', 'AR': 'Arkansas'}[st] ?? st;
 
 /// Checks Ember's reply against [sourceText]: quotes that aren't there are dropped.
 AskTurn parseAnswer(Map<String, dynamic> j, {required String question, required String sourceText, String fieldsText = '', double costUsd = 0, DateTime? at}) {
