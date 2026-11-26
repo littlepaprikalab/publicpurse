@@ -267,7 +267,10 @@ def clean_fields(reply: dict, row: dict, categories: list[str], fallback_categor
     }
 
 
-def enrich(ember, rows: list[dict], categories: list[str], sorted_cats: dict, cache: dict, workers: int = 4) -> dict[str, dict]:
+def enrich(ember, rows: list[dict], categories: list[str], sorted_cats: dict, cache: dict, workers: int = 4,
+           checkpoint=None, every: int = 100) -> dict[str, dict]:
+    """Full reads, cached by content. [checkpoint] runs every [every] reads (it saves the
+    cache), so a long run that's stopped keeps what it paid for."""
     system = ENRICH_SYSTEM.format(categories=", ".join(categories))
     out: dict[str, dict] = {}
     todo = []
@@ -310,10 +313,12 @@ def enrich(ember, rows: list[dict], categories: list[str], sorted_cats: dict, ca
         return r, key, fields
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        for r, key, fields in pool.map(run, todo):
+        for i, (r, key, fields) in enumerate(pool.map(run, todo), 1):
             if fields is not None:
                 out[r["id"]] = fields
                 cache[r["id"]] = {"key": key, "fields": fields}
+            if checkpoint and i % every == 0:
+                checkpoint(i, len(todo))
     return out
 
 
@@ -565,8 +570,15 @@ def _build(args, categories, groups, state, national, cap, rows, today, open_all
     print(f"Sorted {len(cats):,} notices. Spend this run ${ledger.usd - spent_before:.4f}")
 
     to_enrich = pick(home, cats)
+
+    def checkpoint(done, total):
+        save_json(DATA / "enrich_cache.json", enrich_cache)
+        ledger.save()
+        if done % 500 == 0:
+            print(f"  read {done:,} of {total:,}; spend this run ${ledger.usd - spent_before:.4f}", flush=True)
+
     try:
-        fields = enrich(ember, to_enrich, categories, cats, enrich_cache, workers=args.workers)
+        fields = enrich(ember, to_enrich, categories, cats, enrich_cache, workers=args.workers, checkpoint=checkpoint)
     finally:
         save_json(DATA / "enrich_cache.json", enrich_cache)
     unverified = sum(1 for f in fields.values() if f.get("unverified"))
@@ -613,8 +625,9 @@ def _build(args, categories, groups, state, national, cap, rows, today, open_all
             st = r["state"] if r["state"] in STATE_NAMES else (state if r["id"] in home_ids else "")
             if st:
                 nat_states.setdefault(c, Counter())[st] += 1
-    history_dir = DATA / "history"
-    history_dir.mkdir(exist_ok=True)
+    # One folder per edition, so a national run never overwrites a state's snapshot for the same day.
+    history_dir = DATA / "history" / (state or "US")
+    history_dir.mkdir(parents=True, exist_ok=True)
     prev, prev_date = week_ago_counts(history_dir, today)
     if prev is None:
         # No saved snapshot from a week ago: rebuild that day's open list from the

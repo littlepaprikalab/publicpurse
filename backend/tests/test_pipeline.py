@@ -500,3 +500,12 @@ def test_city_table_keeps_both_census_names_and_one_unicode_form(tmp_path):
     assert d["Paso Robles|CA"] == d["El Paso de Robles|CA"]
     assert d["Barrow|AK"] == d["Utqiaġvik|AK"], "the alias finds the Census name in either Unicode form"
     assert d["Boise|ID"] == d["Boise City|ID"]
+
+
+def test_long_reads_save_their_progress_as_they_go():
+    rows = [{"id": f"s-{i}", "notice_id": f"n{i}", "title": "S--JANITORIAL", "agency": "GSA", "type": "Solicitation",
+             "description": "Custodial services for approximately 42,000 square feet.", "city": "San Antonio", "state": "TX"} for i in range(250)]
+    calls = []
+    cache: dict = {}
+    pipeline.enrich(FakeEmber(), rows, ["Custodial"], {}, cache, workers=2, checkpoint=lambda done, total: calls.append((done, total, len(cache))))
+    assert calls == [(100, 250, 100), (200, 250, 200)], "the cache is saved every 100 reads, holding what's done"
