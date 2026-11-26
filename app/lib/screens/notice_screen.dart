@@ -570,23 +570,24 @@ class _NoticeScreenState extends State<NoticeScreen> {
     return [
       Semantics(header: true, child: Text(t.isPro ? 'Also in the file' : 'More details', style: t.display(t.isPro ? 20 : 22))),
       const SizedBox(height: 10),
+      // Selectable (to copy an email) as plain text: SelectableText reads as an empty edit box on the web.
       SkinCard(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        child: Column(children: [
+        child: SelectionArea(child: Column(children: [
           for (final (i, r) in rows.indexed) ...[
             if (i > 0) Container(height: 1, color: t.isPro ? t.line : t.ink.withValues(alpha: 0.15)),
-            // One stop per row: "Agency", then its value (still selectable, to copy an email).
+            // One stop per row: "Agency", then its value.
             MergeSemantics(
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   SizedBox(width: 130, child: Text(r.$1, style: t.body(13, weight: FontWeight.w600, color: t.muted))),
-                  Expanded(child: SelectableText(r.$2, style: t.body(14))),
+                  Expanded(child: Text(r.$2, style: t.body(14))),
                 ]),
               ),
             ),
           ],
-        ]),
+        ])),
       ),
     ];
   }

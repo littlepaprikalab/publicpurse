@@ -528,7 +528,8 @@ class _AskSheetState extends State<AskSheet> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: t.ink, width: t.borderWidth)),
-              child: SelectableText(turn.officerDraft, style: t.body(16, height: 1.45)),
+              // Selectable as plain text: SelectableText reads as an empty edit box on the web.
+              child: SelectionArea(child: Text(turn.officerDraft, style: t.body(16, height: 1.45))),
             ),
             if (turn.templateDraft) Padding(padding: const EdgeInsets.only(top: 6), child: Text('A plain template, not written by Ember.', style: t.body(13))),
             const SizedBox(height: 12),
@@ -547,7 +548,7 @@ class _AskSheetState extends State<AskSheet> {
         const SizedBox(height: 8),
         Container(height: 1, color: t.line),
         const SizedBox(height: 10),
-        SelectableText(turn.officerDraft, style: t.display(17, weight: FontWeight.w400, height: 1.5, color: t.ink)),
+        SelectionArea(child: Text(turn.officerDraft, style: t.display(17, weight: FontWeight.w400, height: 1.5, color: t.ink))),
         if (turn.templateDraft) Padding(padding: const EdgeInsets.only(top: 6), child: Text('A plain template, not written by Ember.', style: t.body(13, color: t.muted))),
         const SizedBox(height: 14),
         buttons,

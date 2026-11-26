@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:io';
 
+import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter/semantics.dart' show SemanticsAction, SemanticsData, SemanticsNode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -62,6 +63,21 @@ Widget host(AppState s, Widget child, {Skin skin = Skin.pro}) => AppScope(
       child: MaterialApp(theme: buildTheme(skin), home: child),
     );
 
+/// Every node a screen reader can reach, in tree order.
+List<SemanticsData> allSemantics(WidgetTester tester) {
+  final out = <SemanticsData>[];
+  void visit(SemanticsNode n) {
+    out.add(n.getSemanticsData());
+    n.visitChildren((c) {
+      visit(c);
+      return true;
+    });
+  }
+
+  visit(tester.binding.renderViews.first.owner!.semanticsOwner!.rootSemanticsNode!);
+  return out;
+}
+
 Future<void> settle(WidgetTester t) async {
   for (var i = 0; i < 12; i++) {
     await t.pump(const Duration(milliseconds: 100));
@@ -75,6 +91,7 @@ void main() {
   });
 
   testWidgets('M4: a fabricated quote shows "Check this"; the cost lands on the button and in Settings', (tester) async {
+    final sem = tester.ensureSemantics();
     final client = fakeEmber(reply: (system, user) => {
           'verdict': 'BID',
           'headline': 'Nightly cleaning, San Antonio',
@@ -106,10 +123,18 @@ void main() {
     final cost = s.ledger.single.usd;
     expect(cost, closeTo(3000 * 0.10e-6 + 1500 * 0.50e-6, 1e-9));
     expect(find.textContaining('This read cost'), findsOneWidget);
+    // A screen reader hears the warning with its finding, in one stop.
+    expect(allSemantics(tester).where((d) => d.label.contains('Bond required') && d.label.contains('Check this')), hasLength(1));
 
     await tester.pumpWidget(host(s, const SettingsScreen()));
     await settle(tester);
     expect(find.text(usd(cost, precise: true)), findsWidgets, reason: 'the spend meter shows it');
+    // With spending history: "Latest" is a heading, and each line reads with its cost.
+    final all = allSemantics(tester);
+    expect(all.where((d) => d.flagsCollection.isHeader && d.label == 'Latest'), hasLength(1));
+    expect(all.where((d) => d.label.endsWith('\n${usd(cost, precise: true)}') && !d.label.startsWith('\n')), hasLength(1));
+    expect(all.where((d) => d.label == 'Reset' && d.hasAction(SemanticsAction.tap)), hasLength(1));
+    sem.dispose();
   });
 
   group('M5: Ask Ember', () {
@@ -135,6 +160,7 @@ void main() {
     });
 
     testWidgets('2. "not stated" always offers the officer draft', (tester) async {
+      final sem = tester.ensureSemantics();
       final client = fakeEmber(
         reply: (system, user) => system.contains('contracting officer')
             ? {'draft': 'Will the contractor provide all cleaning supplies?'}
@@ -157,6 +183,11 @@ void main() {
       expect(find.text('Will the contractor provide all cleaning supplies?'), findsOneWidget);
       expect(find.text('Copy it'), findsOneWidget);
       expect(s.ledger, hasLength(2), reason: 'the answer and the draft were both billed');
+      // A screen reader gets the draft as text; SelectableText read as an empty edit box on the web.
+      final node = tester.getSemantics(find.text('Will the contractor provide all cleaning supplies?')).getSemanticsData();
+      expect(node.label, contains('Will the contractor provide all cleaning supplies?'));
+      expect(node.flagsCollection.isTextField, isFalse);
+      sem.dispose();
     });
 
     test('3. a notice with a site visit gets the site-visit question first', () {
@@ -331,21 +362,30 @@ void main() {
     }
   });
 
-  group('Screen reader', () {
-    /// Every node a screen reader can reach, in tree order.
-    List<SemanticsData> nodes(WidgetTester tester) {
-      final out = <SemanticsData>[];
-      void visit(SemanticsNode n) {
-        out.add(n.getSemanticsData());
-        n.visitChildren((c) {
-          visit(c);
-          return true;
-        });
-      }
+  testWidgets('Notice: "Also in the file" can still be selected and copied (an email, say)', (tester) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String?;
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    final s = (await tester.runAsync(() => makeState(fakeEmber(reply: (_, _) => {}))))!;
+    await tester.pumpWidget(host(s, NoticeScreen(notice: s.byId('demo-01')!)));
+    await settle(tester);
+    final email = find.textContaining('officer@example.com');
+    await tester.ensureVisible(email);
+    await settle(tester);
+    await tester.longPress(email);
+    await settle(tester);
+    await tester.tap(find.text('Select all'));
+    await settle(tester);
+    await tester.tap(find.text('Copy'));
+    await settle(tester);
+    expect(copied, contains('officer@example.com'));
+  });
 
-      visit(tester.binding.renderViews.first.owner!.semanticsOwner!.rootSemanticsNode!);
-      return out;
-    }
+  group('Screen reader', () {
+    List<SemanticsData> nodes(WidgetTester tester) => allSemantics(tester);
 
     const headers = {
       Skin.pro: ['Nightly cleaning of a 42,000 sq ft federal office', 'At a glance', "What Ember marked\nin the notice's own words",
@@ -369,9 +409,9 @@ void main() {
         // At a glance: one stop per fact.
         expect(all.where((d) => d.label == (skin == Skin.pro ? 'Time left 17 days' : 'Clearance: None needed')), hasLength(1));
         // Also in the file: the name and its value in one stop, the value still selectable.
-        final agency = all.where((d) => d.label == 'Agency').single;
-        expect(agency.value, 'Federal office building');
-        expect(agency.flagsCollection.isReadOnly, isTrue);
+        expect(all.where((d) => d.label == 'Agency\nFederal office building'), hasLength(1));
+        // SelectableText reads as an empty, unnamed edit box on the web; these are plain (selectable) text.
+        expect(all.where((d) => d.flagsCollection.isTextField), isEmpty, reason: 'nothing on the Notice screen is an edit box');
         sem.dispose();
       });
     }
