@@ -58,6 +58,15 @@ class NoticeScreen extends StatefulWidget {
 
 class _NoticeScreenState extends State<NoticeScreen> {
   bool _expanded = false;
+  _MarkedView? _view;
+
+  /// Worked out once per notice, not on every rebuild (saving or unfolding
+  /// rebuilds the screen, and a 6,000-character notice takes milliseconds).
+  _MarkedView _marked(Notice n) {
+    final v = _view;
+    if (v != null && v.text == n.description && identical(v.evidence, n.evidence)) return v;
+    return _view = _MarkedView(n.description, n.evidence);
+  }
 
   @override
   void initState() {
@@ -261,9 +270,9 @@ class _NoticeScreenState extends State<NoticeScreen> {
         'Clearance',
         n.needsClearance
             ? Text('Required', style: t.mono(16, weight: FontWeight.w600, color: t.warn))
-            : Row(children: [
+            // Wrap, not Row: at large text sizes on a small phone the check moves under "None".
+            : Wrap(spacing: 14, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 Text('None', style: t.mono(16, color: t.ink)),
-                const SizedBox(width: 14),
                 if (n.enriched) const _PencilCheck(),
               ]),
         'Clearance: ${n.needsClearance ? 'required' : 'none found'}'
@@ -416,7 +425,8 @@ class _NoticeScreenState extends State<NoticeScreen> {
         Text('This notice had no description to read. Open it on SAM.gov, or get a bid brief with a SAM.gov key.', style: t.body(15, color: t.muted)),
       ];
     }
-    final ex = noticeExcerpts(n.description, n.evidence);
+    final view = _marked(n);
+    final ex = view.excerpts;
     final note = catchNote(n, today);
     final noteAt = note == null || t.isFun ? -1 : ex.indexWhere((e) => e.hasCatch);
     final showWhole = ex.isEmpty && n.description.length <= _shortNotice;
@@ -431,7 +441,7 @@ class _NoticeScreenState extends State<NoticeScreen> {
             child: Text(
               showWhole
                   ? 'Ember didn\'t mark anything in this notice. Here it is in full.'
-                  : 'Ember didn\'t mark anything in this notice. Ask Ember about it, get a bid brief, or read it in full below.',
+                  : 'Ember didn\'t mark anything in this notice. Ask Ember about it, get a bid brief, or read it below.',
               style: t.body(15, color: t.muted),
             ),
           ),
@@ -453,7 +463,7 @@ class _NoticeScreenState extends State<NoticeScreen> {
         AmberNote('Check this: Ember\'s reading of ${n.unverified.join(', ').replaceAll('_', ' ')} couldn\'t be matched to the notice text, so it isn\'t marked.'),
       ],
       const SizedBox(height: 6),
-      _fullText(n, showWhole),
+      _fullText(view, showWhole),
     ];
   }
 
@@ -490,14 +500,16 @@ class _NoticeScreenState extends State<NoticeScreen> {
     );
   }
 
-  /// The whole notice with every mark, folded away unless it's short and unmarked.
-  Widget _fullText(Notice n, bool alwaysOpen) {
+  /// The notice text with every mark, folded away unless it's short and unmarked.
+  /// When the pipeline kept only the start of a long notice, it says so.
+  Widget _fullText(_MarkedView v, bool alwaysOpen) {
     final t = context.t;
-    final text = n.description;
     final open = _expanded || alwaysOpen;
-    final words = RegExp(r'\S+').allMatches(text).length;
-    final spans = quoteSpans(text, n.evidence);
+    final words = v.words;
+    final spans = v.spans;
+    final cut = descriptionWasCut(v.text);
     final color = t.isPro ? t.primary : t.ink;
+    final count = '${commas(words)} ${words == 1 ? 'word' : 'words'}';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (!alwaysOpen)
         Align(
@@ -507,7 +519,9 @@ class _NoticeScreenState extends State<NoticeScreen> {
             style: TextButton.styleFrom(minimumSize: const Size(kTap, kTap), foregroundColor: color, padding: const EdgeInsets.symmetric(horizontal: 4)),
             icon: Icon(open ? Icons.expand_less : Icons.expand_more, size: 20),
             label: Text(
-              open ? 'Hide the whole notice' : 'Read the whole notice (${commas(words)} ${words == 1 ? 'word' : 'words'})',
+              open
+                  ? (cut ? 'Hide the notice text' : 'Hide the whole notice')
+                  : (cut ? 'Read the notice text (first $count)' : 'Read the whole notice ($count)'),
               style: t.body(14, weight: FontWeight.w600, color: color),
             ),
           ),
@@ -517,12 +531,20 @@ class _NoticeScreenState extends State<NoticeScreen> {
           container: true,
           child: SkinCard(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-            child: MarkedText(
-              text: text,
-              style: t.isPro ? t.display(17, weight: FontWeight.w400, height: 1.62, color: t.ink) : t.body(16, height: 1.55),
-              marks: [for (final s in spans) markFor(s)],
-              semanticsNote: spans.isEmpty ? '' : 'Ember marked: ${spans.map((s) => '“${s.quote}”').join('; ')}',
-            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              MarkedText(
+                text: cut ? '${v.text}…' : v.text,
+                style: t.isPro ? t.display(17, weight: FontWeight.w400, height: 1.62, color: t.ink) : t.body(16, height: 1.55),
+                marks: [for (final s in spans) markFor(s)],
+                semanticsNote: spans.isEmpty ? '' : 'Ember marked: ${spans.map((s) => '“${s.quote}”').join('; ')}',
+              ),
+              if (cut)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text('The notice goes on. Public Purse keeps the first ${commas(kDescriptionLimit)} characters; the rest is on SAM.gov.',
+                      style: t.body(14, color: t.muted)),
+                ),
+            ]),
           ),
         ),
     ]);
@@ -622,6 +644,19 @@ String setAsideShort(String s) {
   if (l.contains('small business')) return 'Small business set-aside';
   if (l.contains('no set aside') || l.contains('no set-aside')) return 'Open to all';
   return s;
+}
+
+/// The section's passages, marks and word count for one notice.
+class _MarkedView {
+  _MarkedView(this.text, this.evidence)
+      : excerpts = noticeExcerpts(text, evidence),
+        spans = quoteSpans(text, evidence),
+        words = RegExp(r'\S+').allMatches(text).length;
+  final String text;
+  final List<Evidence> evidence;
+  final List<Excerpt> excerpts;
+  final List<QuoteSpan> spans;
+  final int words;
 }
 
 /// A fixed glossary definition under a passage. Ours, not Ember's, so it's

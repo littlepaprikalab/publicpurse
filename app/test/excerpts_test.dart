@@ -66,6 +66,29 @@ void main() {
     expect(ex.single.text, 'In support of the U.S. Army, the site is approx. 10 acres and the bond is required.');
   });
 
+  test('text from any pipeline: a line break ends a heading or list line; any whitespace counts', () {
+    const text = 'SPECIAL REQUIREMENTS\nService Contract Act applies to this work.  \n\nPlace: Lewisburg WV\nDone.\u2003Site is 10 acres.';
+    final ex = noticeExcerpts(text, [ev('barriers', 'Service Contract Act'), ev('city', 'Lewisburg WV'), ev('scale', '10 acres')]);
+    expect(ex.map((e) => e.text), ['Service Contract Act applies to this work.', 'Site is 10 acres.', 'Place: Lewisburg WV']);
+    expectMarksOnQuotes(ex);
+  });
+
+  test('the quote check maps offsets per code unit (on the web, lowercase "İ" is two)', () {
+    expect(findSpan('turkey', 'İİİİ Turkey'), (5, 11));
+    const text = 'İSTANBUL office. Nightly cleaning of 42,000 square feet; attendance is mandatory.';
+    final finder = SpanFinder(text);
+    for (final q in ['42,000 square feet', 'attendance is mandatory', 'Nightly cleaning']) {
+      final s = finder.find(q)!;
+      expect(text.substring(s.$1, s.$2), q);
+      expect(findSpan(q, text), s, reason: 'one finder for many quotes gives the same spans');
+    }
+  });
+
+  test('a description at the pipeline\'s limit was cut there', () {
+    expect(descriptionWasCut('x' * kDescriptionLimit), isTrue);
+    expect(descriptionWasCut('x' * (kDescriptionLimit - 1)), isFalse);
+  });
+
   test('quotes not in the text are skipped; overlapping ones are marked once', () {
     final ex = noticeExcerpts(demo, [
       ev('barriers', 'a quote Ember made up'),

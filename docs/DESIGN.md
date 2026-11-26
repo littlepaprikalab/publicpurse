@@ -53,8 +53,12 @@ pointing at what matters.
     `services/glossary.dart` (definitions we wrote, not Ember's, never advice; one per term per screen;
     if the marked words hold no term, at most one from the rest of the sentence). Set apart on the page
     background with a book icon, never red.
-  - The whole description, with every mark, behind "Read the whole notice (N words)". When Ember marked
-    nothing, the screen says so; a notice under 600 characters is then shown whole.
+  - The whole description, with every mark, behind "Read the whole notice (N words)". The pipeline keeps
+    the first 6,000 characters (`DESC_LIMIT`, mirrored as `kDescriptionLimit`); for a notice cut there the
+    button says "Read the notice text (first N words)" and the text ends "The notice goes on… the rest is on
+    SAM.gov". When Ember marked nothing, the screen says so; a notice under 600 characters is then shown whole.
+  - Passages and marks are worked out once per notice (not per rebuild), and a line break ends a sentence,
+    so text from any pipeline version (or a data URL) splits cleanly.
   - Each passage is one screen-reader stop (label, words, what Ember marked, note, plain words).
 - **Brief (Pro):** the memo letterhead "PUBLIC PURSE MEMO", TO / FROM / RE, Ember's handwritten initials,
   a rubber stamp in green ink (BID), MAYBE in amber, PASS in muted gray (not red).

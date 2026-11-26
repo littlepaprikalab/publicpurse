@@ -11,6 +11,13 @@ const kExcerptMax = 320;
 /// a period), the window kept around the quote before cutting with "…".
 const kExcerptWindow = 200;
 
+/// The pipeline keeps this much of each description (`DESC_LIMIT` in
+/// backend/pipeline.py; a test holds the two equal). Ember read only this part.
+const kDescriptionLimit = 6000;
+
+/// The stored description stops where the pipeline cut it; the rest is on SAM.gov.
+bool descriptionWasCut(String description) => description.length >= kDescriptionLimit;
+
 /// One verified quote, by offsets into the text it sits in.
 class QuoteSpan {
   const QuoteSpan(this.start, this.end, this.field, this.quote);
@@ -69,9 +76,11 @@ String fieldLabel(String f) => switch (f) {
 /// The verified quotes of [evidence] in [text], in text order, without overlaps.
 List<QuoteSpan> quoteSpans(String text, List<Evidence> evidence) {
   final spans = <QuoteSpan>[];
+  if (text.isEmpty || evidence.isEmpty) return spans;
+  final finder = SpanFinder(text);
   for (final e in evidence) {
-    final s = findSpan(e.quote, text);
-    if (s == null) continue;
+    final s = finder.find(e.quote);
+    if (s == null || s.$1 < 0 || s.$2 > text.length || s.$1 >= s.$2) continue;
     if (spans.any((m) => m.start < s.$2 && s.$1 < m.end)) continue;
     spans.add(QuoteSpan(s.$1, s.$2, e.field, e.quote));
   }
@@ -170,17 +179,22 @@ int _sentenceStart(String text, List<int> ends, int i) {
 }
 
 int _sentenceEnd(String text, List<int> ends, int j) {
-  for (final e in ends) {
-    if (e >= j) return e;
-  }
   var e = text.length;
+  for (final x in ends) {
+    if (x >= j) {
+      e = x;
+      break;
+    }
+  }
   while (e > j && _isSpace(text[e - 1])) {
     e--;
   }
   return e;
 }
 
-bool _isSpace(String c) => c == ' ' || c == '\n' || c == '\t' || c == '\r' || c == ' ';
+/// Whitespace as the quote check sees it (`\s`), so passages and marks agree.
+final _space = RegExp(r'\s');
+bool _isSpace(String c) => _space.hasMatch(c);
 
 const _closers = '"\')]”’';
 
@@ -195,11 +209,16 @@ final _letter = RegExp('[A-Za-z]');
 final _lower = RegExp('[a-z]');
 
 /// Offsets just past each sentence's closing punctuation (and any closing
-/// quote or bracket). "U.S. Army", "approx. 42,000" and "e.g. this" don't end one.
+/// quote or bracket), and at each line break: a heading or list line ends there.
+/// "U.S. Army", "approx. 42,000" and "e.g. this" don't end a sentence.
 List<int> sentenceEnds(String text) {
   final out = <int>[];
   for (var p = 0; p < text.length; p++) {
     final c = text[p];
+    if (c == '\n') {
+      if (out.isEmpty || out.last < p) out.add(p);
+      continue;
+    }
     if (c != '.' && c != '!' && c != '?') continue;
     var q = p + 1;
     while (q < text.length && _closers.contains(text[q])) {

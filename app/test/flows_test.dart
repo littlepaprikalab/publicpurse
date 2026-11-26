@@ -15,6 +15,7 @@ import 'package:public_purse/screens/notice_screen.dart';
 import 'package:public_purse/screens/saved_screen.dart';
 import 'package:public_purse/screens/settings_screen.dart';
 import 'package:public_purse/services/ask_service.dart';
+import 'package:public_purse/services/excerpts.dart';
 import 'package:public_purse/services/local_store.dart';
 import 'package:public_purse/services/settings_store.dart';
 import 'package:public_purse/state/app_scope.dart';
@@ -285,9 +286,45 @@ void main() {
 
       await tester.pumpWidget(host(s, NoticeScreen(notice: bare(List.filled(120, 'The government is under no obligation.').join(' ')))));
       await settle(tester);
-      expect(find.textContaining('read it in full below'), findsOneWidget);
+      expect(find.textContaining('or read it below'), findsOneWidget);
       expect(find.text('Read the whole notice (720 words)'), findsOneWidget);
       sem.dispose();
     });
+
+    // A notice the pipeline cut at its limit, with hurdles and jargon, on a small phone at 200% text.
+    final cutNotice = Notice.fromJson({
+      'id': 'cut', 'title': 'Custodial', 'category': 'Custodial', 'state': 'WV',
+      'barriers': ['Service Contract Act'],
+      'evidence': [
+        {'field': 'barriers', 'quote': 'Service Contract Act'},
+        {'field': 'barriers', 'quote': 'the small business prime must perform at least 50% of the work themselves'},
+        {'field': 'scale', 'quote': 'base year plus 4, 12-months'},
+      ],
+      'description': ('SPECIAL REQUIREMENTS • Service Contract Act applies. Please note that the small business prime must perform '
+              'at least 50% of the work themselves. The estimated period of performance consists of base year plus 4, 12-months. '
+              '${List.filled(400, 'THIS SOURCES SOUGHT IS FOR INFORMATIONAL PURPOSES ONLY').join(' ')}')
+          .substring(0, kDescriptionLimit),
+    });
+
+    for (final skin in Skin.values) {
+      testWidgets('${skin.name}: a cut notice says so, and 200% text on a 320 px phone doesn\'t overflow', (tester) async {
+        tester.view.physicalSize = const Size(960, 9000);
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final s = await state(tester);
+        await tester.pumpWidget(host(s, NoticeScreen(notice: cutNotice), skin: skin));
+        await settle(tester);
+        expect(find.textContaining('Read the notice text (first '), findsOneWidget);
+        expect(find.textContaining('Read the whole notice'), findsNothing, reason: 'the pipeline kept only the start');
+        await tester.ensureVisible(find.textContaining('Read the notice text'));
+        await settle(tester);
+        await tester.tap(find.textContaining('Read the notice text'));
+        await settle(tester);
+        await tester.ensureVisible(find.textContaining('The notice goes on'));
+        await settle(tester);
+        expect(find.textContaining('The notice goes on'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 }

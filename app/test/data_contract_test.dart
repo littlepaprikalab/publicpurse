@@ -9,6 +9,11 @@ import 'package:public_purse/services/excerpts.dart';
 import 'package:public_purse/services/quote_check.dart';
 
 void main() {
+  test('the app knows where the pipeline cuts descriptions (DESC_LIMIT)', () {
+    final m = RegExp(r'^DESC_LIMIT = (\d+)', multiLine: true).firstMatch(File('../backend/pipeline.py').readAsStringSync());
+    expect(int.parse(m!.group(1)!), kDescriptionLimit);
+  });
+
   for (final file in ['assets/notices.json', 'assets/sample_notices.json']) {
     group(file, () {
       final raw = File(file).readAsStringSync();
@@ -37,8 +42,10 @@ void main() {
         final step = file.contains('sample') ? 1 : 10;
         for (var i = 0; i < snap.notices.length; i += step) {
           final n = snap.notices[i];
+          expect(n.description.length, lessThanOrEqualTo(kDescriptionLimit), reason: '${n.id}: "first N words" relies on the cut');
           for (final e in noticeExcerpts(n.description, n.evidence)) {
-            expect(n.description.contains(e.text.replaceAll('…', '')), isTrue, reason: '${n.id}: the notice\'s own words');
+            // Only the "…" the passage added at its ends; the notice may use the character itself.
+            expect(n.description.contains(e.text.replaceAll(RegExp(r'^…|…$'), '')), isTrue, reason: '${n.id}: the notice\'s own words');
             expect(e.text.length, lessThanOrEqualTo(4 * kExcerptMax), reason: n.id);
             for (final s in e.spans) {
               expect(normalizeForMatch(e.text.substring(s.start, s.end)), normalizeForMatch(s.quote), reason: '${n.id} ${s.field}');
