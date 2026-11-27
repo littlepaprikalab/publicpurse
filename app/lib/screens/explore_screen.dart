@@ -173,14 +173,23 @@ class _ExploreScreenState extends State<ExploreScreen> {
   List<Widget> _lead(AppState s, List<Notice> fits, DateTime today) {
     final t = context.t;
     final first = fits.first;
+    final count = PencilCircle(child: Text('${fits.length}', style: t.display(fits.length > 99 ? 64 : 96, height: 0.9)));
+    final headline = Text(fits.length == 1 ? 'notice worth your evening' : 'notices worth your evening', style: t.display(28, height: 1.08));
     return [
-      Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 10, right: 22, top: 6, bottom: 4),
-          child: PencilCircle(child: Text('${fits.length}', style: t.display(fits.length > 99 ? 64 : 96, height: 0.9))),
-        ),
-        Expanded(child: Text(fits.length == 1 ? 'notice worth your evening' : 'notices worth your evening', style: t.display(28, height: 1.08))),
-      ]),
+      // Large text: the circled number above the headline (beside it, the words broke mid-word).
+      if (largeText(context))
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 10, top: 6, bottom: 8),
+            child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: count),
+          ),
+          headline,
+        ])
+      else
+        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          Padding(padding: const EdgeInsets.only(left: 10, right: 22, top: 6, bottom: 4), child: count),
+          Expanded(child: headline),
+        ]),
       const SizedBox(height: 10),
       Text.rich(TextSpan(children: [
         TextSpan(text: 'BY EMBER', style: t.body(12, weight: FontWeight.w700).copyWith(letterSpacing: 1)),
