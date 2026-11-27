@@ -104,8 +104,10 @@ Every chart needs a `Semantics` label that states the numbers ("Deadlines by wee
   A big number beside a wrapping caption, or buttons side by side: `largeText(context)` (above 115%) picks a
   stacked layout, so the default size is untouched; rows that only just fit on a normal phone use
   `tightRow(context)` (also under 360 px wide). Where a word must fit beside something (a title beside the
-  back button, a caption beside a number, a segmented label), measure it with `longestWordWidth`. A chart
-  with fixed geometry caps its own words at 130% (its label, legend and lists carry the facts). Fixed-height boxes grow by what larger text adds (week
+  back button, a caption beside a number, a segmented label), measure it with `longestWordWidth`. On a
+  narrow phone a header and its neighbor (count, sticker, buttons, "Mark read") use `OverflowBar`, so they
+  stack only when they don't fit. A chart with fixed geometry caps its own words at 130% and leaves out an
+  axis word that would overlap the one before it (its label, legend and lists carry the facts). Fixed-height boxes grow by what larger text adds (week
   bars measure their labels) or draw smaller when their box is short (the Look preview).
 
 ## Copy voice
