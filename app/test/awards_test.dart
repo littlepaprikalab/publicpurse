@@ -111,4 +111,23 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('a state that was never looked up says so instead of "0 awards"', (tester) async {
+    final national = {...block['national']! as Map, '561720': {'count': 9000, 'per_year': [30000, 70000, 150000], 'per_year_n': 400}};
+    final s = parseSnapshot(jsonEncode(file(awards: {...block, 'national': national})));
+    final tx = s.awardsFor(s.notices.firstWhere((n) => n.id == 'tx-1'))!;
+    expect(tx.here, isNull, reason: 'Texas has no entry');
+    expect(tx.nationwide, isNotNull);
+    final h = tester.ensureSemantics();
+    await tester.pumpWidget(MaterialApp(
+      theme: buildTheme(Skin.pro),
+      home: Scaffold(body: SingleChildScrollView(padding: const EdgeInsets.all(16), child: PastAwardsSection(view: tx))),
+    ));
+    expect(find.text("Texas wasn't looked up in this data."), findsOneWidget);
+    expect(find.text('0'), findsNothing);
+    expect(find.textContaining('No contracts like this'), findsNothing);
+    expect(find.textContaining('Too few in Texas'), findsNothing, reason: 'nationwide because Texas has no lookup, not too few');
+    expect(find.bySemanticsLabel(RegExp(r"^Texas wasn't looked up in this data\. Nationwide, the middle half ran")), findsOneWidget);
+    h.dispose();
+  });
 }

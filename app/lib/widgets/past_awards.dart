@@ -80,6 +80,11 @@ class PastAwardsSection extends StatelessWidget {
     final range = v.range;
     final since = monthYear(v.since);
     final count = here?.count ?? 0;
+    // No entry means this trade was never looked up in this state (a territory, a short code, or a
+    // place corrected after the lookups ran): say so, never "0 awards".
+    final looked = here != null;
+    final notLooked = '$stateName wasn\'t looked up in this data.';
+    final fewHere = looked ? ' Too few in $stateName for a range.' : '';
     final inc = v.incumbent;
     final divider = t.isPro ? t.line : t.ink.withValues(alpha: 0.15);
 
@@ -115,10 +120,11 @@ class PastAwardsSection extends StatelessWidget {
     }
 
     final summaryText = [
-      if (count > 0) '${commas(count)} contract${count == 1 ? '' : 's'} like this in $stateName since $since.',
-      if (count == 0) 'No contracts like this in $stateName since $since.',
+      if (!looked) notLooked,
+      if (looked && count > 0) '${commas(count)} contract${count == 1 ? '' : 's'} like this in $stateName since $since.',
+      if (looked && count == 0) 'No contracts like this in $stateName since $since.',
       if (range != null)
-        '${range.$2 ? 'Nationwide (too few in $stateName for a range), the' : 'The'} middle half ran '
+        '${range.$2 ? 'Nationwide${looked ? ' (too few in $stateName for a range)' : ''}, the' : 'The'} middle half ran '
             '${moneyShort(range.$1.perYear![0])} to ${moneyShort(range.$1.perYear![2])} a year, '
             'median ${moneyShort(range.$1.perYear![1])}, from ${commas(range.$1.perYearN)} with a value and dates.',
       if ((range?.$1 ?? here)?.monthsMedian != null) 'Typical length: ${(range?.$1 ?? here)!.monthsMedian} months.',
@@ -165,13 +171,16 @@ class PastAwardsSection extends StatelessWidget {
             label: summaryText,
             excludeSemantics: true,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Wrap(crossAxisAlignment: WrapCrossAlignment.end, spacing: 8, children: [
-                Text(commas(count), style: t.isPro ? t.mono(26, weight: FontWeight.w600, color: t.ink) : t.display(30)),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Text('awards in $stateName since $since', style: t.body(14, color: t.muted)),
-                ),
-              ]),
+              if (!looked)
+                Text(notLooked, style: t.body(15, weight: FontWeight.w600))
+              else
+                Wrap(crossAxisAlignment: WrapCrossAlignment.end, spacing: 8, children: [
+                  Text(commas(count), style: t.isPro ? t.mono(26, weight: FontWeight.w600, color: t.ink) : t.display(30)),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text('awards in $stateName since $since', style: t.body(14, color: t.muted)),
+                  ),
+                ]),
               if (range != null) ...[
                 const SizedBox(height: 8),
                 Text(
@@ -182,7 +191,7 @@ class PastAwardsSection extends StatelessWidget {
                 Text(
                   'From ${commas(range.$1.perYearN)} awards with a value and dates'
                   '${range.$1.monthsMedian == null ? '' : '. Typical length ${range.$1.monthsMedian} months'}.'
-                  '${range.$2 ? ' Too few in $stateName for a range.' : ''}',
+                  '${range.$2 ? fewHere : ''}',
                   style: t.body(13, color: t.muted),
                 ),
               ],
