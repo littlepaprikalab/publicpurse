@@ -42,13 +42,24 @@ class _SavedScreenState extends State<SavedScreen> {
             padding: EdgeInsets.fromLTRB(20, MediaQuery.paddingOf(context).top + 14, 20, 14),
             child: MaxWidth(
               child: Row(children: [
+                // The heading is the title block only: "Mark read" beside it stays its own button
+                // (a button inside a heading makes the web build drop the heading).
                 Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    if (t.isPro) Text('ALERTS AND WATCHLIST', style: t.mono(11, color: t.muted).copyWith(letterSpacing: 1.2)),
-                    Semantics(header: true, child: Text('Saved', style: t.display(t.isPro ? 32 : 40))),
-                  ]),
+                  child: Semantics(
+                    header: true,
+                    container: true,
+                    child: Row(children: [
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          if (t.isPro) Text('ALERTS AND WATCHLIST', semanticsLabel: 'Alerts and watchlist', style: t.mono(11, color: t.muted).copyWith(letterSpacing: 1.2)),
+                          Text('Saved', style: t.display(t.isPro ? 32 : 40)),
+                        ]),
+                      ),
+                      // Part of the heading ("Saved, 2 new"), so it isn't read before it.
+                      if (t.isFun && unread > 0) Sticker('$unread new', color: t.mint, angle: -3),
+                    ]),
+                  ),
                 ),
-                if (t.isFun && unread > 0) Sticker('$unread new', color: t.mint, angle: -3),
                 if (unread > 0)
                   TextButton(onPressed: s.markAlertsRead, child: Text('Mark read', style: t.body(14, weight: FontWeight.w600, color: t.isPro ? t.primary : t.ink))),
               ]),
@@ -57,7 +68,7 @@ class _SavedScreenState extends State<SavedScreen> {
           MaxWidth(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              child: SeparateStops(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 if (amended.isNotEmpty || fresh.isNotEmpty) ...[
                   if (t.isPro) ...[const NumberedHeading(1, 'Overnight'), const SizedBox(height: 12)],
                   _alerts(s, amended, fresh),
@@ -66,20 +77,25 @@ class _SavedScreenState extends State<SavedScreen> {
                 if (t.isPro)
                   NumberedHeading(amended.isEmpty && fresh.isEmpty ? 1 : 2, 'Your watchlist', trailing: Text('${saved.length} saved', style: t.mono(13, color: t.muted)))
                 else
-                  Row(children: [
-                    Expanded(child: Text('Saved', style: t.display(24))),
-                    if (saved.isNotEmpty)
-                      Container(
-                        width: 40,
-                        height: 40,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(color: t.lemon, borderRadius: BorderRadius.circular(10), border: Border.all(color: t.ink, width: t.borderWidth)),
-                        child: Text('${saved.length}', style: t.display(16)),
-                      ),
-                  ]),
+                  // A heading with its count: "Saved, 2 notices".
+                  Semantics(
+                    header: true,
+                    container: true,
+                    child: Row(children: [
+                      Expanded(child: Text('Saved', style: t.display(24))),
+                      if (saved.isNotEmpty)
+                        Container(
+                          width: 40,
+                          height: 40,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(color: t.lemon, borderRadius: BorderRadius.circular(10), border: Border.all(color: t.ink, width: t.borderWidth)),
+                          child: Text('${saved.length}', semanticsLabel: '${saved.length} ${saved.length == 1 ? 'notice' : 'notices'}', style: t.display(16)),
+                        ),
+                    ]),
+                  ),
                 const SizedBox(height: 12),
                 if (saved.isEmpty) _empty(context) else _watchlist(s, saved),
-              ]),
+              ])),
             ),
           ),
         ],
@@ -132,7 +148,8 @@ class _SavedScreenState extends State<SavedScreen> {
             ),
           ),
         ),
-        Positioned(top: -14, left: 18, child: Sticker('Amended', color: t.coral, angle: -3, size: 12)),
+        // The card itself reads "Amended: ...".
+        Positioned(top: -14, left: 18, child: ExcludeSemantics(child: Sticker('Amended', color: t.coral, angle: -3, size: 12))),
       ]);
     }
     return Semantics(

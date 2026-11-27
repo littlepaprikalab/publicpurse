@@ -83,7 +83,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
             MaxWidth(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: t.isPro ? _pro(s, fits, sh, today) : _fun(s, fits, sh, today),
+                // Without this every line above the search field became the field's name.
+                child: SeparateStops(child: t.isPro ? _pro(s, fits, sh, today) : _fun(s, fits, sh, today)),
               ),
             ),
           ],
@@ -99,18 +100,16 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final shell = ShellController.maybeOf(context);
     final snap = s.snapshot;
     final edition = (snap.allStates ? 'National' : snap.editionPlace).toUpperCase();
+    // The masthead reads as one line after the "Public Purse" heading, carried by the edition row
+    // (a zero-size node is dropped by Flutter, so it can't sit on an empty box).
+    final masthead =
+        'The Morning Bulletin. ${edition[0]}${edition.substring(1).toLowerCase()} edition, data from ${dateLong(snap.dataDate)}${s.usingDemo ? ', made-up demo data' : ''}.';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      // Read as one line, not six fragments: "Public Purse, The Morning Bulletin, Texas edition, data from ..."
-      Semantics(
-        container: true,
-        label: 'Public Purse, The Morning Bulletin. ${edition[0]}${edition.substring(1).toLowerCase()} edition, data from ${dateLong(snap.dataDate)}${s.usingDemo ? ', made-up demo data' : ''}.',
-        child: const SizedBox.shrink(),
-      ),
       const SizedBox(height: 12),
       Row(children: [
         Icon(Icons.shopping_basket_outlined, size: 16, color: t.accentDark),
         const SizedBox(width: 8),
-        Expanded(child: Text('THE MORNING BULLETIN', style: t.label(color: t.primary).copyWith(letterSpacing: 1.8))),
+        Expanded(child: ExcludeSemantics(child: Text('THE MORNING BULLETIN', style: t.label(color: t.primary).copyWith(letterSpacing: 1.8)))),
         SquareIconButton(icon: Icons.notifications_none, label: 'Alerts', badge: s.unreadAlerts, onTap: () => shell?.goTo(AppTab.saved)),
       ]),
       const SizedBox(height: 4),
@@ -118,11 +117,16 @@ class _ExploreScreenState extends State<ExploreScreen> {
       const SizedBox(height: 8),
       Container(height: 4, decoration: BoxDecoration(border: Border(top: BorderSide(color: t.primary, width: 2), bottom: BorderSide(color: t.primary)))),
       const SizedBox(height: 6),
-      Row(children: [
-        Expanded(child: Text('$edition EDITION', style: t.label(size: 11).copyWith(letterSpacing: 1.4))),
-        if (s.usingDemo) ...[const Tag('Demo data', mono: true), const SizedBox(width: 8)],
-        Text(dateLong(snap.dataDate).toUpperCase(), style: t.label(size: 11).copyWith(letterSpacing: 1.4)),
-      ]),
+      Semantics(
+        container: true,
+        label: masthead,
+        excludeSemantics: true,
+        child: Row(children: [
+          Expanded(child: Text('$edition EDITION', style: t.label(size: 11).copyWith(letterSpacing: 1.4))),
+          if (s.usingDemo) ...[const Tag('Demo data', mono: true), const SizedBox(width: 8)],
+          Text(dateLong(snap.dataDate).toUpperCase(), style: t.label(size: 11).copyWith(letterSpacing: 1.4)),
+        ]),
+      ),
       const SizedBox(height: 6),
       Container(height: 1, color: t.primary),
       if (s.usingDemo) _realDataLink(s),
@@ -132,7 +136,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       ],
       if (s.loadError != null) ...[const SizedBox(height: 10), AmberNote(s.loadError!)],
       const SizedBox(height: 18),
-      Text("TODAY'S LEAD", style: t.label(color: t.accentDark)),
+      Semantics(header: true, child: Text("TODAY'S LEAD", semanticsLabel: "Today's lead", style: t.label(color: t.accentDark))),
       _area(s),
       const SizedBox(height: 4),
       // Sections are separate nodes, so a screen reader can move between them.
@@ -141,7 +145,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         child: fits.isEmpty ? _nothingFits(s, today) : Column(crossAxisAlignment: CrossAxisAlignment.start, children: _lead(s, fits, today)),
       ),
       const SizedBox(height: 22),
-      Semantics(header: true, child: Text('BY THE NUMBERS', style: t.label())),
+      Semantics(header: true, child: Text('BY THE NUMBERS', semanticsLabel: 'By the numbers', style: t.label())),
       const SizedBox(height: 6),
       Container(
         decoration: BoxDecoration(border: Border(top: BorderSide(color: t.primary, width: 2), bottom: BorderSide(color: t.line))),
@@ -158,7 +162,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       const SizedBox(height: 20),
       _searchField(),
       const SizedBox(height: 22),
-      Semantics(container: true, child: _linesTable(s)),
+      SeparateStops(child: _linesTable(s)),
     ]);
   }
 
@@ -250,15 +254,19 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   Widget _searchField() {
     final t = context.t;
-    return TextField(
-      controller: _search,
-      textInputAction: TextInputAction.search,
-      onSubmitted: (_) => _runSearch(),
-      style: t.body(16),
-      decoration: InputDecoration(
-        hintText: t.isPro ? 'Search in plain English: cleaning, no clearance' : 'Ask: easy cleaning, no clearance',
-        prefixIcon: Icon(Icons.search, color: t.isPro ? t.muted : t.ink),
-        suffixIcon: IconButton(icon: Icon(Icons.arrow_forward, color: t.isPro ? t.primary : t.ink), tooltip: 'Search', onPressed: _runSearch),
+    // Named on the field itself: the placeholder disappears once you type.
+    return Semantics(
+      label: 'Search notices',
+      child: TextField(
+        controller: _search,
+        textInputAction: TextInputAction.search,
+        onSubmitted: (_) => _runSearch(),
+        style: t.body(16),
+        decoration: InputDecoration(
+          hintText: t.isPro ? 'Search in plain English: cleaning, no clearance' : 'Ask: easy cleaning, no clearance',
+          prefixIcon: Icon(Icons.search, color: t.isPro ? t.muted : t.ink),
+          suffixIcon: IconButton(icon: Icon(Icons.arrow_forward, color: t.isPro ? t.primary : t.ink), tooltip: 'Search', onPressed: _runSearch),
+        ),
       ),
     );
   }
@@ -287,15 +295,18 @@ class _ExploreScreenState extends State<ExploreScreen> {
         Expanded(child: Semantics(header: true, child: Text('Your lines of work', style: t.display(20)))),
         TextButton(onPressed: () => openBrowseAll(context), child: Text('All $total lines', style: t.body(15, weight: FontWeight.w600, color: t.primary))),
       ]),
-      Container(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: t.primary))),
-        child: Row(children: [
-          SizedBox(width: 64, child: Text('NAICS', style: header)),
-          Expanded(child: Text('LINE OF WORK', style: header)),
-          SizedBox(width: 44, child: Text('OPEN', style: header, textAlign: TextAlign.right)),
-          SizedBox(width: 72, child: Text('WEEK', style: header, textAlign: TextAlign.right)),
-        ]),
+      // Column titles are for the eye; each row reads "Custodial: 39 open, down 22% this week".
+      ExcludeSemantics(
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: t.primary))),
+          child: Row(children: [
+            SizedBox(width: 64, child: Text('NAICS', style: header)),
+            Expanded(child: Text('LINE OF WORK', style: header)),
+            SizedBox(width: 44, child: Text('OPEN', style: header, textAlign: TextAlign.right)),
+            SizedBox(width: 72, child: Text('WEEK', style: header, textAlign: TextAlign.right)),
+          ]),
+        ),
       ),
       for (final c in lines)
         Semantics(
@@ -393,15 +404,19 @@ class _ExploreScreenState extends State<ExploreScreen> {
           child: fits.isEmpty
               ? _funNothing(s, today)
               : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Overnight, Ember read ${commas(s.snapshot.readCount)} notices.', style: t.body(15, weight: FontWeight.w700)),
-                  const SizedBox(height: 4),
-                  Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-                    Text('${fits.length}', style: t.display(fits.length > 99 ? 72 : 100, height: 1)),
-                    const SizedBox(width: 12),
-                    Expanded(child: Text(fits.length == 1 ? 'looks winnable for you' : 'look winnable for you', style: t.display(26, height: 1.1))),
-                  ]),
-                  const SizedBox(height: 8),
-                  Text(leadNote(fits.first, today), style: t.body(15, weight: FontWeight.w500)),
+                  MergeSemantics(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Overnight, Ember read ${commas(s.snapshot.readCount)} notices.', style: t.body(15, weight: FontWeight.w700)),
+                      const SizedBox(height: 4),
+                      Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                        Text('${fits.length}', style: t.display(fits.length > 99 ? 72 : 100, height: 1)),
+                        const SizedBox(width: 12),
+                        Expanded(child: Text(fits.length == 1 ? 'looks winnable for you' : 'look winnable for you', style: t.display(26, height: 1.1))),
+                      ]),
+                      const SizedBox(height: 8),
+                      Text(leadNote(fits.first, today), style: t.body(15, weight: FontWeight.w500)),
+                    ]),
+                  ),
                   const SizedBox(height: 14),
                   Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
                     SkinButton(label: 'See my ${fits.length}', onPressed: () => _list('Your ${fits.length} good fits', fits, note: matchingRulesShort(p))),
@@ -416,7 +431,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       const SizedBox(height: 22),
       _searchField(),
       const SizedBox(height: 24),
-      Text('Quick picks', style: t.display(24)),
+      Semantics(header: true, child: Text('Quick picks', style: t.display(24))),
       const SizedBox(height: 12),
       SizedBox(
         height: 196,
@@ -428,7 +443,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       ),
       const SizedBox(height: 24),
       Row(children: [
-        Expanded(child: Text('Pick your lane', style: t.display(24))),
+        Expanded(child: Semantics(header: true, child: Text('Pick your lane', style: t.display(24)))),
         TextButton(
           onPressed: () => openBrowseAll(context),
           child: Text('Browse all ${s.snapshot.categories.where((c) => c.name != 'Unclear').length}',

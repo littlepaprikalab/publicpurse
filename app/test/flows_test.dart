@@ -1,13 +1,14 @@
 // End-to-end checks from docs/BUILD_PLAN.md (M4, M5) against a fake Ember.
 import 'dart:convert';
-import 'dart:math' as math;
 import 'dart:io';
+import 'dart:math' as math;
 
-import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter/semantics.dart' show SemanticsAction, SemanticsData, SemanticsNode;
+import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:public_purse/main.dart';
 import 'package:public_purse/models/ask.dart';
 import 'package:public_purse/models/memory.dart';
 import 'package:public_purse/models/notice.dart';
@@ -16,6 +17,7 @@ import 'package:public_purse/screens/ask_sheet.dart';
 import 'package:public_purse/screens/brief_screen.dart';
 import 'package:public_purse/screens/category_screen.dart';
 import 'package:public_purse/screens/notice_screen.dart';
+import 'package:public_purse/screens/routes.dart';
 import 'package:public_purse/screens/saved_screen.dart';
 import 'package:public_purse/screens/settings_screen.dart';
 import 'package:public_purse/services/ask_service.dart';
@@ -496,6 +498,51 @@ void main() {
           sem.dispose();
         });
       }
+    }
+    // Explore and Saved, opened the way the app opens them (debug links, demo data).
+    Future<void> openLinked(WidgetTester tester, Map<String, String> link) async {
+      tester.view.physicalSize = const Size(1170, 15000);
+      final st = AppState(store: LocalStore(MemoryKeyValue()), persist: false, clock: () => DateTime(2026, 11, 25, 9));
+      st.loadMemoryNow();
+      DebugLink(params: link).applyTo(st);
+      await tester.runAsync(st.init);
+      DebugLink(params: link).applyAfterLoad(st);
+      await tester.pumpWidget(PublicPurseApp(state: st, link: DebugLink(params: link)));
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+    }
+
+    for (final skin in Skin.values) {
+      testWidgets('${skin.name} explore: the masthead is read, the search field is named, headings hold no buttons', (tester) async {
+        final sem = tester.ensureSemantics();
+        await openLinked(tester, {'screen': 'explore', 'skin': skin.name, 'data': 'demo'});
+        final all = nodes(tester);
+        expect([for (final d in all) if (d.flagsCollection.isHeader) d.label],
+            skin == Skin.pro ? ['Public Purse', "Today's lead", 'By the numbers', 'Your lines of work'] : ['Morning, Maria', 'Quick picks', 'Pick your lane']);
+        // It was named by every line above it, and by only its placeholder once you typed.
+        expect([for (final d in all) if (d.flagsCollection.isTextField) d.label.split('\n').first], ['Search notices']);
+        if (skin == Skin.pro) {
+          expect(all.where((d) => d.label.startsWith('The Morning Bulletin. Texas edition, data from')), hasLength(1),
+              reason: 'the masthead line was on a zero-size node, which Flutter drops');
+          expect(all.where((d) => d.label.contains('LINE OF WORK')), isEmpty, reason: 'column titles are for the eye');
+        } else {
+          expect(all.where((d) => d.label.startsWith('Overnight, Ember read') && d.label.contains('look winnable for you')), hasLength(1));
+        }
+        expect(all.where((d) => d.label.startsWith('Custodial: 39 open') && d.hasAction(SemanticsAction.tap)), hasLength(1));
+        sem.dispose();
+      });
+
+      testWidgets('${skin.name} saved: the heading is the title, "Mark read" stays a button', (tester) async {
+        final sem = tester.ensureSemantics();
+        await openLinked(tester, {'screen': 'saved', 'save': 'demo-01,demo-05', 'skin': skin.name, 'data': 'demo'});
+        final all = nodes(tester);
+        expect([for (final d in all) if (d.flagsCollection.isHeader) d.label],
+            skin == Skin.pro ? ['Alerts and watchlist\nSaved', '01\nOvernight', '02\nYour watchlist'] : ['Saved\n2 new', 'Saved\n2 notices']);
+        expect(all.where((d) => d.label == 'Mark read' && d.hasAction(SemanticsAction.tap)), hasLength(1));
+        expect(all.where((d) => d.label == 'Amended'), isEmpty, reason: 'the card already reads "Amended: ..."');
+        sem.dispose();
+      });
     }
   });
 }

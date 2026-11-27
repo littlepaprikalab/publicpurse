@@ -1,5 +1,8 @@
 // Opens every screen in both skins with the demo data and fails on any
 // layout or build exception. Quiet: no output unless something breaks.
+// Also the screen-reader basics on every screen: no heading wraps a button
+// (the web build then drops the heading), and no screen reads as one long stop.
+import 'package:flutter/semantics.dart' show SemanticsAction, SemanticsNode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:public_purse/main.dart';
 import 'package:public_purse/screens/routes.dart';
@@ -39,6 +42,7 @@ void main() {
         final link = {...sc, 'skin': skin, 'data': data};
         if (data == 'live' && sc['id'] != null) link['id'] = '';
         testWidgets('$skin $data ${sc.values.join(' ')}', (tester) async {
+          final sem = tester.ensureSemantics();
           tester.view.physicalSize = const Size(390 * 3, 844 * 3);
           tester.view.devicePixelRatio = 3;
           addTearDown(tester.view.reset);
@@ -53,6 +57,28 @@ void main() {
             fail('$e $where');
           }
           expect(find.byType(ErrorWidget), findsNothing);
+          bool hasButton(SemanticsNode n) {
+            var found = false;
+            n.visitChildren((c) {
+              final d = c.getSemanticsData();
+              found = d.flagsCollection.isButton || d.hasAction(SemanticsAction.tap) || hasButton(c);
+              return !found;
+            });
+            return found;
+          }
+
+          void check(SemanticsNode n) {
+            final d = n.getSemanticsData();
+            if (d.flagsCollection.isHeader) expect(hasButton(n), isFalse, reason: 'a heading wraps a button: "${d.label}"');
+            if (d.label.length >= 700) fail('one long stop (${d.label.length} chars): "${d.label.substring(0, 60)}..."');
+            n.visitChildren((c) {
+              check(c);
+              return true;
+            });
+          }
+
+          check(tester.binding.renderViews.first.owner!.semanticsOwner!.rootSemanticsNode!);
+          sem.dispose();
         });
       }
     }
