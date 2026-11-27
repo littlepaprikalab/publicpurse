@@ -584,10 +584,16 @@ class _NoticeScreenState extends State<NoticeScreen> {
             MergeSemantics(
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 10),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  SizedBox(width: 130, child: Text(r.$1, style: t.body(13, weight: FontWeight.w600, color: t.muted))),
-                  Expanded(child: Text(r.$2, style: t.body(14))),
-                ]),
+                // Large text: the name above its value, so the value gets the full width.
+                child: largeText(context)
+                    ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(r.$1, style: t.body(13, weight: FontWeight.w600, color: t.muted)),
+                        Text(r.$2, style: t.body(14)),
+                      ])
+                    : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        SizedBox(width: 130, child: Text(r.$1, style: t.body(13, weight: FontWeight.w600, color: t.muted))),
+                        Expanded(child: Text(r.$2, style: t.body(14))),
+                      ]),
               ),
             ),
           ],

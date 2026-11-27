@@ -113,29 +113,35 @@ class PickRow extends StatelessWidget {
           onTap: onTap,
           semanticLabel: sem,
           child: ExcludeSemantics(
-            child: Row(children: [
-              Container(
+            child: Builder(builder: (context) {
+              final badge = Container(
                 width: 44,
                 height: 44,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(color: colors[(rank - 1) % 3], borderRadius: BorderRadius.circular(10), border: Border.all(color: t.ink, width: t.borderWidth)),
-                child: Text('$rank', style: t.display(22)),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(notice.summary, style: t.display(17, weight: FontWeight.w700), maxLines: 3, overflow: TextOverflow.ellipsis),
-                  const SizedBox(height: 4),
-                  Text(notice.place, style: t.body(14, color: t.muted)),
-                ]),
-              ),
-              const SizedBox(width: 8),
-              Container(
+                child: FittedBox(fit: BoxFit.scaleDown, child: Text('$rank', style: t.display(22))),
+              );
+              final text = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(notice.summary, style: t.display(17, weight: FontWeight.w700), maxLines: 3, overflow: TextOverflow.ellipsis),
+                const SizedBox(height: 4),
+                Text(notice.place, style: t.body(14, color: t.muted)),
+              ]);
+              final days = Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(color: t.lemon, borderRadius: BorderRadius.circular(10), border: Border.all(color: t.ink, width: 2)),
                 child: Text(d == null ? '—' : '${d}d', style: t.display(15)),
-              ),
-            ]),
+              );
+              // Large text: rank and days on top, the title across the card (squeezed between
+              // them, titles broke mid-word).
+              if (largeText(context)) {
+                return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [badge, const Spacer(), days]),
+                  const SizedBox(height: 10),
+                  text,
+                ]);
+              }
+              return Row(children: [badge, const SizedBox(width: 14), Expanded(child: text), const SizedBox(width: 8), days]);
+            }),
           ),
         ),
       );
@@ -150,22 +156,34 @@ class PickRow extends StatelessWidget {
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(width: 34, child: Text('$rank', style: t.display(30, color: t.accentDark))),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(notice.summary, style: t.body(17, weight: FontWeight.w600, height: 1.25), maxLines: 3, overflow: TextOverflow.ellipsis),
-                const SizedBox(height: 4),
-                Text(noticeSubline(notice, clearance: false), style: t.body(14, color: t.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
-              ]),
-            ),
-            const SizedBox(width: 10),
-            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          child: Builder(builder: (context) {
+            final rankText = Text('$rank', style: t.display(30, color: t.accentDark));
+            final text = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(notice.summary, style: t.body(17, weight: FontWeight.w600, height: 1.25), maxLines: 3, overflow: TextOverflow.ellipsis),
+              const SizedBox(height: 4),
+              Text(noticeSubline(notice, clearance: false), style: t.body(14, color: t.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
+            ]);
+            final due = Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
               markDays ? PencilUnderline(child: daysText) : daysText,
               Text(dateShort(notice.due), style: t.body(13, color: t.muted)),
-            ]),
-          ]),
+            ]);
+            // Large text: rank and days on top, the title across the row (squeezed between
+            // them, titles broke mid-word: "Quarter-ly").
+            if (largeText(context)) {
+              return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [rankText, const Spacer(), due]),
+                const SizedBox(height: 6),
+                text,
+              ]);
+            }
+            return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SizedBox(width: 34, child: rankText),
+              const SizedBox(width: 10),
+              Expanded(child: text),
+              const SizedBox(width: 10),
+              due,
+            ]);
+          }),
         ),
       ),
     );

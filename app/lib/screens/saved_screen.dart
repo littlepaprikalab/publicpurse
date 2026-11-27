@@ -54,7 +54,8 @@ class _SavedScreenState extends State<SavedScreen> {
                 // The heading is the title block only: "Mark read" beside it stays its own button
                 // (a button inside a heading makes the web build drop the heading).
                 Widget heading(Widget child) => Semantics(header: true, container: true, child: child);
-                if (largeText(context)) {
+                // Large text or a narrow phone: "Mark read" goes under the heading.
+                if (tightRow(context)) {
                   return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     heading(Wrap(spacing: 10, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [titleBlock, ?sticker])),
                     ?markRead,

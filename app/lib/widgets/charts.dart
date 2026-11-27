@@ -38,178 +38,183 @@ class SweetSpotChart extends StatelessWidget {
         '${spot.inSpot} in the sweet spot (at least 2 weeks left, newcomer score 4 or 5). '
         '${top.isEmpty ? 'No top picks.' : 'Top picks: ${spot.top3.asMap().entries.map((e) => '${e.key + 1}, ${e.value.summary}').join('; ')}.'}';
     // Its own stop: the label states the numbers; each dot stays a button.
+    // A picture with fixed geometry: its words scale up to 130%, no further, so they don't
+    // collide at large text. The same facts are in its label, the legend and Top 3 below.
     return Semantics(
       container: true,
       label: label,
-      child: LayoutBuilder(
-        builder: (context, c) {
-          final w = c.maxWidth;
-          const left = 52.0, right = 10.0, topPad = 12.0, bottom = 30.0;
-          final plotW = w - left - right, plotH = height - topPad - bottom;
-          double x(num days) => left + plotW * (days / kChartMaxDays);
-          double y(num score) => topPad + plotH * ((5 - score) / 4);
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.3,
+        child: LayoutBuilder(
+          builder: (context, c) {
+            final w = c.maxWidth;
+            const left = 52.0, right = 10.0, topPad = 12.0, bottom = 30.0;
+            final plotW = w - left - right, plotH = height - topPad - bottom;
+            double x(num days) => left + plotW * (days / kChartMaxDays);
+            double y(num score) => topPad + plotH * ((5 - score) / 4);
 
-          // Top 3 markers: spread apart horizontally so each number stays readable.
-          final topPos = <String, Offset>{};
-          for (final id in top) {
-            final p = spot.points.firstWhere((q) => q.notice.id == id);
-            var c = Offset(x(p.days), y(p.score));
-            for (var k = 0; k < 6 && topPos.values.any((o) => (o - c).distance < 32); k++) {
-              c = c.translate(c.dx + 34 > left + plotW ? -34 : 34, 0);
+            // Top 3 markers: spread apart horizontally so each number stays readable.
+            final topPos = <String, Offset>{};
+            for (final id in top) {
+              final p = spot.points.firstWhere((q) => q.notice.id == id);
+              var c = Offset(x(p.days), y(p.score));
+              for (var k = 0; k < 6 && topPos.values.any((o) => (o - c).distance < 32); k++) {
+                c = c.translate(c.dx + 34 > left + plotW ? -34 : 34, 0);
+              }
+              topPos[id] = c;
             }
-            topPos[id] = c;
-          }
-          final dots = <Widget>[];
-          final sorted = [...spot.points]
-            ..sort((a, b) {
-              final ra = top.contains(a.notice.id) ? 2 : (a.inSpot ? 1 : 0), rb = top.contains(b.notice.id) ? 2 : (b.inSpot ? 1 : 0);
-              return ra - rb;
-            });
-          for (final p in sorted) {
-            final rank = top.indexOf(p.notice.id);
-            final jx = rank >= 0 ? 0 : _jitter(p.notice.id, 1) * 2.4;
-            final jy = rank >= 0 ? 0 : _jitter(p.notice.id, 2) * 0.5;
-            final r = rank >= 0 ? 15.0 : [5.0, 7.5, 10.5][p.size];
-            final cx = rank >= 0 ? topPos[p.notice.id]!.dx : x((p.days + jx).clamp(0, kChartMaxDays));
-            final cy = rank >= 0 ? topPos[p.notice.id]!.dy : y((p.score + jy).clamp(1, 5));
-            final Color fill;
-            final Color? stroke;
-            if (rank >= 0) {
-              fill = t.isPro ? t.accent : t.ink;
-              stroke = t.isPro ? t.primary : t.ink;
-            } else if (p.inSpot) {
-              fill = t.isPro ? t.primary : t.coral;
-              stroke = t.isFun ? t.ink : null;
-            } else {
-              fill = t.isPro ? const Color(0xFFC3CDD9) : const Color(0xFFD8CCB8);
-              stroke = null;
-            }
-            dots.add(
-              Positioned(
-                left: cx - r,
-                top: cy - r,
-                child: Semantics(
-                  button: true,
-                  container: true,
-                  onTap: () => onTap(p.notice),
-                  label:
-                      '${rank >= 0 ? 'Pick ${rank + 1}: ' : ''}${p.notice.summary}, ${p.days >= kChartMaxDays ? '$kChartMaxDays or more days' : daysLeftText(p.days)} left, newcomer score ${p.score}',
-                  excludeSemantics: true,
-                  child: GestureDetector(
+            final dots = <Widget>[];
+            final sorted = [...spot.points]
+              ..sort((a, b) {
+                final ra = top.contains(a.notice.id) ? 2 : (a.inSpot ? 1 : 0), rb = top.contains(b.notice.id) ? 2 : (b.inSpot ? 1 : 0);
+                return ra - rb;
+              });
+            for (final p in sorted) {
+              final rank = top.indexOf(p.notice.id);
+              final jx = rank >= 0 ? 0 : _jitter(p.notice.id, 1) * 2.4;
+              final jy = rank >= 0 ? 0 : _jitter(p.notice.id, 2) * 0.5;
+              final r = rank >= 0 ? 15.0 : [5.0, 7.5, 10.5][p.size];
+              final cx = rank >= 0 ? topPos[p.notice.id]!.dx : x((p.days + jx).clamp(0, kChartMaxDays));
+              final cy = rank >= 0 ? topPos[p.notice.id]!.dy : y((p.score + jy).clamp(1, 5));
+              final Color fill;
+              final Color? stroke;
+              if (rank >= 0) {
+                fill = t.isPro ? t.accent : t.ink;
+                stroke = t.isPro ? t.primary : t.ink;
+              } else if (p.inSpot) {
+                fill = t.isPro ? t.primary : t.coral;
+                stroke = t.isFun ? t.ink : null;
+              } else {
+                fill = t.isPro ? const Color(0xFFC3CDD9) : const Color(0xFFD8CCB8);
+                stroke = null;
+              }
+              dots.add(
+                Positioned(
+                  left: cx - r,
+                  top: cy - r,
+                  child: Semantics(
+                    button: true,
+                    container: true,
                     onTap: () => onTap(p.notice),
-                    child: Container(
-                      width: r * 2,
-                      height: r * 2,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: fill,
-                        shape: BoxShape.circle,
-                        border: stroke == null ? null : Border.all(color: stroke, width: rank >= 0 ? 2.5 : 1.5),
+                    label:
+                        '${rank >= 0 ? 'Pick ${rank + 1}: ' : ''}${p.notice.summary}, ${p.days >= kChartMaxDays ? '$kChartMaxDays or more days' : daysLeftText(p.days)} left, newcomer score ${p.score}',
+                    excludeSemantics: true,
+                    child: GestureDetector(
+                      onTap: () => onTap(p.notice),
+                      child: Container(
+                        width: r * 2,
+                        height: r * 2,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: fill,
+                          shape: BoxShape.circle,
+                          border: stroke == null ? null : Border.all(color: stroke, width: rank >= 0 ? 2.5 : 1.5),
+                        ),
+                        child: rank >= 0
+                            ? Text(
+                                '${rank + 1}',
+                                style: t.body(14, weight: FontWeight.w800, color: t.isPro ? t.primary : t.lemon),
+                              )
+                            : null,
                       ),
-                      child: rank >= 0
-                          ? Text(
-                              '${rank + 1}',
-                              style: t.body(14, weight: FontWeight.w800, color: t.isPro ? t.primary : t.lemon),
-                            )
-                          : null,
                     ),
                   ),
                 ),
+              );
+            }
+
+            final zoneL = x(kSweetSpotDays) - 6, zoneT = y(5) - 16, zoneR = x(kChartMaxDays) + 8, zoneB = y(4) + 16;
+            // The top-3 cluster, for Ember's circle and note.
+            Rect? cluster;
+            for (final c in topPos.values) {
+              final r = Rect.fromCircle(center: c, radius: 18);
+              cluster = cluster == null ? r : cluster.expandToInclude(r);
+            }
+
+            return SizedBox(
+              height: height,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  // grid lines and labels
+                  for (var s = 1; s <= 5; s++)
+                    Positioned(
+                      left: left,
+                      right: right,
+                      top: y(s),
+                      child: Container(height: 1, color: t.isPro ? t.line : const Color(0xFFE8DCC8)),
+                    ),
+                  // Axis words are for the eye; the chart's label says it all.
+                  Positioned(
+                    left: 0,
+                    top: y(5) - 9,
+                    child: ExcludeSemantics(
+                      child: Text(
+                        'easy',
+                        style: t.body(13, weight: FontWeight.w600, color: t.muted),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: 0,
+                    top: y(1) - 9,
+                    child: ExcludeSemantics(
+                      child: Text(
+                        'hard',
+                        style: t.body(13, weight: FontWeight.w600, color: t.muted),
+                      ),
+                    ),
+                  ),
+                  for (final (d, l) in _xTicks)
+                    Positioned(
+                      left: x(d) - (d == 0 ? 0 : 16),
+                      top: height - bottom + 10,
+                      child: ExcludeSemantics(child: Text(l, style: t.body(12, color: t.muted))),
+                    ),
+                  // sweet spot zone
+                  Positioned(
+                    left: zoneL,
+                    top: zoneT,
+                    width: zoneR - zoneL,
+                    height: zoneB - zoneT,
+                    child: CustomPaint(
+                      painter: _DashedRect(
+                        color: t.isPro ? t.accentDark : t.ink,
+                        fill: t.isPro ? t.accentTint : t.mint,
+                        radius: t.isPro ? 10 : 14,
+                        width: t.isPro ? 1.2 : 2.5,
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    right: right + 6,
+                    top: zoneB - 26,
+                    child: ExcludeSemantics(
+                      child: t.isPro
+                          ? Text('SWEET SPOT', style: t.label(color: t.accentDark, size: 11))
+                          : Sticker('Sweet spot', color: t.lemon, angle: -4, size: 11),
+                    ),
+                  ),
+                  ...dots,
+                  if (cluster != null && t.isPro) ...[
+                    Positioned(
+                      left: cluster.left - 4,
+                      top: cluster.top - 4,
+                      width: cluster.width + 8,
+                      height: cluster.height + 8,
+                      child: const IgnorePointer(child: PencilCircle(padX: 6, padY: 8, child: SizedBox.expand())),
+                    ),
+                    Positioned(
+                      left: (cluster.center.dx + 10).clamp(0, w - 130),
+                      top: math.min(zoneB + 8, height - bottom - 52),
+                      child: const IgnorePointer(child: HandNote('start with\nthese 3', size: 22, angle: -4)),
+                    ),
+                  ],
+                ],
               ),
             );
-          }
-
-          final zoneL = x(kSweetSpotDays) - 6, zoneT = y(5) - 16, zoneR = x(kChartMaxDays) + 8, zoneB = y(4) + 16;
-          // The top-3 cluster, for Ember's circle and note.
-          Rect? cluster;
-          for (final c in topPos.values) {
-            final r = Rect.fromCircle(center: c, radius: 18);
-            cluster = cluster == null ? r : cluster.expandToInclude(r);
-          }
-
-          return SizedBox(
-            height: height,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                // grid lines and labels
-                for (var s = 1; s <= 5; s++)
-                  Positioned(
-                    left: left,
-                    right: right,
-                    top: y(s),
-                    child: Container(height: 1, color: t.isPro ? t.line : const Color(0xFFE8DCC8)),
-                  ),
-                // Axis words are for the eye; the chart's label says it all.
-                Positioned(
-                  left: 0,
-                  top: y(5) - 9,
-                  child: ExcludeSemantics(
-                    child: Text(
-                      'easy',
-                      style: t.body(13, weight: FontWeight.w600, color: t.muted),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  left: 0,
-                  top: y(1) - 9,
-                  child: ExcludeSemantics(
-                    child: Text(
-                      'hard',
-                      style: t.body(13, weight: FontWeight.w600, color: t.muted),
-                    ),
-                  ),
-                ),
-                for (final (d, l) in _xTicks)
-                  Positioned(
-                    left: x(d) - (d == 0 ? 0 : 16),
-                    top: height - bottom + 10,
-                    child: ExcludeSemantics(child: Text(l, style: t.body(12, color: t.muted))),
-                  ),
-                // sweet spot zone
-                Positioned(
-                  left: zoneL,
-                  top: zoneT,
-                  width: zoneR - zoneL,
-                  height: zoneB - zoneT,
-                  child: CustomPaint(
-                    painter: _DashedRect(
-                      color: t.isPro ? t.accentDark : t.ink,
-                      fill: t.isPro ? t.accentTint : t.mint,
-                      radius: t.isPro ? 10 : 14,
-                      width: t.isPro ? 1.2 : 2.5,
-                    ),
-                  ),
-                ),
-                Positioned(
-                  right: right + 6,
-                  top: zoneB - 26,
-                  child: ExcludeSemantics(
-                    child: t.isPro
-                        ? Text('SWEET SPOT', style: t.label(color: t.accentDark, size: 11))
-                        : Sticker('Sweet spot', color: t.lemon, angle: -4, size: 11),
-                  ),
-                ),
-                ...dots,
-                if (cluster != null && t.isPro) ...[
-                  Positioned(
-                    left: cluster.left - 4,
-                    top: cluster.top - 4,
-                    width: cluster.width + 8,
-                    height: cluster.height + 8,
-                    child: const IgnorePointer(child: PencilCircle(padX: 6, padY: 8, child: SizedBox.expand())),
-                  ),
-                  Positioned(
-                    left: (cluster.center.dx + 10).clamp(0, w - 130),
-                    top: math.min(zoneB + 8, height - bottom - 52),
-                    child: const IgnorePointer(child: HandNote('start with\nthese 3', size: 22, angle: -4)),
-                  ),
-                ],
-              ],
-            ),
-          );
-        },
+          },
+        ),
       ),
     );
   }
@@ -643,9 +648,13 @@ class TileMap extends StatelessWidget {
                                   ? Border.all(color: t.isPro ? t.accent : t.coral, width: 3)
                                   : (t.isFun ? Border.all(color: t.ink, width: 1.5) : null),
                             ),
-                            child: Text(
-                              e.key,
-                              style: t.body(11, weight: FontWeight.w700, color: t.mapBins[mapBin(counts[e.key] ?? 0, th)].$2),
+                            // Shrinks to fit its tile at large text instead of breaking ("A|K").
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                e.key,
+                                style: t.body(11, weight: FontWeight.w700, color: t.mapBins[mapBin(counts[e.key] ?? 0, th)].$2),
+                              ),
                             ),
                           ),
                         ),

@@ -151,18 +151,27 @@ class _ExploreScreenState extends State<ExploreScreen> {
       const SizedBox(height: 22),
       Semantics(header: true, child: Text('BY THE NUMBERS', semanticsLabel: 'By the numbers', style: t.label())),
       const SizedBox(height: 6),
-      Container(
-        decoration: BoxDecoration(border: Border(top: BorderSide(color: t.primary, width: 2), bottom: BorderSide(color: t.line))),
-        child: IntrinsicHeight(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            _number(sh.newcomer.length, 'Newcomer-friendly', () => _list('Newcomer-friendly', sh.newcomer, note: 'Newcomer score 4 or 5 and no clearance needed.')),
-            Container(width: 1, color: t.line),
-            _number(sh.dueSoon.length, 'Due within 14 days', () => _list('Due within 14 days', sh.dueSoon)),
-            Container(width: 1, color: t.line),
-            _number(sh.sourcesSought.length, 'Sources sought: reply, no bid', () => _list('Sources sought', sh.sourcesSought, note: 'Sources sought: the agency is asking who could do the work. You reply; there is no bid yet.')),
-          ]),
-        ),
-      ),
+      Builder(builder: (context) {
+        final cells = [
+          _number(sh.newcomer.length, 'Newcomer-friendly', () => _list('Newcomer-friendly', sh.newcomer, note: 'Newcomer score 4 or 5 and no clearance needed.')),
+          _number(sh.dueSoon.length, 'Due within 14 days', () => _list('Due within 14 days', sh.dueSoon)),
+          _number(sh.sourcesSought.length, 'Sources sought: reply, no bid', () => _list('Sources sought', sh.sourcesSought, note: 'Sources sought: the agency is asking who could do the work. You reply; there is no bid yet.')),
+        ];
+        final big = largeText(context);
+        return Container(
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: t.primary, width: 2), bottom: BorderSide(color: t.line))),
+          // Large text: one under another (side by side, "Newcomer-friendly" broke mid-word).
+          child: big
+              ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  for (final (i, c) in cells.indexed) ...[if (i > 0) Container(height: 1, color: t.line), c],
+                ])
+              : IntrinsicHeight(
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    for (final (i, c) in cells.indexed) ...[if (i > 0) Container(width: 1, color: t.line), Expanded(child: c)],
+                  ]),
+                ),
+        );
+      }),
       const SizedBox(height: 20),
       _searchField(),
       const SizedBox(height: 22),
@@ -243,8 +252,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   Widget _number(int n, String label, VoidCallback onTap) {
     final t = context.t;
-    return Expanded(
-      child: Semantics(
+    return Semantics(
         button: true,
         label: '$n $label',
         container: true,
@@ -261,7 +269,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
             ]),
           ),
         ),
-      ),
     );
   }
 
@@ -309,18 +316,20 @@ class _ExploreScreenState extends State<ExploreScreen> {
         TextButton(onPressed: () => openBrowseAll(context), child: Text('All $total lines', style: t.body(15, weight: FontWeight.w600, color: t.primary))),
       ]),
       // Column titles are for the eye; each row reads "Custodial: 39 open, down 22% this week".
-      ExcludeSemantics(
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: t.primary))),
-          child: Row(children: [
-            SizedBox(width: 64, child: Text('NAICS', style: header)),
-            Expanded(child: Text('LINE OF WORK', style: header)),
-            SizedBox(width: 44, child: Text('OPEN', style: header, textAlign: TextAlign.right)),
-            SizedBox(width: 72, child: Text('WEEK', style: header, textAlign: TextAlign.right)),
-          ]),
+      // Large text: no columns (they broke "OPEN" mid-word); each row is two lines instead.
+      if (!largeText(context))
+        ExcludeSemantics(
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            decoration: BoxDecoration(border: Border(bottom: BorderSide(color: t.primary))),
+            child: Row(children: [
+              SizedBox(width: 64, child: Text('NAICS', style: header)),
+              Expanded(child: Text('LINE OF WORK', style: header)),
+              SizedBox(width: 44, child: Text('OPEN', style: header, textAlign: TextAlign.right)),
+              SizedBox(width: 72, child: Text('WEEK', style: header, textAlign: TextAlign.right)),
+            ]),
+          ),
         ),
-      ),
       for (final c in lines)
         Semantics(
           button: true,
@@ -333,25 +342,40 @@ class _ExploreScreenState extends State<ExploreScreen> {
             child: Container(
               constraints: const BoxConstraints(minHeight: 46),
               decoration: BoxDecoration(border: Border(bottom: BorderSide(color: t.line))),
-              child: Row(children: [
-                SizedBox(width: 64, child: Text(c.naics, style: t.mono(12, color: t.muted))),
-                Expanded(
-                  child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 6, children: [
-                    Text(c.name, style: t.body(15, weight: FontWeight.w600)),
-                    if (c == hot) const HandNote('heating up', size: 18, angle: -3),
-                  ]),
-                ),
-                SizedBox(width: 52, child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: Text(commas(c.open), textAlign: TextAlign.right, style: t.mono(14, weight: FontWeight.w600)))),
-                SizedBox(
-                  width: 72,
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: c == hot
-                        ? PencilCircle(padX: 6, padY: 6, child: _pct(c.weekChangePct))
-                        : _pct(c.weekChangePct),
-                  ),
-                ),
-              ]),
+              child: largeText(context)
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 6, children: [
+                          Text(c.name, style: t.body(15, weight: FontWeight.w600)),
+                          if (c == hot) const HandNote('heating up', size: 18, angle: -3),
+                        ]),
+                        Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 10, runSpacing: 2, children: [
+                          Text('${commas(c.open)} open', style: t.mono(14, weight: FontWeight.w600)),
+                          _pct(c.weekChangePct),
+                          Text('NAICS ${c.naics}', style: t.mono(12, color: t.muted)),
+                        ]),
+                      ]),
+                    )
+                  : Row(children: [
+                      SizedBox(width: 64, child: Text(c.naics, style: t.mono(12, color: t.muted))),
+                      Expanded(
+                        child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 6, children: [
+                          Text(c.name, style: t.body(15, weight: FontWeight.w600)),
+                          if (c == hot) const HandNote('heating up', size: 18, angle: -3),
+                        ]),
+                      ),
+                      SizedBox(width: 52, child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: Text(commas(c.open), textAlign: TextAlign.right, style: t.mono(14, weight: FontWeight.w600)))),
+                      SizedBox(
+                        width: 72,
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: c == hot
+                              ? PencilCircle(padX: 6, padY: 6, child: _pct(c.weekChangePct))
+                              : _pct(c.weekChangePct),
+                        ),
+                      ),
+                    ]),
             ),
           ),
         ),
@@ -373,32 +397,48 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final name = p.name.isEmpty ? 'there' : p.name;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const SizedBox(height: 14),
-      Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-        Avatar(letter: name.characters.first, size: 52),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Icon(Icons.shopping_basket_outlined, size: 15, color: t.muted),
-              const SizedBox(width: 4),
-              Flexible(child: Text('Public Purse · ${dateShort(s.snapshot.dataDate)}', style: t.body(13, color: t.muted))),
-            ]),
-            Semantics(header: true, child: Text('Morning, $name', style: t.display(30, height: 1.05))),
+      Builder(builder: (context) {
+        final greeting = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(Icons.shopping_basket_outlined, size: 15, color: t.muted),
+            const SizedBox(width: 4),
+            Flexible(child: Text('Public Purse · ${dateShort(s.snapshot.dataDate)}', style: t.body(13, color: t.muted))),
           ]),
-        ),
-        if (s.streak >= 2)
-          Container(
+          Semantics(header: true, child: Text('Morning, $name', style: t.display(30, height: 1.05))),
+        ]);
+        // The streak pill or the alerts button. Its text may wrap only where its width is bounded
+        // (the large-text layout); beside the greeting it keeps its natural width.
+        Widget corner({bool bounded = false}) {
+          if (s.streak < 2) return SquareIconButton(icon: Icons.notifications_none, label: 'Alerts', badge: s.unreadAlerts, onTap: () => shell?.goTo(AppTab.saved));
+          final text = Text('${s.streak}-day streak', style: t.body(13, weight: FontWeight.w700));
+          return Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(999), border: Border.all(color: t.ink, width: t.borderWidth)),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(Icons.local_fire_department_outlined, size: 18, color: t.coral),
               const SizedBox(width: 4),
-              Text('${s.streak}-day streak', style: t.body(13, weight: FontWeight.w700)),
+              bounded ? Flexible(child: text) : text,
             ]),
-          )
-        else
-          SquareIconButton(icon: Icons.notifications_none, label: 'Alerts', badge: s.unreadAlerts, onTap: () => shell?.goTo(AppTab.saved)),
-      ]),
+          );
+        }
+
+        final avatar = Avatar(letter: name.characters.first, size: 52);
+        // Large text: avatar and alerts on a row of their own, the greeting under them at full width
+        // (squeezed between them, "Morning, Maria" broke before its comma).
+        if (largeText(context)) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [avatar, const SizedBox(width: 14), Expanded(child: Align(alignment: Alignment.centerRight, child: corner(bounded: true)))]),
+            const SizedBox(height: 10),
+            greeting,
+          ]);
+        }
+        return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          avatar,
+          const SizedBox(width: 14),
+          Expanded(child: greeting),
+          corner(),
+        ]);
+      }),
       if (s.usingDemo || s.dataAgeDays > 2 || s.loadError != null) ...[
         const SizedBox(height: 12),
         Wrap(spacing: 8, runSpacing: 8, children: [
@@ -421,22 +461,26 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('Overnight, Ember read ${commas(s.snapshot.readCount)} notices.', style: t.body(15, weight: FontWeight.w700)),
                       const SizedBox(height: 4),
-                      // Large text: the number above its caption, scaled to fit the card.
-                      if (largeText(context))
-                        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text('${fits.length}', style: t.display(fits.length > 99 ? 72 : 100, height: 1)),
-                          ),
-                          Text(fits.length == 1 ? 'looks winnable for you' : 'look winnable for you', style: t.display(26, height: 1.1)),
-                        ])
-                      else
-                        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-                          Text('${fits.length}', style: t.display(fits.length > 99 ? 72 : 100, height: 1)),
+                      LayoutBuilder(builder: (context, box) {
+                        final countStyle = t.display(fits.length > 99 ? 72 : 100, height: 1);
+                        final caption = fits.length == 1 ? 'looks winnable for you' : 'look winnable for you';
+                        final captionStyle = t.display(26, height: 1.1);
+                        // The number above its caption (scaled to fit the card) with large text, or
+                        // whenever a word of the caption can't fit beside the number.
+                        final stack = largeText(context) ||
+                            longestWordWidth(context, caption, captionStyle) > box.maxWidth - longestWordWidth(context, '${fits.length}', countStyle) - 12;
+                        if (stack) {
+                          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('${fits.length}', style: countStyle)),
+                            Text(caption, style: captionStyle),
+                          ]);
+                        }
+                        return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                          Text('${fits.length}', style: countStyle),
                           const SizedBox(width: 12),
-                          Expanded(child: Text(fits.length == 1 ? 'looks winnable for you' : 'look winnable for you', style: t.display(26, height: 1.1))),
-                        ]),
+                          Expanded(child: Text(caption, style: captionStyle)),
+                        ]);
+                      }),
                       const SizedBox(height: 8),
                       Text(leadNote(fits.first, today), style: t.body(15, weight: FontWeight.w500)),
                     ]),
@@ -556,6 +600,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
           ),
         ),
     ];
+    // Large text: one tile per row (two across, "Custodial" broke mid-word).
+    if (largeText(context)) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (final tile in tiles) Padding(padding: const EdgeInsets.only(bottom: 16), child: tile),
+      ]);
+    }
     final rows = <Widget>[];
     for (var i = 0; i < tiles.length; i += 2) {
       rows.add(Padding(

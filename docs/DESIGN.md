@@ -98,10 +98,14 @@ Every chart needs a `Semantics` label that states the numbers ("Deadlines by wee
   passage was just read). Length alone is not a problem: a long sentence of a notice is still one passage.
   screens_smoke_test checks structure on every screen (no heading wraps a button; a heading is a title, not
   a block of parts); "Screen reader" in flows_test checks each screen's headings and stops.
-- Large text: nothing may overflow at 200% text on a 320 px phone (large_text_test opens every screen that
-  way, with the app's real fonts; the test font's square glyphs are about twice as wide as real type). A title beside a count or link: `OverflowBar` (one line when it fits, stacked when it doesn't).
+- Large text: nothing may overflow, and no word may break in the middle ("Newcome-r"), at 200% text on a
+  320 px phone (large_text_test opens every screen that way, with the app's real fonts; the test font's
+  square glyphs are about twice as wide as real type). Long emails and links may break. A title beside a count or link: `OverflowBar` (one line when it fits, stacked when it doesn't).
   A big number beside a wrapping caption, or buttons side by side: `largeText(context)` (above 115%) picks a
-  stacked layout, so the default size is untouched. Fixed-height boxes grow by what larger text adds (week
+  stacked layout, so the default size is untouched; rows that only just fit on a normal phone use
+  `tightRow(context)` (also under 360 px wide). Where a word must fit beside something (a title beside the
+  back button, a caption beside a number, a segmented label), measure it with `longestWordWidth`. A chart
+  with fixed geometry caps its own words at 130% (its label, legend and lists carry the facts). Fixed-height boxes grow by what larger text adds (week
   bars measure their labels) or draw smaller when their box is short (the Look preview).
 
 ## Copy voice

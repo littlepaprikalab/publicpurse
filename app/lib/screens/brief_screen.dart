@@ -688,7 +688,8 @@ class _StampState extends State<_Stamp> with SingleTickerProviderStateMixin {
             child: Transform.rotate(angle: (1 - v) * 0.12, child: Transform.scale(scale: 1.15 - 0.15 * v, child: child)),
           );
         },
-        child: stamp,
+        // The stamp is a picture: at large text it scales down to fit rather than break "MAYB|E".
+        child: t.isFun ? stamp : FittedBox(fit: BoxFit.scaleDown, child: stamp),
       ),
     );
   }

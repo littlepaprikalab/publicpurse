@@ -387,17 +387,30 @@ class Segmented<T> extends StatelessWidget {
   final bool compact;
   final Color? funSelected;
 
+  TextStyle _style(SkinTokens t, bool sel) =>
+      t.isFun ? t.display(compact ? 14 : 16, weight: FontWeight.w700) : t.body(compact ? 14 : 15, weight: sel ? FontWeight.w700 : FontWeight.w500);
+
   @override
   Widget build(BuildContext context) {
+    if (!largeText(context)) return _control(context, fill: expand, vertical: false);
+    // Large text: fill the width with equal cells whose labels wrap; and when a label's longest
+    // word can't fit its cell ("Real snapshot", "Across US"), one option per line instead.
+    return LayoutBuilder(builder: (context, box) {
+      final t = context.t;
+      final cellWidth = box.maxWidth / options.length - (compact ? 12 : 32) - (t.isFun ? 10 : 2);
+      final fits = options.every((o) => longestWordWidth(context, o.$2, _style(t, true)) <= cellWidth);
+      return _control(context, fill: true, vertical: !fits);
+    });
+  }
+
+  Widget _control(BuildContext context, {required bool fill, required bool vertical}) {
     final t = context.t;
-    // Large text: fill the width with equal cells whose labels wrap, as an expanded control does,
-    // instead of running past the screen edge. At the default size, unchanged.
-    final fill = expand || largeText(context);
     final children = <Widget>[];
     for (var i = 0; i < options.length; i++) {
       final (v, label) = options[i];
       final sel = v == value;
       final bg = sel ? (t.isFun ? (funSelected ?? t.ink) : t.primary) : Colors.transparent;
+      final divider = BorderSide(color: t.primary);
       final cell = Semantics(
         button: true,
         container: true,
@@ -409,33 +422,34 @@ class Segmented<T> extends StatelessWidget {
             child: Container(
               constraints: const BoxConstraints(minHeight: kTap),
               alignment: Alignment.center,
-              padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 16),
+              padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 16, vertical: vertical ? 6 : 0),
               decoration: BoxDecoration(
                 color: bg,
                 borderRadius: t.isFun ? BorderRadius.circular(999) : null,
-                border: t.isPro && i > 0 ? Border(left: BorderSide(color: t.primary)) : null,
+                border: t.isPro && i > 0 ? (vertical ? Border(top: divider) : Border(left: divider)) : null,
               ),
               child: Text(label,
                   textAlign: TextAlign.center,
-                  maxLines: compact ? 2 : null,
-                  style: (t.isFun ? t.display(compact ? 14 : 16, weight: FontWeight.w700) : t.body(compact ? 14 : 15, weight: sel ? FontWeight.w700 : FontWeight.w500))
-                      .copyWith(color: sel ? t.onColor(bg == Colors.transparent ? t.surface : bg) : t.ink)),
+                  maxLines: compact && !vertical ? 2 : null,
+                  style: _style(t, sel).copyWith(color: sel ? t.onColor(bg == Colors.transparent ? t.surface : bg) : t.ink)),
             ),
           ),
         ),
       );
-      children.add(fill ? Expanded(child: cell) : cell);
+      children.add(fill && !vertical ? Expanded(child: cell) : cell);
     }
     return Container(
       padding: t.isFun ? const EdgeInsets.all(5) : EdgeInsets.zero,
       decoration: BoxDecoration(
         color: t.surface,
-        borderRadius: BorderRadius.circular(t.isFun ? 999 : t.buttonRadius),
+        borderRadius: BorderRadius.circular(t.isFun ? (vertical ? 26 : 999) : t.buttonRadius),
         border: Border.all(color: t.isFun ? t.ink : t.primary, width: t.isFun ? t.borderWidth : 1.2),
         boxShadow: t.isFun ? [BoxShadow(color: t.ink, offset: const Offset(4, 4))] : null,
       ),
       clipBehavior: Clip.antiAlias,
-      child: IntrinsicHeight(child: Row(mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min, children: children)),
+      child: vertical
+          ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children)
+          : IntrinsicHeight(child: Row(mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min, children: children)),
     );
   }
 }
@@ -444,6 +458,24 @@ class Segmented<T> extends StatelessWidget {
 /// beside its caption, a title beside a button) stack instead, so nothing runs off the screen.
 /// At the default size this is false, so those layouts are unchanged.
 bool largeText(BuildContext context) => MediaQuery.textScalerOf(context).scale(100) > 115;
+
+/// True with large text or on a narrow phone (under 360 px wide): rows that only just fit on
+/// a normal phone (a title beside a sticker and a button, two buttons side by side) stack.
+bool tightRow(BuildContext context) => largeText(context) || MediaQuery.sizeOf(context).width < 360;
+
+/// How wide the longest word of [text] is in [style] at the reader's text size: a word wider
+/// than its space breaks in the middle ("Custod-ial"), so layouts use this to stack in time.
+double longestWordWidth(BuildContext context, String text, TextStyle style) {
+  final scaler = MediaQuery.textScalerOf(context);
+  var widest = 0.0;
+  for (final word in text.split(RegExp(r'\s+'))) {
+    if (word.isEmpty) continue;
+    final tp = TextPainter(text: TextSpan(text: word, style: style), textDirection: TextDirection.ltr, textScaler: scaler)..layout();
+    if (tp.width > widest) widest = tp.width;
+    tp.dispose();
+  }
+  return widest;
+}
 
 /// A 44px square (Pro) or round (Fun) icon button: back, alerts, edit.
 class SquareIconButton extends StatelessWidget {
@@ -518,51 +550,58 @@ class ScreenHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.t;
     final canPop = onBack != null || Navigator.of(context).canPop();
+    final titleStyle = t.isPro ? t.display(28) : t.display(34);
+    // Large text or a narrow phone: the count or sticker goes under the title instead of squeezing it.
+    final trailingBelow = trailing != null && tightRow(context);
+    final back = SquareIconButton(
+      icon: Icons.chevron_left,
+      label: 'Back',
+      onTap: onBack ?? () => Navigator.of(context).maybePop(),
+    );
     return Container(
       color: t.isPro ? t.surface : t.bg,
       padding: EdgeInsets.fromLTRB(20, MediaQuery.paddingOf(context).top + 12, 20, bottom == null ? 14 : 0),
       decoration: null,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              if (canPop) ...[
-                SquareIconButton(
-                  icon: Icons.chevron_left,
-                  label: 'Back',
-                  onTap: onBack ?? () => Navigator.of(context).maybePop(),
+      child: LayoutBuilder(builder: (context, box) {
+        // When the title's longest word can't fit beside the back button, the button goes above it.
+        final backAbove = canPop && longestWordWidth(context, title, titleStyle) > box.maxWidth - 58;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (backAbove) ...[Align(alignment: Alignment.centerLeft, child: back), const SizedBox(height: 10)],
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                if (canPop && !backAbove) ...[
+                  back,
+                  const SizedBox(width: 14),
+                ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (kicker != null && t.isPro)
+                        Text(kicker!.toUpperCase(), style: t.mono(11, color: t.muted).copyWith(letterSpacing: 1.2), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      Semantics(
+                        header: true,
+                        child: Text(title, style: titleStyle, maxLines: 2, overflow: TextOverflow.ellipsis),
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(width: 14),
+                if (trailing != null && !trailingBelow) ...[const SizedBox(width: 10), trailing!],
               ],
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (kicker != null && t.isPro)
-                      Text(kicker!.toUpperCase(), style: t.mono(11, color: t.muted).copyWith(letterSpacing: 1.2), maxLines: 1, overflow: TextOverflow.ellipsis),
-                    Semantics(
-                      header: true,
-                      child: Text(title, style: t.isPro ? t.display(28) : t.display(34), maxLines: 2, overflow: TextOverflow.ellipsis),
-                    ),
-                  ],
-                ),
-              ),
-              if (trailing != null && !largeText(context)) ...[const SizedBox(width: 10), trailing!],
-            ],
-          ),
-          // Large text: the count or sticker goes under the title instead of squeezing it.
-          if (trailing != null && largeText(context)) Padding(padding: const EdgeInsets.only(top: 8), child: Align(alignment: Alignment.centerLeft, child: trailing)),
-          ?bottom,
-        ],
-      ),
+            ),
+            if (trailingBelow) Padding(padding: const EdgeInsets.only(top: 8), child: Align(alignment: Alignment.centerLeft, child: trailing)),
+            ?bottom,
+          ],
+        );
+      }),
     );
   }
 }
 
-/// An amber message: warnings, errors, "check this". Never red.
 /// Keeps each line, card and row below its own screen-reader stop. Without it,
 /// Flutter merges everything in one list item into a single long stop, and one
 /// `Semantics(header: true)` inside makes that whole stop read as a heading.
@@ -575,6 +614,7 @@ class SeparateStops extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(container: true, explicitChildNodes: true, child: child);
 }
 
+/// An amber message: warnings, errors, "check this". Never red.
 class AmberNote extends StatelessWidget {
   const AmberNote(this.text, {super.key, this.action, this.onAction, this.icon = Icons.info_outline});
   final String text;

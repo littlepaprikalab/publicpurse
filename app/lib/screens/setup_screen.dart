@@ -261,8 +261,8 @@ class _SetupScreenState extends State<SetupScreen> {
         ? Container(
             decoration: BoxDecoration(color: t.surface, border: Border(top: BorderSide(color: t.line))),
             padding: EdgeInsets.fromLTRB(20, 12, 20, 12 + bottom),
-            // Large text: the two buttons stack (main one first, full width), as in Fun.
-            child: largeText(context)
+            // Large text or a narrow phone: the two buttons stack (main one first, full width), as in Fun.
+            child: tightRow(context)
                 ? Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     SkinButton(label: widget.editing ? 'Save' : 'Show my opportunities', expand: true, onPressed: _finish, busy: _saving, height: 52),
                     if (!widget.editing) ...[
@@ -390,7 +390,14 @@ class _SetupScreenState extends State<SetupScreen> {
       _CheckCell(label: 'More…', checked: false, onTap: _more),
     ];
     final rows = <Widget>[];
-    for (var i = 0; i < cells.length; i += 2) {
+    // Large text: one per row (two across, "Custodial" broke mid-word).
+    if (largeText(context)) {
+      for (final (i, c) in cells.indexed) {
+        if (i > 0) rows.add(Container(height: 1, color: t.formLine));
+        rows.add(c);
+      }
+    }
+    for (var i = 0; i < cells.length && !largeText(context); i += 2) {
       rows.add(IntrinsicHeight(
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Expanded(child: cells[i]),
