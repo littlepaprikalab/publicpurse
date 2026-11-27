@@ -1,4 +1,5 @@
 import '../models/notice.dart';
+import '../models/profile.dart';
 import '../state/app_scope.dart';
 import '../state/app_state.dart';
 import '../theme/skin.dart';
@@ -22,6 +23,21 @@ void openCategory(BuildContext context, String name, {CategoryView view = Catego
     Navigator.of(context).push(page(CategoryScreen(category: name, initial: view)));
 
 void openBrowseAll(BuildContext context) => Navigator.of(context).push(page(const BrowseAllScreen()));
+
+/// The whole list, scrolling (rows are built as they scroll in, so thousands are fine).
+void openNoticeList(
+  BuildContext context,
+  String title,
+  List<Notice> notices, {
+  String? note,
+  String? kicker,
+  Profile? profile,
+  Widget Function(Notice n)? trailing,
+}) {
+  // A note about the screen you're leaving (e.g. "counts only") would otherwise follow you.
+  ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
+  Navigator.of(context).push(page(NoticeListScreen(title: title, notices: notices, note: note, kicker: kicker, profile: profile, trailing: trailing)));
+}
 
 /// Notices open full-screen, above the tab bar.
 void openNotice(BuildContext context, Notice n) => showNotice(context, n);

@@ -269,12 +269,25 @@ class _DashedRect extends CustomPainter {
 
 // ---------------------------------------------------------------- deadlines by week
 
+/// A week bin as words: "this week", "next week", "Dec 10–16", "Dec 31 or later".
+String weekName(WeekBin b, DateTime today) {
+  if (b.from == 0) return 'this week';
+  if (b.from == 7) return 'next week';
+  final a = addDays(today, b.from);
+  if (b.to < 0) return '${dateShort(a)} or later';
+  final z = addDays(today, b.to);
+  return '${dateShort(a)}–${a.month == z.month ? z.day : dateShort(z)}';
+}
+
 class WeekBarsChart extends StatelessWidget {
-  const WeekBarsChart({super.key, required this.bins, required this.today, this.height = 240, this.markNext = true});
+  const WeekBarsChart({super.key, required this.bins, required this.today, this.height = 240, this.markNext = true, this.onTapBin});
   final List<WeekBin> bins;
   final DateTime today;
   final double height;
   final bool markNext;
+
+  /// Makes each bar with notices a button (the whole column, so it's a big target).
+  final void Function(WeekBin bin)? onTapBin;
 
   /// The count over a bar. Three digits ("123") can be wider than a narrow bar at large
   /// text, so the number shrinks to fit rather than break across lines.
@@ -303,9 +316,12 @@ class WeekBarsChart extends StatelessWidget {
     double grow(double size, double lines) => math.max(0, scaler.scale(size) - size) * lines;
     final countGrow = grow(t.isPro ? 15 : 18, 1.4);
     final labelStyle = t.body(12, color: t.muted, height: 1.25);
+    // The picture is read as one summary; with [onTapBin], each week is also a button.
+    final tap = onTapBin;
     return Semantics(
       label: label,
-      excludeSemantics: true,
+      container: true,
+      excludeSemantics: tap == null,
       child: LayoutBuilder(builder: (context, box) {
         // The week labels take two lines at the default size. On a narrow phone or with larger
         // text they can take more, so measure them at this width and make room (none by default).
@@ -323,7 +339,7 @@ class WeekBarsChart extends StatelessWidget {
             clipBehavior: Clip.none,
             children: [
               if (noteRoom > 0)
-                LayoutBuilder(
+                ExcludeSemantics(child: LayoutBuilder(
                   builder: (context, c) {
                     final colW = c.maxWidth / bins.length;
                     final barTop = noteRoom + countGrow + (height - 140) * (1 - next!.count / max) + 36;
@@ -343,8 +359,8 @@ class WeekBarsChart extends StatelessWidget {
                       ],
                     );
                   },
-                ),
-              Padding(
+                )),
+              ExcludeSemantics(child: Padding(
                 padding: EdgeInsets.only(top: noteRoom),
                 child: Column(
                   children: [
@@ -402,7 +418,37 @@ class WeekBarsChart extends StatelessWidget {
                     ),
                   ],
                 ),
-              ),
+              )),
+              if (tap != null)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: noteRoom,
+                  bottom: 0,
+                  child: Row(
+                    children: [
+                      for (final b in bins)
+                        Expanded(
+                          child: b.count == 0
+                              ? const SizedBox.expand()
+                              : Semantics(
+                                  button: true,
+                                  excludeSemantics: true,
+                                  label: 'Due ${weekName(b, today)}: ${b.count} ${b.count == 1 ? 'notice' : 'notices'}'
+                                      '${b.tooSoon ? ', too soon to prepare' : ''}. Opens the list.',
+                                  child: Material(
+                                    type: MaterialType.transparency,
+                                    child: InkWell(
+                                      onTap: () => tap(b),
+                                      borderRadius: BorderRadius.circular(t.isFun ? 10 : 2),
+                                      child: const SizedBox.expand(),
+                                    ),
+                                  ),
+                                ),
+                        ),
+                    ],
+                  ),
+                ),
             ],
           ),
         );
@@ -736,67 +782,94 @@ class TileMap extends StatelessWidget {
 
 /// "Texas ▇▇▇▇▇▇ 128" rows, plain containers.
 class BarRows extends StatelessWidget {
-  const BarRows({super.key, required this.rows, this.semanticsTitle = ''});
+  const BarRows({super.key, required this.rows, this.semanticsTitle = '', this.onTapRow, this.tapHint});
   final List<(String, int)> rows;
   final String semanticsTitle;
+
+  /// Makes each row a button, at least [kTap] tall.
+  final void Function(int index)? onTapRow;
+
+  /// What tapping a row does, for screen readers. Default: "Opens the list."
+  final String Function(int index)? tapHint;
 
   @override
   Widget build(BuildContext context) {
     final t = context.t;
     final max = rows.fold<int>(1, (m, r) => math.max(m, r.$2));
+    final tap = onTapRow;
+    Widget row(int i) {
+      final content = Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 110,
+              child: Text(
+                rows[i].$1,
+                style: t.body(16, weight: FontWeight.w500),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            Expanded(
+              child: Container(
+                height: t.isFun ? 16 : 10,
+                decoration: BoxDecoration(
+                  color: t.isPro ? t.primaryTint : t.bg,
+                  borderRadius: BorderRadius.circular(t.isFun ? 99 : 0),
+                  border: t.isFun ? Border.all(color: t.ink, width: 1.5) : null,
+                ),
+                alignment: Alignment.centerLeft,
+                clipBehavior: Clip.antiAlias,
+                child: FractionallySizedBox(
+                  widthFactor: rows[i].$2 / max,
+                  child: Container(color: t.isPro ? t.primary : [t.blue, t.coral, t.mint, t.violet, t.pink][i % 5]),
+                ),
+              ),
+            ),
+            SizedBox(
+              width: 48,
+              child: Text(
+                commas(rows[i].$2),
+                textAlign: TextAlign.right,
+                style: t.isPro ? t.body(16, weight: FontWeight.w600) : t.display(17),
+              ),
+            ),
+          ],
+        ),
+      );
+      if (tap == null) return content;
+      return Semantics(
+        button: true,
+        excludeSemantics: true,
+        label: '${rows[i].$1}: ${commas(rows[i].$2)}. ${tapHint?.call(i) ?? 'Opens the list.'}',
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: () => tap(i),
+            child: ConstrainedBox(constraints: const BoxConstraints(minHeight: kTap), child: content),
+          ),
+        ),
+      );
+    }
+
+    final card = SkinCard(
+      padding: EdgeInsets.zero,
+      clip: tap != null,
+      child: Column(
+        children: [
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0) Container(height: t.isFun ? 2 : 1, color: t.isFun ? t.ink : t.line),
+            row(i),
+          ],
+        ],
+      ),
+    );
+    if (tap != null) return Semantics(container: true, label: semanticsTitle, child: card);
     return Semantics(
       label: '$semanticsTitle ${rows.map((r) => '${r.$1} ${r.$2}').join(', ')}',
       excludeSemantics: true,
-      child: SkinCard(
-        padding: EdgeInsets.zero,
-        child: Column(
-          children: [
-            for (var i = 0; i < rows.length; i++) ...[
-              if (i > 0) Container(height: t.isFun ? 2 : 1, color: t.isFun ? t.ink : t.line),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: 110,
-                      child: Text(
-                        rows[i].$1,
-                        style: t.body(16, weight: FontWeight.w500),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    Expanded(
-                      child: Container(
-                        height: t.isFun ? 16 : 10,
-                        decoration: BoxDecoration(
-                          color: t.isPro ? t.primaryTint : t.bg,
-                          borderRadius: BorderRadius.circular(t.isFun ? 99 : 0),
-                          border: t.isFun ? Border.all(color: t.ink, width: 1.5) : null,
-                        ),
-                        alignment: Alignment.centerLeft,
-                        clipBehavior: Clip.antiAlias,
-                        child: FractionallySizedBox(
-                          widthFactor: rows[i].$2 / max,
-                          child: Container(color: t.isPro ? t.primary : [t.blue, t.coral, t.mint, t.violet, t.pink][i % 5]),
-                        ),
-                      ),
-                    ),
-                    SizedBox(
-                      width: 48,
-                      child: Text(
-                        commas(rows[i].$2),
-                        textAlign: TextAlign.right,
-                        style: t.isPro ? t.body(16, weight: FontWeight.w600) : t.display(17),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
+      child: card,
     );
   }
 }

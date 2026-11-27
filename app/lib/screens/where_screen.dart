@@ -22,6 +22,7 @@ class WhereScreen extends StatefulWidget {
 class _WhereScreenState extends State<WhereScreen> {
   String? _cat;
   bool _near = false;
+  bool _allStates = false;
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +38,10 @@ class _WhereScreenState extends State<WhereScreen> {
     final info = snap.category(cat) ?? CategoryInfo(name: cat);
     final home = snap.homeState(s.profile.state);
     final notices = openNotices(s.notices.where((n) => n.category == cat), s.today);
-    final rows = info.states.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    final counts = stateCounts(info.states, notices, snap);
+    final rows = counts.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    final shown = _allStates ? rows : topStates(rows, home);
+    void open(String st) => openStateNotices(context, category: cat, state: st, notices: notices, count: counts[st] ?? 0);
 
     return Scaffold(
       backgroundColor: t.bg,
@@ -99,7 +103,7 @@ class _WhereScreenState extends State<WhereScreen> {
                         Text('${commas(info.national ?? 0)} open', style: t.mono(13, color: t.muted)),
                       ]),
                       const SizedBox(height: 14),
-                      TileMap(counts: info.states, home: home, title: cat),
+                      TileMap(counts: counts, home: home, title: cat, onTapState: open),
                     ]),
                   ),
                   const SizedBox(height: 24),
@@ -114,8 +118,22 @@ class _WhereScreenState extends State<WhereScreen> {
                         ? Wrap(spacing: 12, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [title, link])
                         : Row(children: [Expanded(child: title), link]);
                   }),
+                  Text(stateTapHint(snap), style: t.body(13, color: t.muted)),
                   const SizedBox(height: 10),
-                  BarRows(rows: [for (final e in rows.take(5)) (kStateNames[e.key] ?? e.key, e.value)], semanticsTitle: 'Most open $cat notices by state:'),
+                  BarRows(
+                    rows: [for (final e in shown) (kStateNames[e.key] ?? e.key, e.value)],
+                    semanticsTitle: 'Most open $cat notices by state',
+                    onTapRow: (i) => open(shown[i].key),
+                    tapHint: (i) => listsState(snap, shown[i].key) ? 'Opens the list.' : 'Count only in this data.',
+                  ),
+                  if (rows.length > topStates(rows, home).length) ...[
+                    const SizedBox(height: 4),
+                    SeeAll(
+                      label: _allStates ? 'Show fewer' : 'Show all ${rows.length} states',
+                      icon: _allStates ? Icons.expand_less : Icons.expand_more,
+                      onTap: () => setState(() => _allStates = !_allStates),
+                    ),
+                  ],
                 ],
               ]),
             ),
@@ -142,6 +160,13 @@ class _WhereScreenState extends State<WhereScreen> {
         RowGroup(children: [
           for (final n in within.take(10)) NoticeRow(notice: n, today: s.today, profile: p, onTap: () => openNotice(context, n)),
         ]),
+      if (within.length > 10) ...[
+        const SizedBox(height: 4),
+        SeeAll(
+          label: 'See all ${within.length} within ${p.radiusMi} mi',
+          onTap: () => openNoticeList(context, 'Within ${p.radiusMi} mi', within, note: 'Closest first.'),
+        ),
+      ],
     ];
   }
 }

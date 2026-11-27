@@ -271,3 +271,37 @@ class RowGroup extends StatelessWidget {
     );
   }
 }
+
+/// "See all 128": after a short list, opens the whole list in the same order.
+/// [icon] defaults to an arrow (it goes somewhere); pass expand_more to grow in place.
+class SeeAll extends StatelessWidget {
+  const SeeAll({super.key, required this.label, required this.onTap, this.icon = Icons.arrow_forward});
+  final String label;
+  final VoidCallback onTap;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final color = t.isPro ? t.primary : t.ink;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton(
+        style: TextButton.styleFrom(minimumSize: const Size(kTap, kTap), padding: const EdgeInsets.symmetric(horizontal: 4)),
+        onPressed: onTap,
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Flexible(
+            child: Text(
+              label,
+              style: t.isPro
+                  ? t.body(15, weight: FontWeight.w600, color: color)
+                  : t.body(15, weight: FontWeight.w700, color: color).copyWith(decoration: TextDecoration.underline),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Icon(icon, size: 18, color: color),
+        ]),
+      ),
+    );
+  }
+}

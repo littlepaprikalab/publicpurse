@@ -184,6 +184,18 @@ an occasional pencil note; Fun: stickers and chunky cards).
 - With a radius, notices farther out and notices that don't say where the work is are counted under the bar,
   each with a one-tap way to include them ("34 more beyond 50 mi · Any distance", "12 don't say where · Show them too").
 
+**Tap a number, get the list**
+- Every count you can see leads to its notices, and the list always holds exactly that many (tests check it).
+- Due when: each week bar with notices is a button that opens that week's notices, soonest first. A line under the
+  chart says so ("Tap a bar to list that week's notices"), and "N more have no deadline yet" has "See them".
+- Across US and Where: state bars and map tiles open that state's notices for the line of work. The business's state
+  always shows under the top 5; "Show all N states" lists the rest in place. Where the data has only a count (the demo's
+  other states, or any other state in a state edition), the tap says so and never opens an empty list. Tiles are smaller
+  than 44 px, so the bars (each at least 44 px, with a screen-reader label) are the accessible way in.
+- Short lists end with "See all N" (Top 3 picks, Within N mi, Soonest you can still make, Stated values, Where's Near
+  me). It opens the whole list in the same order, so the first rows are the ones just seen. No "Load more": every
+  notice is already on the device and the list builds rows as they scroll in.
+
 **Demo mode and data age**
 - Demo mode is labeled where it matters: Pro shows a mono "DEMO DATA" tag in the masthead's date line; Fun shows a sticker.
   Saved answers are labeled "saved answer". Free-text questions without a key ask the user to add one.

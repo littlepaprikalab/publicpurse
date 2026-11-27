@@ -1,5 +1,6 @@
 import '../models/notice.dart';
 import '../models/profile.dart';
+import '../models/states.dart';
 import '../services/insights.dart';
 import '../state/app_scope.dart';
 import '../state/app_state.dart';
@@ -41,6 +42,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
   /// Another city to look around (this screen only; the profile keeps the business's).
   Where? _center;
   bool _valueMode = false;
+  bool _allStates = false;
 
   @override
   Widget build(BuildContext context) {
@@ -219,6 +221,20 @@ class _CategoryScreenState extends State<CategoryScreen> {
           for (final (i, n) in spot.top3.indexed)
             PickRow(rank: i + 1, notice: n, today: today, markDays: i == 0, onTap: () => openNotice(context, n)),
         ]),
+      if (spot.ranked.length > spot.top3.length) ...[
+        const SizedBox(height: 4),
+        SeeAll(
+          label: 'See all ${spot.ranked.length} in the sweet spot',
+          onTap: () => openNoticeList(
+            context,
+            'In the sweet spot',
+            spot.ranked,
+            kicker: widget.category,
+            note: 'At least $kSweetSpotDays days left, newcomer fit $kNewcomerMin or 5, no clearance. '
+                'Ones you can bid on first, easiest to win first, then closest.',
+          ),
+        ),
+      ],
     ];
   }
 
@@ -243,7 +259,8 @@ class _CategoryScreenState extends State<CategoryScreen> {
     final within = notices.where((n) {
       final d = distanceTo(n, p);
       return d != null && d <= radius;
-    }).toList();
+    }).toList()
+      ..sort((a, b) => distanceTo(a, p)!.compareTo(distanceTo(b, p)!));
     final nearest = nearestOutside(notices, p.copyWith(radiusMi: radius));
     final unplaced = notices.where((n) => !knownPlace(n)).length;
 
@@ -333,9 +350,22 @@ class _CategoryScreenState extends State<CategoryScreen> {
         Text('Within $radius mi', style: t.display(t.isPro ? 20 : 22)),
         const SizedBox(height: 10),
         RowGroup(children: [
-          for (final n in (within..sort((a, b) => distanceTo(a, p)!.compareTo(distanceTo(b, p)!))).take(8))
-            NoticeRow(notice: n, today: s.today, profile: p, onTap: () => openNotice(context, n)),
+          for (final n in within.take(8)) NoticeRow(notice: n, today: s.today, profile: p, onTap: () => openNotice(context, n)),
         ]),
+        if (within.length > 8) ...[
+          const SizedBox(height: 4),
+          SeeAll(
+            label: 'See all ${within.length} within $radius mi',
+            onTap: () => openNoticeList(
+              context,
+              'Within $radius mi',
+              within,
+              kicker: widget.category,
+              profile: p,
+              note: 'Closest to ${center?.name ?? 'you'} first.',
+            ),
+          ),
+        ],
       ],
     ];
   }
@@ -352,9 +382,18 @@ class _CategoryScreenState extends State<CategoryScreen> {
       if (next > 0) 'Next week\'s $next ${next == 1 ? 'is the one' : 'are the ones'} to start on now.',
       if (quiet.count == 0 || quiet.count * 3 < bins.sublist(2, 5).fold<int>(0, (a, b) => a + b.count)) 'The week of ${dateShort(addDays(today, quiet.from))} is quiet.',
     ].join(' ');
-    final undated = notices.where((n) => n.due == null).length;
+    final undated = notices.where((n) => n.due == null).toList();
     final soonest = notices.where((n) => (n.daysLeft(today) ?? -1) >= kMinDaysToPrep).toList()
       ..sort((a, b) => a.due!.compareTo(b.due!));
+    void openWeek(WeekBin b) => openNoticeList(
+          context,
+          'Due ${weekName(b, today)}',
+          b.notices,
+          kicker: widget.category,
+          note: b.tooSoon
+              ? 'These close in under a week, too soon to prepare a bid for most firms. Soonest first.'
+              : 'Soonest deadline first.',
+        );
     return [
       SkinCard(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
@@ -364,13 +403,23 @@ class _CategoryScreenState extends State<CategoryScreen> {
             Text(t.isPro ? 'gray = too soon to prep' : 'beige = too soon', style: t.body(13, color: t.muted)),
           ]),
           const SizedBox(height: 12),
-          WeekBarsChart(bins: bins, today: today),
+          WeekBarsChart(bins: bins, today: today, onTapBin: openWeek),
           const SizedBox(height: 12),
           if (note.isNotEmpty) Text(note, style: t.body(15, color: t.muted)),
-          if (undated > 0) ...[
+          if (bins.any((b) => b.count > 0)) ...[
             const SizedBox(height: 6),
-            Text('$undated more have no deadline yet.', style: t.body(13, color: t.muted)),
+            Text('Tap a bar to list that week\'s notices.', style: t.body(13, color: t.muted)),
           ],
+          if (undated.isNotEmpty)
+            Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+              Text('${undated.length} more ${undated.length == 1 ? 'has' : 'have'} no deadline yet.', style: t.body(13, color: t.muted)),
+              TextButton(
+                style: TextButton.styleFrom(minimumSize: const Size(kTap, kTap), padding: const EdgeInsets.symmetric(horizontal: 6)),
+                onPressed: () => openNoticeList(context, 'No deadline yet', undated, kicker: widget.category),
+                child: Text(undated.length == 1 ? 'See it' : 'See them',
+                    style: t.body(13, weight: FontWeight.w700, color: t.isPro ? t.primary : t.ink).copyWith(decoration: TextDecoration.underline)),
+              ),
+            ]),
         ]),
       ),
       const SizedBox(height: 24),
@@ -382,6 +431,19 @@ class _CategoryScreenState extends State<CategoryScreen> {
         RowGroup(children: [
           for (final n in soonest.take(6)) NoticeRow(notice: n, today: today, profile: s.profile, onTap: () => openNotice(context, n)),
         ]),
+      if (soonest.length > 6) ...[
+        const SizedBox(height: 4),
+        SeeAll(
+          label: 'See all ${soonest.length} you can still make',
+          onTap: () => openNoticeList(
+            context,
+            'You can still make',
+            soonest,
+            kicker: widget.category,
+            note: 'At least $kMinDaysToPrep days left. Soonest deadline first.',
+          ),
+        ),
+      ],
     ];
   }
 
@@ -395,9 +457,13 @@ class _CategoryScreenState extends State<CategoryScreen> {
         const AmberNote('This data has no nationwide counts. The pipeline adds them with --national.'),
       ];
     }
-    final rows = info.states.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    final counts = stateCounts(info.states, notices, snap);
+    final rows = counts.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    final shown = _allStates ? rows : topStates(rows, home);
     final valued = notices.where((n) => n.valueUsd != null).toList()..sort((a, b) => b.valueUsd!.compareTo(a.valueUsd!));
-    final placed = info.states.values.fold<int>(0, (a, b) => a + b);
+    final placed = counts.values.fold<int>(0, (a, b) => a + b);
+    void open(String st) => openStateNotices(context, category: widget.category, state: st, notices: notices, count: counts[st] ?? 0);
+    Widget valueOf(Notice n) => Text(usdShort(n.valueUsd!), style: t.isPro ? t.mono(15, weight: FontWeight.w600, color: t.primary) : t.display(16));
     return [
       Wrap(spacing: 14, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
         Segmented<bool>(options: const [(false, 'Notices'), (true, 'Est. value')], value: _valueMode, onChanged: (v) => setState(() => _valueMode = v)),
@@ -419,15 +485,30 @@ class _CategoryScreenState extends State<CategoryScreen> {
                 Text('${commas(info.national ?? placed)} open', style: t.mono(13, color: t.muted)),
               ]),
             const SizedBox(height: 14),
-            TileMap(counts: info.states, home: home, title: widget.category),
+            TileMap(counts: counts, home: home, title: widget.category, onTapState: open),
             const SizedBox(height: 8),
             Text('${commas(placed)} of ${commas(info.national ?? placed)} have a state (the office\'s when the notice gives no place); the rest have none.', style: t.body(13, color: t.muted)),
           ]),
         ),
         const SizedBox(height: 24),
         Text('Most open notices', style: t.display(t.isPro ? 22 : 24)),
-        const SizedBox(height: 12),
-        BarRows(rows: [for (final e in rows.take(5)) (kStateNames[e.key] ?? e.key, e.value)], semanticsTitle: 'Most open notices by state:'),
+        const SizedBox(height: 4),
+        Text(stateTapHint(snap), style: t.body(13, color: t.muted)),
+        const SizedBox(height: 10),
+        BarRows(
+          rows: [for (final e in shown) (kStateNames[e.key] ?? e.key, e.value)],
+          semanticsTitle: 'Most open notices by state',
+          onTapRow: (i) => open(shown[i].key),
+          tapHint: (i) => listsState(snap, shown[i].key) ? 'Opens the list.' : 'Count only in this data.',
+        ),
+        if (rows.length > topStates(rows, home).length) ...[
+          const SizedBox(height: 4),
+          SeeAll(
+            label: _allStates ? 'Show fewer' : 'Show all ${rows.length} states',
+            icon: _allStates ? Icons.expand_less : Icons.expand_more,
+            onTap: () => setState(() => _allStates = !_allStates),
+          ),
+        ],
       ] else ...[
         if (valued.isEmpty)
           AmberNote('None of the ${notices.length} ${widget.category} notices in ${snap.editionPlace} state a dollar value.')
@@ -439,16 +520,70 @@ class _CategoryScreenState extends State<CategoryScreen> {
           const SizedBox(height: 12),
           RowGroup(children: [
             for (final n in valued.take(6))
-              NoticeRow(
-                notice: n,
-                today: s.today,
-                profile: s.profile,
-                onTap: () => openNotice(context, n),
-                trailing: Text(usdShort(n.valueUsd!), style: t.isPro ? t.mono(15, weight: FontWeight.w600, color: t.primary) : t.display(16)),
-              ),
+              NoticeRow(notice: n, today: s.today, profile: s.profile, onTap: () => openNotice(context, n), trailing: valueOf(n)),
           ]),
+          if (valued.length > 6) ...[
+            const SizedBox(height: 4),
+            SeeAll(
+              label: 'See all ${valued.length} with a stated value',
+              onTap: () => openNoticeList(
+                context,
+                'Stated values in ${snap.editionPlace}',
+                valued,
+                kicker: widget.category,
+                note: 'Largest stated value first. A value is what the notice says, not a price to bid.',
+                trailing: valueOf,
+              ),
+            ),
+          ],
         ],
       ],
     ];
   }
+}
+
+/// The five busiest states, plus the business's own when it isn't among them.
+List<MapEntry<String, int>> topStates(List<MapEntry<String, int>> rows, String home) {
+  final top = rows.take(5).toList();
+  if (home.isNotEmpty && !top.any((e) => e.key == home)) top.addAll(rows.where((e) => e.key == home));
+  return top;
+}
+
+/// Under the state bars: what a tap does with this data.
+String stateTapHint(Snapshot snap) => snap.allStates
+    ? 'Tap a state to list its notices.'
+    : 'Tap ${kStateNames[snap.editionState] ?? snap.editionPlace} to list its notices. This data has only counts for other states.';
+
+/// A tapped state (bar or map tile): its notices for this line of work, or, where
+/// this data has only the count, a note that says so (never an empty list).
+void openStateNotices(BuildContext context, {required String category, required String state, required List<Notice> notices, required int count}) {
+  if (count == 0) return;
+  final s = AppScope.read(context);
+  final snap = s.snapshot;
+  final name = kStateNames[state] ?? state;
+  if (!listsState(snap, state)) {
+    final home = kStateNames[snap.editionState] ?? snap.editionPlace;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(s.usingDemo
+            ? '$name: $count open. The demo lists $home notices only; the real snapshot (Settings, Data) lists every state.'
+            : '$name: $count open. This $home edition lists $home notices only.'),
+        action: s.usingDemo
+            ? SnackBarAction(label: 'Settings', onPressed: () => ShellController.maybeOf(context)?.goTo(AppTab.settings))
+            : null,
+      ));
+    return;
+  }
+  final list = noticesInState(notices, state, s.profile, s.today);
+  final office = list.where((n) => n.placeNote == 'office').length;
+  openNoticeList(
+    context,
+    '$category in $name',
+    list,
+    note: [
+      'Easiest to win first, then closest to you.',
+      if (office > 0) '$office ${office == 1 ? 'notice names' : 'notices name'} no place of work, so ${office == 1 ? 'it\'s' : 'they\'re'} listed by the contracting office\'s state.',
+    ].join(' '),
+  );
 }

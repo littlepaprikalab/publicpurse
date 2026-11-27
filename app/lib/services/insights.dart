@@ -5,6 +5,7 @@
 import '../models/geo.dart';
 import '../models/notice.dart';
 import '../models/profile.dart';
+import '../models/states.dart';
 export '../models/geo.dart' show milesBetween;
 
 /// Miles from the business to the place of work, or null when either has no
@@ -126,10 +127,14 @@ class SpotPoint {
 }
 
 class SweetSpot {
-  const SweetSpot(this.points, this.top3, {this.inSpotCount});
+  const SweetSpot(this.points, this.top3, {this.inSpotCount, this.ranked = const []});
   final List<SpotPoint> points;
   final List<Notice> top3;
   final int? inSpotCount;
+
+  /// Everything in the spot in the top 3's order: the ones you can bid on first,
+  /// so its first rows are the top 3 ("See all" continues the short list).
+  final List<Notice> ranked;
   int get inSpot => inSpotCount ?? points.where((p) => p.inSpot).length;
 }
 
@@ -155,6 +160,8 @@ SweetSpot sweetSpot(Iterable<Notice> notices, Profile p, DateTime today) {
 
   eligible.sort(byTop);
   final top = eligible.take(3).toList();
+  final barred = pts.where((x) => x.inSpot && !canBid(x.notice.setAside, p.certs)).map((x) => x.notice).toList()..sort(byTop);
+  final ranked = [...eligible, ...barred];
   // Past a few hundred dots the chart stops being readable (and costs frames):
   // keep everything in the spot, then an even sample of the rest. The badge still counts all.
   const cap = 400;
@@ -164,9 +171,9 @@ SweetSpot sweetSpot(Iterable<Notice> notices, Profile p, DateTime today) {
     final room = (cap - inSpot.length).clamp(0, rest.length);
     final step = rest.length / (room == 0 ? 1 : room);
     final sample = [for (var i = 0; i < room; i++) rest[(i * step).floor()]];
-    return SweetSpot([...inSpot, ...sample], top, inSpotCount: inSpot.length);
+    return SweetSpot([...inSpot, ...sample], top, inSpotCount: inSpot.length, ranked: ranked);
   }
-  return SweetSpot(pts, top);
+  return SweetSpot(pts, top, ranked: ranked);
 }
 
 // ---------------------------------------------------------------- due when
@@ -249,6 +256,29 @@ List<(Notice, double)> nearestOutside(Iterable<Notice> notices, Profile p, {int 
 }
 
 // ---------------------------------------------------------------- maps
+
+/// Whether this data holds every notice behind a state's count: any state in an
+/// all-states file; in a state edition only its own state (the rest are counts).
+bool listsState(Snapshot snap, String st) => st.isNotEmpty && (snap.allStates || st == snap.editionState);
+
+/// One line of work's open notices in one state, easiest to win first, then closest.
+List<Notice> noticesInState(Iterable<Notice> open, String st, Profile p, DateTime today) =>
+    open.where((n) => n.state == st).toList()..sort((a, b) => compareBestFirst(a, b, p, today));
+
+/// Open notices by state, for the tile map and the state bars. Where the data holds
+/// a state's notices, the count is those notices, so a tile's number and the list it
+/// opens always agree. Other states keep the file's count.
+Map<String, int> stateCounts(Map<String, int> fileCounts, Iterable<Notice> open, Snapshot snap) {
+  final held = <String, int>{};
+  for (final n in open) {
+    if (kStateNames.containsKey(n.state) && listsState(snap, n.state)) held[n.state] = (held[n.state] ?? 0) + 1;
+  }
+  return {
+    for (final e in fileCounts.entries)
+      if (!listsState(snap, e.key)) e.key: e.value,
+    ...held,
+  };
+}
 
 /// Upper edges of the five color bins. The design's fixed bins (under 10,
 /// 10-24, 25-49, 50-79, 80+) apply when the busiest state has 80 or more;
