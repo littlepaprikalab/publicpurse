@@ -100,6 +100,13 @@ What the real file taught us (Nov 25 CSV, 73,086 rows):
 - Ember's city fills a blank SAM city, or names the place for a notice SAM leaves blank, only with a
   verified quote and a U.S. state (`place_source: "ember"`). Ember is never told an office's city is the
   place of work: the prompt sends `place: null` and `contracting_office_city`.
+- Ember's state is checked against its own city quote (`check_quoted_place`). When the quote writes the city
+  with a state ("JANITORIAL SERVICES, NEGAUNEE, MI", "BREMERTON, WA 98314") and Ember said another (Negaunee,
+  NY: no such place, so never on the map): with no place from SAM.gov the quote's state wins; when SAM.gov gave
+  the state, its state stays and Ember's city goes with its quote (a contractor's facility or ship-to address in
+  another state isn't the place of work). A two-letter code counts only in capitals after a comma, before a ZIP
+  or at the end ("Hines VA Medical Center" is Veterans Affairs). Ember's state written out in full becomes its
+  code (it was cut to two letters: "Maryland" became MA). Nov 25 snapshot: 5 of 444 Ember places corrected.
 - Counts are as of the data date. The app takes out notices that have closed since (`Snapshot.recountAsOf`,
   redone when the day changes, also with the app left open), so counts, state tiles and lists agree on a
   later day. The week change stays the data date's against 7 days before it.

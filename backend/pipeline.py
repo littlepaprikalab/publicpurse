@@ -241,6 +241,18 @@ def parse_usd(text: str) -> float | None:
     return n * mult
 
 
+_CODE_OF = {v.lower(): k for k, v in STATE_NAMES.items()}
+
+
+def state_code(v) -> str:
+    """Ember's state as a two-letter code: 'tx' -> 'TX', 'Maryland' -> 'MD', anything else -> ''.
+    (Cutting a name to its first two letters made Maryland "MA" and Virginia "VI".)"""
+    t = v.strip() if isinstance(v, str) else ""
+    if len(t) == 2 and t.isalpha():
+        return t.upper()
+    return _CODE_OF.get(" ".join(t.split()).lower(), "")
+
+
 def clean_fields(reply: dict, row: dict, categories: list[str], fallback_category: str) -> dict:
     """Validate Ember's fields so the app never sees surprises."""
 
@@ -250,7 +262,7 @@ def clean_fields(reply: dict, row: dict, categories: list[str], fallback_categor
     cat = reply.get("category")
     score = reply.get("newcomer_friendly")
     barriers = reply.get("barriers")
-    state = s(reply.get("state"), 2).upper()
+    state = state_code(reply.get("state"))
     return {
         "summary": s(reply.get("summary")) or row["title"],
         "category": cat if cat in categories else fallback_category,
@@ -258,7 +270,7 @@ def clean_fields(reply: dict, row: dict, categories: list[str], fallback_categor
         "scale": s(reply.get("scale"), 80),
         "value": s(reply.get("value"), 60),
         "city": row["city"] or s(reply.get("city"), 60),
-        "state": row["state"] or (state if len(state) == 2 and state.isalpha() else ""),
+        "state": row["state"] or state,
         "needs_clearance": reply.get("needs_clearance") is True,
         "barriers": [s(b, 60) for b in barriers if s(b, 60)][:4] if isinstance(barriers, list) else [],
         "site_visit": _iso_date(reply.get("site_visit_date")),
@@ -391,6 +403,51 @@ def city_quoted(fields: dict | None) -> bool:
     f = fields or {}
     quoted = any(e.get("field") == "city" for e in f.get("evidence", []))
     return bool(f.get("city") and quoted and "city" not in f.get("unverified", []))
+
+
+# A state written right after a city: "NEGAUNEE, MI", "Bremerton, WA 98314", "Silver Spring, MD, is",
+# "Fairport Ohio.", "Bremerton, Washington". A capital two-letter code needs a comma before it and, after it,
+# the end, punctuation, a ZIP or a lowercase word, so "Hines VA Medical Center" (Veterans Affairs) and
+# all-caps prose ("FORT X, IN ACCORDANCE WITH") name no state.
+_AFTER_CODE = r"(?=\s*$|\s*[.,;:)\]]|\s+\d{5}|\s+[a-z])"
+_STATE_ALT = "|".join(re.escape(v) for v in sorted(STATE_NAMES.values(), key=len, reverse=True))
+_QUOTED_STATE = re.compile(
+    rf",\s*(?P<c1>[A-Z]{{2}}){_AFTER_CODE}|\s+(?P<c2>[A-Z]{{2}})\s+\d{{5}}"
+    rf"|,\s*(?P<n1>(?i:{_STATE_ALT}))(?![A-Za-z])|\s+(?P<n2>(?i:{_STATE_ALT}))(?=\s*$|\s*[.,;:)]|\s+\d{{5}})"
+)
+
+
+def quoted_state(city: str, quote: str) -> str:
+    """The state a quote writes right after [city] (at any of its mentions), or "" when it names none."""
+    if not city:
+        return ""
+    for hit in re.finditer(re.escape(city), quote, re.IGNORECASE):
+        m = _QUOTED_STATE.match(quote, hit.end())
+        if m:
+            code = m.group("c1") or m.group("c2")
+            st = code if code else _CODE_OF[(m.group("n1") or m.group("n2")).lower()]
+            if st in STATE_NAMES:
+                return st
+    return ""
+
+
+def check_quoted_place(fields: dict | None, row: dict) -> dict | None:
+    """Ember's city stands on a verified quote, but its state was never checked: "JANITORIAL SERVICES,
+    NEGAUNEE, MI" came back as Negaunee, NY, a place that doesn't exist. When the quote writes the city
+    with another state:
+    - SAM.gov gave no place: the quote's state wins (it's the notice's own words for that city).
+    - SAM.gov gave the state but no city: SAM's state stays and Ember's city goes, with its quote. A city
+      the notice puts in another state isn't where the work is (a contractor's facility, a ship-to address).
+    SAM.gov's own city, and work abroad, are left alone."""
+    if not city_quoted(fields) or row.get("city") or row.get("country"):
+        return fields
+    quotes = [e.get("quote", "") for e in fields.get("evidence", []) if e.get("field") == "city"]
+    st = next((q for q in (quoted_state(fields["city"], x) for x in quotes) if q), "")
+    if not st or st == fields.get("state"):
+        return fields
+    if row.get("state"):
+        return {**fields, "city": "", "evidence": [e for e in fields.get("evidence", []) if e.get("field") != "city"]}
+    return {**fields, "state": st}
 
 
 def ember_named_place(fields: dict | None) -> bool:
@@ -601,6 +658,8 @@ def _build(args, categories, groups, state, national, cap, rows, today, open_all
         fields = enrich(ember, to_enrich, categories, cats, enrich_cache, workers=args.workers, checkpoint=checkpoint)
     finally:
         save_json(DATA / "enrich_cache.json", enrich_cache)
+    by_id = {r["id"]: r for r in home}
+    fields = {k: check_quoted_place(f, by_id[k]) if k in by_id else f for k, f in fields.items()}
     unverified = sum(1 for f in fields.values() if f.get("unverified"))
     print(f"Filled fields for {len(fields):,} notices ({unverified} had a quote that didn't check out). "
           f"Spend this run ${ledger.usd - spent_before:.4f}")
