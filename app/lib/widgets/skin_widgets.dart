@@ -551,8 +551,9 @@ class ScreenHeader extends StatelessWidget {
     final t = context.t;
     final canPop = onBack != null || Navigator.of(context).canPop();
     final titleStyle = t.isPro ? t.display(28) : t.display(34);
-    // Large text or a narrow phone: the count or sticker goes under the title instead of squeezing it.
-    final trailingBelow = trailing != null && tightRow(context);
+    // Large text or a narrow phone: the count, sticker or buttons stay beside the title when both
+    // fit on one line, and go under it when they don't (instead of squeezing the title mid-word).
+    final checkFit = trailing != null && tightRow(context);
     final back = SquareIconButton(
       icon: Icons.chevron_left,
       label: 'Back',
@@ -565,6 +566,18 @@ class ScreenHeader extends StatelessWidget {
       child: LayoutBuilder(builder: (context, box) {
         // When the title's longest word can't fit beside the back button, the button goes above it.
         final backAbove = canPop && longestWordWidth(context, title, titleStyle) > box.maxWidth - 58;
+        final titleColumn = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (kicker != null && t.isPro)
+              Text(kicker!.toUpperCase(), style: t.mono(11, color: t.muted).copyWith(letterSpacing: 1.2), maxLines: 1, overflow: TextOverflow.ellipsis),
+            Semantics(
+              header: true,
+              child: Text(title, style: titleStyle, maxLines: 2, overflow: TextOverflow.ellipsis),
+            ),
+          ],
+        );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -577,23 +590,13 @@ class ScreenHeader extends StatelessWidget {
                   const SizedBox(width: 14),
                 ],
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (kicker != null && t.isPro)
-                        Text(kicker!.toUpperCase(), style: t.mono(11, color: t.muted).copyWith(letterSpacing: 1.2), maxLines: 1, overflow: TextOverflow.ellipsis),
-                      Semantics(
-                        header: true,
-                        child: Text(title, style: titleStyle, maxLines: 2, overflow: TextOverflow.ellipsis),
-                      ),
-                    ],
-                  ),
+                  child: checkFit
+                      ? OverflowBar(alignment: MainAxisAlignment.spaceBetween, spacing: 10, overflowSpacing: 8, children: [titleColumn, trailing!])
+                      : titleColumn,
                 ),
-                if (trailing != null && !trailingBelow) ...[const SizedBox(width: 10), trailing!],
+                if (trailing != null && !checkFit) ...[const SizedBox(width: 10), trailing!],
               ],
             ),
-            if (trailingBelow) Padding(padding: const EdgeInsets.only(top: 8), child: Align(alignment: Alignment.centerLeft, child: trailing)),
             ?bottom,
           ],
         );
