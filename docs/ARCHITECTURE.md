@@ -23,21 +23,29 @@ backend/pipeline.py  (runs on a laptop)
 Flutter app (no server)
   - computes every view from notices.json: counts, shelves, sweet spot, distances, week bins, tile map
   - Ember on user actions only: search → filters, Get bid brief, Ask Ember, officer question
-  - attachments at brief or ask time: up to 4 public files from SAM.gov's own listing, no key (phones only;
-    browsers are blocked by CORS), with the official API and the user's SAM.gov key as the fallback. Newest
-    first (amendments), PDFs and text only (Word/Excel aren't downloaded or counted against the 4). Downloaded
-    once per notice per session and shared by Brief and Ask; Cancel stops the wait at once and the download
-    finishes in the background for next time. Ask sends the notice and files first and the question last, so
-    follow-ups hit the prompt cache (measured: $0.0058 first question, $0.0006 the next); because the files
-    go with every question, Ask sends PDFs up to 6 MB (the brief reads up to 20 MB) and clips text like Brief.
-    Before the files are known, the brief button shows the most it could cost ("up to 4¢")
+  - attachments at brief or ask time: every public file from SAM.gov's own listing, up to 60 MB in all, no key
+    (phones only; browsers are blocked by CORS), with the official API and the user's SAM.gov key as the
+    fallback. PDFs and text only (Word/Excel aren't downloaded and don't count). 119 of 120 sampled notices
+    (Nov 27) had less than 60 MB; most have under 2 MB. When a notice has more, code ranks the files by name
+    (`fileRank` in `sam_client.dart`): what the work is first (statement of work, specs, floor plans, bid
+    schedules), then the solicitation, amendments, Q&A and unrecognized names, and last wage determinations,
+    clauses, forms and drawings; newest first within each. Ember gets them in that order. Downloaded once per
+    notice per session and shared by Brief and Ask; Cancel stops the wait at once and the download finishes in
+    the background for next time. A download gives up only after 30 seconds with no bytes, so big files on a
+    slow connection still arrive. Ask sends the same files as the brief: the notice and files first and the
+    question last, so follow-ups hit the prompt cache (measured: $0.0058 first question, $0.0006 the next). At
+    60 MB (~1M tokens) a brief or a first question costs about 10¢ and a follow-up about 0.4¢; the Ember wait
+    grows with the files (150 s plus 3 s a MB: 60 MB is ~80 MB to upload). Ember's context window is not
+    measured: if it refuses the files (a 4xx), the brief and the answer fall back to the text and say so. Files
+    for older notices are let go once those kept pass 60 MB. Before the files are known, the brief button shows
+    the most it could cost ("up to 10¢")
   - the Notice screen lists the notice's files when it opens: SAM.gov's public listing only (names and sizes;
     no key, no download, no Ember), once per notice per session. Each row says whether Ember reads it or why not
-    (Word/Excel, over 8 MB or 20 MB in all, past the 4 newest, wouldn't download), by the same rule the download
+    (Word/Excel, over 60 MB or past 60 MB in all, wouldn't download), by the same rule the download
     follows (`SamPublic.plan`), and opens the file from SAM.gov. Brief and Ask reuse the listing (even one still
     loading), and once it's known the brief's price is estimated from the listed PDF sizes. The listing and the
     downloads expire together after 30 minutes (amendments add files); lists are kept for the last 40 notices.
-    Listed sizes can be missing or wrong, so the 8 MB and 20 MB caps are enforced on the bytes as they stream in.
+    Listed sizes can be missing or wrong, so the 60 MB budget is enforced on the bytes as they stream in.
     If every chosen file fails to download (offline), the result isn't kept and the key route is tried.
     A listing arriving ticks `AppState.fileListings`, not `notifyListeners`, so screens below don't rebuild.
     Not on web (CORS) or for made-up demo notices

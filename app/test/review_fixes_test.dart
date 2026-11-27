@@ -46,7 +46,7 @@ void main() {
     expect((await slow.future).text, 'x');
   });
 
-  test('Ask sends PDFs up to 6 MB per question, names the rest, and encodes once', () async {
+  test('Ask sends the same PDFs as the brief, best first, encoded once', () async {
     final sent = <Map<String, dynamic>>[];
     final client = MockClient((req) async {
       sent.add(jsonDecode(req.body) as Map<String, dynamic>);
@@ -55,19 +55,19 @@ void main() {
         'usage': {'prompt_tokens': 10, 'completion_tokens': 5},
       }), 200);
     });
-    final b = AttachmentBundle(text: notice.description, pdfs: [pdf('Amendment 1.pdf', 4), pdf('Solicitation.pdf', 5)]);
-    expect(b.askPdfs.map((f) => f.name), ['Amendment 1.pdf']);
-    expect(identical(b.askPdfParts, b.askPdfParts), isTrue, reason: 'encoded once, reused');
+    final b = AttachmentBundle(text: notice.description, pdfs: [pdf('SOW.pdf', 4), pdf('Solicitation.pdf', 5)]);
+    expect(identical(b.pdfParts, b.pdfParts), isTrue, reason: 'encoded once, reused');
     await AskService(EmberClient(apiKey: 'k', client: client)).ask(notice, 'q', profile: 'p', attachments: b);
     final parts = ((sent.single['messages'] as List)[1] as Map)['content'] as List;
-    expect(parts.where((p) => (p as Map)['type'] == 'file').length, 1);
-    expect((parts.first as Map)['text'], contains('Not attached here (too large to send with each question): Solicitation.pdf'));
+    expect([for (final p in parts) if ((p as Map)['type'] == 'file') (p['file'] as Map)['filename']], ['SOW.pdf', 'Solicitation.pdf']);
+    expect((parts.first as Map)['text'], contains('Attached files: SOW.pdf, Solicitation.pdf.'));
     expect(AskService.estimateUsd(notice, b, first: true), lessThan(estimateBriefUsd(notice, attachmentTokens: b.pdfTokens)));
+    expect(AskService.estimateUsd(notice, b, first: false), lessThan(AskService.estimateUsd(notice, b, first: true) / 5), reason: 'follow-ups read the files from the cache');
   });
 
   test('before the files are known, the brief shows the most it could cost', () {
     final unknown = briefPriceLabel(notice, canFetch: true);
-    expect(unknown, startsWith('up to '));
+    expect(unknown, 'up to 10¢', reason: '60 MB of PDFs');
     expect(briefPriceLabel(notice, knownTokens: 0, canFetch: true), anyOf(startsWith('about'), 'under 1¢'));
     expect(briefPriceLabel(notice), anyOf(startsWith('about'), 'under 1¢'), reason: 'web or no files: the estimate');
     expect(briefPriceLabel(const Notice(id: 'd', title: 't', summary: 's', category: 'c', demo: true), canFetch: true), isNot(startsWith('up to')));

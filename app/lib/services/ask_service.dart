@@ -64,13 +64,11 @@ String _md(DateTime d) => '${const ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'J
 /// that follow as file parts.
 String askContext(Notice n, String profile, [AttachmentBundle? attachments]) {
   final text = _clip(attachments?.sourceText ?? n.description, 60000);
-  final pdfs = attachments?.askPdfs ?? const [];
-  final notSent = attachments?.notSentToAsk ?? const [];
+  final pdfs = attachments?.pdfs ?? const [];
   return 'Business profile:\n$profile\n\n'
       'Notice fields:\n${jsonEncode(n.toPromptJson())}\n\n'
       'Notice text (description):\n${text.isEmpty ? '(no description saved)' : text}'
-      '${pdfs.isEmpty ? '' : '\n\nAttached files: ${pdfs.map((f) => f.name).join(', ')}. For quotes from a file, use its name as the source.'}'
-      '${notSent.isEmpty ? '' : '\n\nNot attached here (too large to send with each question): ${notSent.join(', ')}.'}';
+      '${pdfs.isEmpty ? '' : '\n\nAttached files: ${pdfs.map((f) => f.name).join(', ')}. For quotes from a file, use its name as the source.'}';
 }
 
 /// The same cut as the brief's, so a huge text attachment can't blow up every question.
@@ -145,11 +143,12 @@ class AskService {
   const AskService(this.ember);
   final EmberClient ember;
 
-  /// [attachments] (from fetchAttachments) go first, the question last, so every
-  /// question about this notice shares one cached prefix.
+  /// [attachments] (from fetchAttachments; the same files the brief reads) go
+  /// first, the question last, so every question about this notice shares one
+  /// cached prefix.
   Future<AskTurn> ask(Notice n, String question, {required String profile, DateTime? now, EmberCancel? cancel, AttachmentBundle? attachments}) async {
     final context = askContext(n, profile, attachments);
-    final pdfs = attachments?.askPdfs ?? const [];
+    final pdfs = attachments?.pdfs ?? const [];
     Future<EmberResult> call(Object user, {Duration timeout = const Duration(seconds: 90)}) => ember.json(
           system: kAskSystem,
           user: user,
@@ -167,9 +166,9 @@ class AskService {
       try {
         r = await call([
           {'type': 'text', 'text': context},
-          ...attachments!.askPdfParts,
+          ...attachments!.pdfParts,
           {'type': 'text', 'text': 'Question: $question'},
-        ], timeout: const Duration(seconds: 150));
+        ], timeout: attachments.emberTimeout);
         sentPdfs = true;
       } on EmberException catch (e) {
         final code = e.statusCode ?? 0;
@@ -192,7 +191,7 @@ class AskService {
   /// A rough cost for the next question: the whole context the first time,
   /// mostly cached after that.
   static double estimateUsd(Notice n, AttachmentBundle? a, {required bool first}) {
-    final input = 900 + _clip(a?.sourceText ?? n.description, 60000).length ~/ 4 + (a?.askPdfTokens ?? 0);
+    final input = 900 + _clip(a?.sourceText ?? n.description, 60000).length ~/ 4 + (a?.pdfTokens ?? 0);
     // After the first question only the new question is uncached; the rest is read from the cache.
     return (first ? input * kPriceInput : 150 * kPriceInput + input * kPriceCachedInput) + 900 * kPriceOutput;
   }

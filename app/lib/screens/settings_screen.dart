@@ -1,5 +1,6 @@
 import '../models/profile.dart';
 import '../services/ember_client.dart';
+import '../services/sam_client.dart' show SamPublic;
 import '../services/settings_store.dart';
 import '../state/app_scope.dart';
 import '../state/app_state.dart';
@@ -357,7 +358,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         const SizedBox(height: 8),
         Text(
-          'Briefs read up to 4 attachments from SAM.gov\'s public listing with no key. A key is the backup '
+          'Briefs and questions read a notice\'s attachments, up to ${SamPublic.limitText}, the most useful first, '
+          'from SAM.gov\'s public listing with no key. A key is the backup '
           'if that listing is unavailable (keys have a low daily limit). Sent only to api.sam.gov'
           '${kIsWebBuild ? '. The web version can\'t read attachments' : ''}.',
           style: t.body(14, color: t.muted),

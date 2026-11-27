@@ -365,9 +365,11 @@ class AppState extends ChangeNotifier {
   /// the app alive for days, and an amendment can add files.
   static const kFilesFresh = Duration(minutes: 30);
 
-  // A notice's attachments, downloaded once and shared by Brief and Ask (the
-  // last 3 notices; PDFs can be up to 20 MB). A fetch that couldn't reach
-  // SAM.gov isn't kept, so the next try goes again.
+  // A notice's attachments, downloaded once and shared by Brief and Ask: the
+  // last 3 notices, and older ones are let go while the files kept pass
+  // [kFilesKeptBytes] (one notice can bring 60 MB, plus ~80 MB once encoded for
+  // Ember). A fetch that couldn't reach SAM.gov isn't kept, so the next try goes again.
+  static const kFilesKeptBytes = SamPublic.kMaxTotal;
   final Map<String, Future<AttachmentBundle>> _fetching = {};
   final Map<String, AttachmentBundle> _bundles = {};
   final Map<String, DateTime> _fetchedAt = {};
@@ -393,6 +395,14 @@ class AppState extends ChangeNotifier {
         return;
       }
       _bundles[n.id] = b;
+      // Oldest first; the one just fetched is always kept.
+      for (final id in [..._bundles.keys]) {
+        if (_bundles.values.fold<int>(0, (a, x) => a + x.bytes) <= kFilesKeptBytes) break;
+        if (id == n.id) continue;
+        _fetching.remove(id);
+        _bundles.remove(id);
+        _fetchedAt.remove(id);
+      }
       notifyListeners();
     });
     return f;

@@ -54,8 +54,8 @@ Both skins have the same 14 screens. Mocks are in `design/mocks/` (`Pro-*` and `
 | Enrich a notice: summary, scale, city, barriers, clearance, newcomer score, quotes | nightly, only the slice you choose | pipeline | ~0.1¢ each |
 | Category summary: one-liner and themes ("Mostly nightly office cleaning; 14 close this week") | nightly, one call per category | pipeline | tiny |
 | Turn a search into filters | on search | app | ~0.05¢ |
-| Bid brief | on "Get bid brief" | app | ~1 to 5¢ with attachments |
-| Answer a follow-up question | on ask | app | ~0.1 to 1¢ |
+| Bid brief | on "Get bid brief" | app | under 1¢ for most notices; up to ~10¢ with 60 MB of attachments |
+| Answer a follow-up question | on ask | app | ~0.1 to 1¢; the first question on a notice with 60 MB of files ~10¢, then ~0.4¢ |
 | Draft a question to the contracting officer | on request | app | ~0.1¢ |
 
 Code, not Ember, does: counts, ranking, the sweet spot, distances, week bins, the tile map, match

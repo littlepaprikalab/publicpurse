@@ -36,8 +36,8 @@ double estimateBriefUsd(Notice n, {int attachmentTokens = 0}) {
   return input * kPriceInput + output * kPriceOutput;
 }
 
-/// The most attachments can add: 20 MB of PDFs (the download cap) at ~62 bytes a token.
-const kMaxAttachmentTokens = 20 * 1024 * 1024 ~/ 62;
+/// The most attachments can add: the 60 MB budget, all PDFs, at ~62 bytes a token.
+const kMaxAttachmentTokens = SamPublic.kMaxTotal ~/ 62;
 
 /// The brief's price as the button shows it. Once the files are known (or can't be
 /// fetched: demo, web), an estimate; before that, the most it could cost, since a
@@ -102,7 +102,7 @@ class BriefService {
         ...bundle.pdfParts,
       ];
       try {
-        result = await e.json(system: system, user: parts, maxTokens: 6000, cacheKey: 'notice-${n.id}', cancel: cancel, timeout: const Duration(seconds: 150));
+        result = await e.json(system: system, user: parts, maxTokens: 6000, cacheKey: 'notice-${n.id}', cancel: cancel, timeout: bundle.emberTimeout);
         sentPdfs = true;
         notes.add('Read ${pdfs.length} PDF attachment(s). Quotes from PDFs can\'t be checked on the phone; they say "from the attachment".');
       } on EmberException catch (err) {

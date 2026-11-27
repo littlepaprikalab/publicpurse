@@ -132,7 +132,7 @@ class _AskSheetState extends State<AskSheet> {
       if (attachments == null || cancel.isCanceled || !mounted) return;
       final first = !_turns.any((x) => !x.saved);
       final cost = aboutCents(AskService.estimateUsd(n, attachments, first: first));
-      final files = attachments.askPdfs.length;
+      final files = attachments.pdfs.length;
       setState(() => _pendingNote = files == 0
           ? 'Ember is reading the notice · $cost'
           : 'Ember is reading the notice and $files attachment${files == 1 ? '' : 's'} · $cost');
@@ -578,7 +578,7 @@ class _AskSheetState extends State<AskSheet> {
     final a = s.attachmentsKnown(n.id);
     final first = !_turns.any((x) => !x.saved);
     final where = t.isPro ? 'Answers come only from this notice' : 'Only from this notice';
-    if (a == null || a.askPdfs.isEmpty) return '$where · about 0.1¢ a question';
+    if (a == null || a.pdfs.isEmpty) return '$where · about 0.1¢ a question';
     final cost = aboutCents(AskService.estimateUsd(n, a, first: first));
     return '$where and its attachments · $cost${first ? ' the first time, less after' : ' a question'}';
   }

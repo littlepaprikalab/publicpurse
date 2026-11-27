@@ -17,7 +17,8 @@ class AttachmentBundle {
   /// The description (the full one from the key route, when it's longer).
   final String text;
 
-  /// Sent to Ember as files. Quotes from these can't be checked on the phone.
+  /// Sent to Ember as files, best first, by Brief and Ask alike. Quotes from
+  /// these can't be checked on the phone.
   final List<SamAttachment> pdfs;
 
   /// Plain-text files: added to the text that quotes are checked against.
@@ -30,6 +31,9 @@ class AttachmentBundle {
 
   int get count => pdfs.length + textFiles.length;
   int get pdfBytes => pdfs.fold(0, (a, f) => a + f.bytes.length);
+
+  /// Everything held in memory for this notice's files.
+  int get bytes => pdfBytes + textFiles.fold(0, (a, f) => a + f.bytes.length);
   List<String> get names => [for (final f in [...pdfs, ...textFiles]) f.name];
 
   /// The text quotes are checked against: the description plus text attachments.
@@ -43,32 +47,16 @@ class AttachmentBundle {
   }();
 
   /// PDFs as chat content parts (OpenAI-style file parts; verified with the API).
-  /// Encoded once and reused: base64 of 20 MB is ~27 MB.
+  /// Encoded once and shared by the brief and every question: base64 of 60 MB is ~80 MB.
   late final List<Map<String, dynamic>> pdfParts = _parts(pdfs);
 
   /// Rough input tokens for the PDFs (a 3.4 MB solicitation PDF measured ~55,000).
   int get pdfTokens => tokensFor(pdfBytes);
   static int tokensFor(int pdfBytes) => pdfBytes ~/ 62;
 
-  /// Ask sends its files with every question, so it takes PDFs (newest first) up
-  /// to [kAskPdfBytes]; the brief, sent once, reads them all.
-  static const kAskPdfBytes = 6 * 1024 * 1024;
-  late final List<SamAttachment> askPdfs = () {
-    final out = <SamAttachment>[];
-    var total = 0;
-    for (final f in pdfs) {
-      if (total + f.bytes.length > kAskPdfBytes) continue;
-      total += f.bytes.length;
-      out.add(f);
-    }
-    return out;
-  }();
-  late final List<Map<String, dynamic>> askPdfParts = _parts(askPdfs);
-  int get askPdfTokens => askPdfs.fold(0, (a, f) => a + f.bytes.length) ~/ 62;
-  List<String> get notSentToAsk => [for (final f in pdfs) if (!askPdfs.contains(f)) f.name];
-
-  /// The same, by SAM.gov resourceId (two amendments can both have "SF30.pdf").
-  Set<String> get notSentToAskIds => {for (final f in pdfs) if (!askPdfs.contains(f) && f.id.isNotEmpty) f.id};
+  /// How long to wait for Ember with these PDFs: 150 seconds, plus 3 a megabyte.
+  /// 60 MB of PDFs is ~80 MB to upload, a minute or more on a phone connection.
+  Duration get emberTimeout => Duration(seconds: 150 + 3 * pdfBytes ~/ (1024 * 1024));
 
   static List<Map<String, dynamic>> _parts(List<SamAttachment> files) => [
         for (final f in files)
@@ -104,7 +92,8 @@ Future<AttachmentBundle> fetchAttachments(Notice n, {SamPublic? pub, SamClient? 
           notes.add('SAM.gov lists no public attachments for this notice, so the description was read.');
         } else {
           final readable = listed.where((a) => a.readable).length;
-          progress?.call(readable > 4 ? 'Downloading the 4 newest of $readable attachments from SAM.gov' : 'Downloading $readable attachment${readable == 1 ? '' : 's'} from SAM.gov');
+          final picked = SamPublic.plan(listed).where((f) => f.read).length;
+          progress?.call(picked < readable ? 'Downloading $picked of $readable attachments from SAM.gov' : 'Downloading $readable attachment${readable == 1 ? '' : 's'} from SAM.gov');
           final got = await pub.download(listed);
           if (got.files.isEmpty && got.failed > 0) {
             // Listed but nothing came down (offline, or the listing is from earlier):
@@ -114,8 +103,9 @@ Future<AttachmentBundle> fetchAttachments(Notice n, {SamPublic? pub, SamClient? 
           }
           files = got.files;
           outcomes = got.listed;
-          if (got.tooBig > 0) notes.add('Skipped ${got.tooBig} attachment${got.tooBig == 1 ? '' : 's'} too large for the phone (over 8 MB, or 20 MB in all).');
-          if (got.beyondLimit > 0) notes.add('Read the 4 newest attachments; ${got.beyondLimit} older ones are on SAM.gov.');
+          if (got.tooBig > 0) {
+            notes.add('Read the most useful files first, up to ${SamPublic.limitText}; ${got.tooBig} more ${got.tooBig == 1 ? 'is' : 'are'} on SAM.gov.');
+          }
           if (got.unreadable > 0) notes.add('Skipped ${got.unreadable} attachment${got.unreadable == 1 ? '' : 's'} the phone can\'t read, such as Word or Excel files.');
           if (got.failed > 0) notes.add('${got.failed} attachment${got.failed == 1 ? '' : 's'} wouldn\'t download.');
         }
@@ -138,7 +128,7 @@ Future<AttachmentBundle> fetchAttachments(Notice n, {SamPublic? pub, SamClient? 
           }
           final links = opp['resourceLinks'];
           if (links is List) {
-            progress?.call('Downloading up to 4 attachments');
+            progress?.call('Downloading the attachments');
             files = await sam.downloadAttachments(links.map((x) => x.toString()).toList());
           }
         }

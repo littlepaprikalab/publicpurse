@@ -144,22 +144,35 @@ void main() {
     expect(b.findings.single.verified, isTrue);
   });
 
-  test('a file listed over 8 MB is skipped without downloading it', () async {
-    final net = Net(listBody: listing([att('huge.pdf', rid: 'h', size: 50 * 1024 * 1024), att('ok.pdf', rid: 'o', order: 2)]));
+  test('a file listed over 60 MB is skipped without downloading it', () async {
+    final net = Net(listBody: listing([att('huge.pdf', rid: 'h', size: 70 * 1024 * 1024), att('ok.pdf', rid: 'o', order: 2)]));
     final b = await brief(net);
     expect(net.calls.where((c) => c.contains('/files/h/')), isEmpty);
     expect(net.fileParts, ['ok.pdf']);
-    expect(b.notes.join(' '), contains('too large'));
+    expect(b.notes.join(' '), contains('Read the most useful files first, up to 60 MB; 1 more is on SAM.gov.'));
   });
 
-  test('at most 4 attachments, the newest, and the brief says how many older ones there are', () async {
-    final net = Net(listBody: listing([for (var i = 1; i <= 6; i++) att('f$i.pdf', rid: 'r$i', order: i)]));
+  test('every file is read, not just 4: the work statement first, then newest first, wage tables last', () async {
+    final net = Net(listBody: listing([
+      att('Statement_of_Work.pdf', rid: 'sow', order: 1),
+      for (var i = 2; i <= 7; i++) att('f$i.pdf', rid: 'r$i', order: i),
+      att('B03_Wage_Determination.pdf', rid: 'wd', order: 8),
+    ]));
     final b = await brief(net);
-    expect(net.fileParts, ['f6.pdf', 'f5.pdf', 'f4.pdf', 'f3.pdf']);
-    expect(b.notes.join(' '), contains('2 older ones are on SAM.gov'));
+    expect(net.fileParts, ['Statement_of_Work.pdf', 'f7.pdf', 'f6.pdf', 'f5.pdf', 'f4.pdf', 'f3.pdf', 'f2.pdf', 'B03_Wage_Determination.pdf']);
+    expect(b.notes.join(' '), isNot(contains('on SAM.gov')), reason: 'nothing was left out');
   });
 
-  test('Word and Excel files are not downloaded and don\'t use up the 4 slots', () async {
+  test('the key route reads every file up to the budget, ranked once the names are known', () async {
+    final big = List<int>.filled(3000, 32);
+    final client = MockClient((req) async => http.Response.bytes(big, 200, headers: {'content-type': 'application/pdf'}));
+    final got = await SamClient('k', client: client).downloadAttachments([
+      for (final name in ['Sol_Amd_0001.pdf', 'WD_2015-5599.pdf', 'PWS.pdf', 'Questions.pdf']) 'https://files.example/$name',
+    ], maxTotal: 10000);
+    expect(got.map((f) => f.name), ['PWS.pdf', 'Sol_Amd_0001.pdf', 'WD_2015-5599.pdf'], reason: 'the 4th would pass the budget');
+  });
+
+  test('Word and Excel files are not downloaded and don\'t use up the budget', () async {
     final net = Net(listBody: listing([
       att('Wage determination.docx', rid: 'w', order: 9),
       att('Price sheet.xlsx', rid: 'x', order: 8),
