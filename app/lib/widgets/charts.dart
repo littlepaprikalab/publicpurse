@@ -29,6 +29,26 @@ class SweetSpotChart extends StatelessWidget {
 
   static const _xTicks = [(0, 'today'), (7, '1 wk'), (14, '2 wks'), (30, '1 mo'), (50, '7 wks+')];
 
+  /// The axis words that fit: on a narrow chart (a 320 px phone) or with larger text, "today",
+  /// "1 wk" and "2 wks" would print over each other, so a word that would overlap the one
+  /// before it is left out. The chart's label states the scale either way.
+  List<(int, String)> _shownTicks(BuildContext context, double Function(num) x) {
+    final t = context.t;
+    final scaler = MediaQuery.textScalerOf(context);
+    final shown = <(int, String)>[];
+    var lastRight = double.negativeInfinity;
+    for (final (d, l) in _xTicks) {
+      final tp = TextPainter(text: TextSpan(text: l, style: styleAsDrawn(context, t.body(12))), textDirection: TextDirection.ltr, textScaler: scaler)..layout();
+      final left = x(d) - (d == 0 ? 0 : 16);
+      if (left >= lastRight + 6) {
+        shown.add((d, l));
+        lastRight = left + tp.width;
+      }
+      tp.dispose();
+    }
+    return shown;
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.t;
@@ -37,170 +57,184 @@ class SweetSpotChart extends StatelessWidget {
         'Best bets chart: ${spot.points.length} notices by days left and how easy they are to win. '
         '${spot.inSpot} in the sweet spot (at least 2 weeks left, newcomer score 4 or 5). '
         '${top.isEmpty ? 'No top picks.' : 'Top picks: ${spot.top3.asMap().entries.map((e) => '${e.key + 1}, ${e.value.summary}').join('; ')}.'}';
+    // Its own stop: the label states the numbers; each dot stays a button.
+    // A picture with fixed geometry: its words scale up to 130%, no further, so they don't
+    // collide at large text. The same facts are in its label, the legend and Top 3 below.
     return Semantics(
+      container: true,
       label: label,
-      child: LayoutBuilder(
-        builder: (context, c) {
-          final w = c.maxWidth;
-          const left = 52.0, right = 10.0, topPad = 12.0, bottom = 30.0;
-          final plotW = w - left - right, plotH = height - topPad - bottom;
-          double x(num days) => left + plotW * (days / kChartMaxDays);
-          double y(num score) => topPad + plotH * ((5 - score) / 4);
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.3,
+        child: LayoutBuilder(
+          builder: (context, c) {
+            final w = c.maxWidth;
+            const left = 52.0, right = 10.0, topPad = 12.0, bottom = 30.0;
+            final plotW = w - left - right, plotH = height - topPad - bottom;
+            double x(num days) => left + plotW * (days / kChartMaxDays);
+            double y(num score) => topPad + plotH * ((5 - score) / 4);
 
-          // Top 3 markers: spread apart horizontally so each number stays readable.
-          final topPos = <String, Offset>{};
-          for (final id in top) {
-            final p = spot.points.firstWhere((q) => q.notice.id == id);
-            var c = Offset(x(p.days), y(p.score));
-            for (var k = 0; k < 6 && topPos.values.any((o) => (o - c).distance < 32); k++) {
-              c = c.translate(c.dx + 34 > left + plotW ? -34 : 34, 0);
+            // Top 3 markers: spread apart horizontally so each number stays readable.
+            final topPos = <String, Offset>{};
+            for (final id in top) {
+              final p = spot.points.firstWhere((q) => q.notice.id == id);
+              var c = Offset(x(p.days), y(p.score));
+              for (var k = 0; k < 6 && topPos.values.any((o) => (o - c).distance < 32); k++) {
+                c = c.translate(c.dx + 34 > left + plotW ? -34 : 34, 0);
+              }
+              topPos[id] = c;
             }
-            topPos[id] = c;
-          }
-          final dots = <Widget>[];
-          final sorted = [...spot.points]
-            ..sort((a, b) {
-              final ra = top.contains(a.notice.id) ? 2 : (a.inSpot ? 1 : 0), rb = top.contains(b.notice.id) ? 2 : (b.inSpot ? 1 : 0);
-              return ra - rb;
-            });
-          for (final p in sorted) {
-            final rank = top.indexOf(p.notice.id);
-            final jx = rank >= 0 ? 0 : _jitter(p.notice.id, 1) * 2.4;
-            final jy = rank >= 0 ? 0 : _jitter(p.notice.id, 2) * 0.5;
-            final r = rank >= 0 ? 15.0 : [5.0, 7.5, 10.5][p.size];
-            final cx = rank >= 0 ? topPos[p.notice.id]!.dx : x((p.days + jx).clamp(0, kChartMaxDays));
-            final cy = rank >= 0 ? topPos[p.notice.id]!.dy : y((p.score + jy).clamp(1, 5));
-            final Color fill;
-            final Color? stroke;
-            if (rank >= 0) {
-              fill = t.isPro ? t.accent : t.ink;
-              stroke = t.isPro ? t.primary : t.ink;
-            } else if (p.inSpot) {
-              fill = t.isPro ? t.primary : t.coral;
-              stroke = t.isFun ? t.ink : null;
-            } else {
-              fill = t.isPro ? const Color(0xFFC3CDD9) : const Color(0xFFD8CCB8);
-              stroke = null;
-            }
-            dots.add(
-              Positioned(
-                left: cx - r,
-                top: cy - r,
-                child: Semantics(
-                  button: true,
-                  container: true,
-                  onTap: () => onTap(p.notice),
-                  label:
-                      '${rank >= 0 ? 'Pick ${rank + 1}: ' : ''}${p.notice.summary}, ${p.days >= kChartMaxDays ? '$kChartMaxDays or more days' : daysLeftText(p.days)} left, newcomer score ${p.score}',
-                  excludeSemantics: true,
-                  child: GestureDetector(
+            final dots = <Widget>[];
+            final sorted = [...spot.points]
+              ..sort((a, b) {
+                final ra = top.contains(a.notice.id) ? 2 : (a.inSpot ? 1 : 0), rb = top.contains(b.notice.id) ? 2 : (b.inSpot ? 1 : 0);
+                return ra - rb;
+              });
+            for (final p in sorted) {
+              final rank = top.indexOf(p.notice.id);
+              final jx = rank >= 0 ? 0 : _jitter(p.notice.id, 1) * 2.4;
+              final jy = rank >= 0 ? 0 : _jitter(p.notice.id, 2) * 0.5;
+              final r = rank >= 0 ? 15.0 : [5.0, 7.5, 10.5][p.size];
+              final cx = rank >= 0 ? topPos[p.notice.id]!.dx : x((p.days + jx).clamp(0, kChartMaxDays));
+              final cy = rank >= 0 ? topPos[p.notice.id]!.dy : y((p.score + jy).clamp(1, 5));
+              final Color fill;
+              final Color? stroke;
+              if (rank >= 0) {
+                fill = t.isPro ? t.accent : t.ink;
+                stroke = t.isPro ? t.primary : t.ink;
+              } else if (p.inSpot) {
+                fill = t.isPro ? t.primary : t.coral;
+                stroke = t.isFun ? t.ink : null;
+              } else {
+                fill = t.isPro ? const Color(0xFFC3CDD9) : const Color(0xFFD8CCB8);
+                stroke = null;
+              }
+              dots.add(
+                Positioned(
+                  left: cx - r,
+                  top: cy - r,
+                  child: Semantics(
+                    button: true,
+                    container: true,
                     onTap: () => onTap(p.notice),
-                    child: Container(
-                      width: r * 2,
-                      height: r * 2,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: fill,
-                        shape: BoxShape.circle,
-                        border: stroke == null ? null : Border.all(color: stroke, width: rank >= 0 ? 2.5 : 1.5),
+                    label:
+                        '${rank >= 0 ? 'Pick ${rank + 1}: ' : ''}${p.notice.summary}, ${p.days >= kChartMaxDays ? '$kChartMaxDays or more days' : daysLeftText(p.days)} left, newcomer score ${p.score}',
+                    excludeSemantics: true,
+                    child: GestureDetector(
+                      onTap: () => onTap(p.notice),
+                      child: Container(
+                        width: r * 2,
+                        height: r * 2,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: fill,
+                          shape: BoxShape.circle,
+                          border: stroke == null ? null : Border.all(color: stroke, width: rank >= 0 ? 2.5 : 1.5),
+                        ),
+                        child: rank >= 0
+                            ? Text(
+                                '${rank + 1}',
+                                style: t.body(14, weight: FontWeight.w800, color: t.isPro ? t.primary : t.lemon),
+                              )
+                            : null,
                       ),
-                      child: rank >= 0
-                          ? Text(
-                              '${rank + 1}',
-                              style: t.body(14, weight: FontWeight.w800, color: t.isPro ? t.primary : t.lemon),
-                            )
-                          : null,
                     ),
                   ),
                 ),
+              );
+            }
+
+            final zoneL = x(kSweetSpotDays) - 6, zoneT = y(5) - 16, zoneR = x(kChartMaxDays) + 8, zoneB = y(4) + 16;
+            // The top-3 cluster, for Ember's circle and note.
+            Rect? cluster;
+            for (final c in topPos.values) {
+              final r = Rect.fromCircle(center: c, radius: 18);
+              cluster = cluster == null ? r : cluster.expandToInclude(r);
+            }
+
+            return SizedBox(
+              height: height,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  // grid lines and labels
+                  for (var s = 1; s <= 5; s++)
+                    Positioned(
+                      left: left,
+                      right: right,
+                      top: y(s),
+                      child: Container(height: 1, color: t.isPro ? t.line : const Color(0xFFE8DCC8)),
+                    ),
+                  // Axis words are for the eye; the chart's label says it all.
+                  Positioned(
+                    left: 0,
+                    top: y(5) - 9,
+                    child: ExcludeSemantics(
+                      child: Text(
+                        'easy',
+                        style: t.body(13, weight: FontWeight.w600, color: t.muted),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: 0,
+                    top: y(1) - 9,
+                    child: ExcludeSemantics(
+                      child: Text(
+                        'hard',
+                        style: t.body(13, weight: FontWeight.w600, color: t.muted),
+                      ),
+                    ),
+                  ),
+                  for (final (d, l) in _shownTicks(context, x))
+                    Positioned(
+                      left: x(d) - (d == 0 ? 0 : 16),
+                      top: height - bottom + 10,
+                      child: ExcludeSemantics(child: Text(l, style: t.body(12, color: t.muted))),
+                    ),
+                  // sweet spot zone
+                  Positioned(
+                    left: zoneL,
+                    top: zoneT,
+                    width: zoneR - zoneL,
+                    height: zoneB - zoneT,
+                    child: CustomPaint(
+                      painter: _DashedRect(
+                        color: t.isPro ? t.accentDark : t.ink,
+                        fill: t.isPro ? t.accentTint : t.mint,
+                        radius: t.isPro ? 10 : 14,
+                        width: t.isPro ? 1.2 : 2.5,
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    right: right + 6,
+                    top: zoneB - 26,
+                    child: ExcludeSemantics(
+                      child: t.isPro
+                          ? Text('SWEET SPOT', style: t.label(color: t.accentDark, size: 11))
+                          : Sticker('Sweet spot', color: t.lemon, angle: -4, size: 11),
+                    ),
+                  ),
+                  ...dots,
+                  if (cluster != null && t.isPro) ...[
+                    Positioned(
+                      left: cluster.left - 4,
+                      top: cluster.top - 4,
+                      width: cluster.width + 8,
+                      height: cluster.height + 8,
+                      child: const IgnorePointer(child: PencilCircle(padX: 6, padY: 8, child: SizedBox.expand())),
+                    ),
+                    Positioned(
+                      left: (cluster.center.dx + 10).clamp(0, w - 130),
+                      top: math.min(zoneB + 8, height - bottom - 52),
+                      child: const IgnorePointer(child: HandNote('start with\nthese 3', size: 22, angle: -4)),
+                    ),
+                  ],
+                ],
               ),
             );
-          }
-
-          final zoneL = x(kSweetSpotDays) - 6, zoneT = y(5) - 16, zoneR = x(kChartMaxDays) + 8, zoneB = y(4) + 16;
-          // The top-3 cluster, for Ember's circle and note.
-          Rect? cluster;
-          for (final c in topPos.values) {
-            final r = Rect.fromCircle(center: c, radius: 18);
-            cluster = cluster == null ? r : cluster.expandToInclude(r);
-          }
-
-          return SizedBox(
-            height: height,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                // grid lines and labels
-                for (var s = 1; s <= 5; s++)
-                  Positioned(
-                    left: left,
-                    right: right,
-                    top: y(s),
-                    child: Container(height: 1, color: t.isPro ? t.line : const Color(0xFFE8DCC8)),
-                  ),
-                Positioned(
-                  left: 0,
-                  top: y(5) - 9,
-                  child: Text(
-                    'easy',
-                    style: t.body(13, weight: FontWeight.w600, color: t.muted),
-                  ),
-                ),
-                Positioned(
-                  left: 0,
-                  top: y(1) - 9,
-                  child: Text(
-                    'hard',
-                    style: t.body(13, weight: FontWeight.w600, color: t.muted),
-                  ),
-                ),
-                for (final (d, l) in _xTicks)
-                  Positioned(
-                    left: x(d) - (d == 0 ? 0 : 16),
-                    top: height - bottom + 10,
-                    child: Text(l, style: t.body(12, color: t.muted)),
-                  ),
-                // sweet spot zone
-                Positioned(
-                  left: zoneL,
-                  top: zoneT,
-                  width: zoneR - zoneL,
-                  height: zoneB - zoneT,
-                  child: CustomPaint(
-                    painter: _DashedRect(
-                      color: t.isPro ? t.accentDark : t.ink,
-                      fill: t.isPro ? t.accentTint : t.mint,
-                      radius: t.isPro ? 10 : 14,
-                      width: t.isPro ? 1.2 : 2.5,
-                    ),
-                  ),
-                ),
-                Positioned(
-                  right: right + 6,
-                  top: zoneB - 26,
-                  child: t.isPro
-                      ? Text('SWEET SPOT', style: t.label(color: t.accentDark, size: 11))
-                      : Sticker('Sweet spot', color: t.lemon, angle: -4, size: 11),
-                ),
-                ...dots,
-                if (cluster != null && t.isPro) ...[
-                  Positioned(
-                    left: cluster.left - 4,
-                    top: cluster.top - 4,
-                    width: cluster.width + 8,
-                    height: cluster.height + 8,
-                    child: const IgnorePointer(child: PencilCircle(padX: 6, padY: 8, child: SizedBox.expand())),
-                  ),
-                  Positioned(
-                    left: (cluster.center.dx + 10).clamp(0, w - 130),
-                    top: math.min(zoneB + 8, height - bottom - 52),
-                    child: const IgnorePointer(child: HandNote('start with\nthese 3', size: 22, angle: -4)),
-                  ),
-                ],
-              ],
-            ),
-          );
-        },
+          },
+        ),
       ),
     );
   }
@@ -242,6 +276,11 @@ class WeekBarsChart extends StatelessWidget {
   final double height;
   final bool markNext;
 
+  /// The count over a bar. Three digits ("123") can be wider than a narrow bar at large
+  /// text, so the number shrinks to fit rather than break across lines.
+  static Widget _count(int n, SkinTokens t) =>
+      FittedBox(fit: BoxFit.scaleDown, child: Text('$n', style: t.isPro ? t.body(15, weight: FontWeight.w700) : t.display(18)));
+
   String _label(WeekBin b) {
     if (b.from == 0) return 'This\nweek';
     if (b.from == 7) return 'Next\nweek';
@@ -259,98 +298,115 @@ class WeekBarsChart extends StatelessWidget {
         'This week is too soon to prepare.';
     final next = bins.length > 1 ? bins[1] : null;
     final noteRoom = markNext && t.isPro && next != null && next.count > 0 ? 52.0 : 0.0;
+    // Room for larger text: the two-line week labels and the count above each bar. Zero at the default size.
+    final scaler = MediaQuery.textScalerOf(context);
+    double grow(double size, double lines) => math.max(0, scaler.scale(size) - size) * lines;
+    final countGrow = grow(t.isPro ? 15 : 18, 1.4);
+    final labelStyle = t.body(12, color: t.muted, height: 1.25);
     return Semantics(
       label: label,
       excludeSemantics: true,
-      child: SizedBox(
-        height: height + noteRoom,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            if (noteRoom > 0)
-              LayoutBuilder(
-                builder: (context, c) {
-                  final colW = c.maxWidth / bins.length;
-                  final barTop = noteRoom + (height - 140) * (1 - next!.count / max) + 36;
-                  return Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Positioned(
-                        left: colW * 1.55,
-                        top: math.max(0, barTop - 64),
-                        child: const HandNote('start on these', size: 21, angle: -3),
+      child: LayoutBuilder(builder: (context, box) {
+        // The week labels take two lines at the default size. On a narrow phone or with larger
+        // text they can take more, so measure them at this width and make room (none by default).
+        var labelH = 0.0;
+        for (final b in bins) {
+          final tp = TextPainter(text: TextSpan(text: _label(b), style: styleAsDrawn(context, labelStyle)), textDirection: TextDirection.ltr, textScaler: scaler)
+            ..layout(maxWidth: box.maxWidth / bins.length);
+          labelH = math.max(labelH, tp.height);
+          tp.dispose();
+        }
+        final labelGrow = math.max(0.0, labelH - 12 * 1.25 * 2);
+        return SizedBox(
+          height: height + noteRoom + countGrow + labelGrow,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              if (noteRoom > 0)
+                LayoutBuilder(
+                  builder: (context, c) {
+                    final colW = c.maxWidth / bins.length;
+                    final barTop = noteRoom + countGrow + (height - 140) * (1 - next!.count / max) + 36;
+                    return Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Positioned(
+                          left: colW * 1.55,
+                          top: math.max(0, barTop - 64),
+                          child: const HandNote('start on these', size: 21, angle: -3),
+                        ),
+                        Positioned(
+                          left: colW * 1.25,
+                          top: math.max(18, barTop - 40),
+                          child: const PencilArrow(size: Size(18, 30), down: true),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              Padding(
+                padding: EdgeInsets.only(top: noteRoom),
+                child: Column(
+                  children: [
+                    SizedBox(
+                      height: height - 56 + countGrow,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          for (final b in bins)
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 4),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    if (b.from == 7 && markNext && b.count > 0)
+                                      PencilCircle(
+                                        padX: 8,
+                                        padY: 8,
+                                        child: _count(b.count, t),
+                                      )
+                                    else
+                                      _count(b.count, t),
+                                    const SizedBox(height: 8),
+                                    Container(
+                                      height: math.max(4, (height - 140) * b.count / max),
+                                      decoration: BoxDecoration(
+                                        color: b.tooSoon
+                                            ? (t.isPro ? const Color(0xFFB7C2CF) : const Color(0xFFD8CCB8))
+                                            : (t.isPro ? t.primary : t.blue),
+                                        borderRadius: t.isFun ? const BorderRadius.vertical(top: Radius.circular(10)) : null,
+                                        border: t.isFun ? Border.all(color: t.ink, width: 2) : null,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
-                      Positioned(
-                        left: colW * 1.25,
-                        top: math.max(18, barTop - 40),
-                        child: const PencilArrow(size: Size(18, 30), down: true),
-                      ),
-                    ],
-                  );
-                },
-              ),
-            Padding(
-              padding: EdgeInsets.only(top: noteRoom),
-              child: Column(
-                children: [
-                  SizedBox(
-                    height: height - 56,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
+                    ),
+                    Container(height: 1.5, color: t.isPro ? t.primary : t.ink),
+                    const SizedBox(height: 6),
+                    Row(
                       children: [
                         for (final b in bins)
                           Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 4),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                children: [
-                                  if (b.from == 7 && markNext && b.count > 0)
-                                    PencilCircle(
-                                      padX: 8,
-                                      padY: 8,
-                                      child: Text('${b.count}', style: t.isPro ? t.body(15, weight: FontWeight.w700) : t.display(18)),
-                                    )
-                                  else
-                                    Text('${b.count}', style: t.isPro ? t.body(15, weight: FontWeight.w700) : t.display(18)),
-                                  const SizedBox(height: 8),
-                                  Container(
-                                    height: math.max(4, (height - 140) * b.count / max),
-                                    decoration: BoxDecoration(
-                                      color: b.tooSoon
-                                          ? (t.isPro ? const Color(0xFFB7C2CF) : const Color(0xFFD8CCB8))
-                                          : (t.isPro ? t.primary : t.blue),
-                                      borderRadius: t.isFun ? const BorderRadius.vertical(top: Radius.circular(10)) : null,
-                                      border: t.isFun ? Border.all(color: t.ink, width: 2) : null,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                            child: Text(
+                              _label(b),
+                              textAlign: TextAlign.center,
+                              style: labelStyle,
                             ),
                           ),
                       ],
                     ),
-                  ),
-                  Container(height: 1.5, color: t.isPro ? t.primary : t.ink),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      for (final b in bins)
-                        Expanded(
-                          child: Text(
-                            _label(b),
-                            textAlign: TextAlign.center,
-                            style: t.body(12, color: t.muted, height: 1.25),
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
-        ),
-      ),
+            ],
+          ),
+        );
+      }),
     );
   }
 }
@@ -617,9 +673,13 @@ class TileMap extends StatelessWidget {
                                   ? Border.all(color: t.isPro ? t.accent : t.coral, width: 3)
                                   : (t.isFun ? Border.all(color: t.ink, width: 1.5) : null),
                             ),
-                            child: Text(
-                              e.key,
-                              style: t.body(11, weight: FontWeight.w700, color: t.mapBins[mapBin(counts[e.key] ?? 0, th)].$2),
+                            // Shrinks to fit its tile at large text instead of breaking ("A|K").
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                e.key,
+                                style: t.body(11, weight: FontWeight.w700, color: t.mapBins[mapBin(counts[e.key] ?? 0, th)].$2),
+                              ),
                             ),
                           ),
                         ),

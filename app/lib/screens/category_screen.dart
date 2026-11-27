@@ -101,17 +101,21 @@ class _CategoryScreenState extends State<CategoryScreen> {
           title: widget.category,
           kicker: [if (info.naics.isNotEmpty) 'NAICS ${info.naics}', s.snapshot.allStates ? 'All states' : s.snapshot.editionPlace].join(' · '),
           trailing: t.isPro
-              ? Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text('${notices.length}', style: t.display(30)),
-                  Text('open', style: t.body(13, color: t.muted)),
-                ])
+              ? Semantics(
+                  label: '${notices.length} open',
+                  excludeSemantics: true,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    Text('${notices.length}', style: t.display(30)),
+                    Text('open', style: t.body(13, color: t.muted)),
+                  ]),
+                )
               : Sticker('${notices.length} in $st', angle: -3, size: 12),
         ),
         tabs,
         Expanded(
           child: ListView(
             padding: EdgeInsets.fromLTRB(20, 18, 20, listBottom(context)),
-            children: [MaxWidth(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body))],
+            children: [MaxWidth(child: SeparateStops(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body)))],
           ),
         ),
       ]),
@@ -130,8 +134,9 @@ class _CategoryScreenState extends State<CategoryScreen> {
     final soughtText = sought == 0 ? '.' : '; $sought ${sought == 1 ? 'is a sources sought' : 'are sources sought'} you can answer without bidding.';
 
     final emberRead = t.isPro
-        ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text("EMBER'S READ", style: t.label(color: t.accentDark)),
+        ? MergeSemantics(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text("EMBER'S READ", semanticsLabel: "Ember's read", style: t.label(color: t.accentDark)),
             const SizedBox(height: 8),
             Builder(builder: (context) {
               final lead = read.isEmpty ? '' : '$read\n';
@@ -142,7 +147,8 @@ class _CategoryScreenState extends State<CategoryScreen> {
                 marks: closing > 0 ? [Mark(lead.length, lead.length + closingText.length, MarkKind.underline)] : const [],
               );
             }),
-          ])
+          ]),
+          )
         : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Container(
               width: 46,
@@ -170,19 +176,26 @@ class _CategoryScreenState extends State<CategoryScreen> {
       SkinCard(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            Expanded(child: Text('Best bets', style: t.display(t.isPro ? 22 : 24))),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: t.isPro ? t.accentTint : t.mint,
-                borderRadius: BorderRadius.circular(999),
-                border: t.isFun ? Border.all(color: t.ink, width: 2) : null,
-              ),
-              child: Text(t.isPro ? '${spot.inSpot} in the sweet spot' : '${spot.inSpot} IN THE SWEET SPOT',
-                  style: t.body(13, weight: FontWeight.w700, color: t.isPro ? t.accentDark : t.ink)),
-            ),
-          ]),
+          // A heading with its count: "Best bets, 11 in the sweet spot".
+          Semantics(
+            header: true,
+            container: true,
+            child: Builder(builder: (context) {
+              final title = Text('Best bets', style: t.display(t.isPro ? 22 : 24));
+              final pill = Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: t.isPro ? t.accentTint : t.mint,
+                  borderRadius: BorderRadius.circular(999),
+                  border: t.isFun ? Border.all(color: t.ink, width: 2) : null,
+                ),
+                child: Text(t.isPro ? '${spot.inSpot} in the sweet spot' : '${spot.inSpot} IN THE SWEET SPOT',
+                    semanticsLabel: '${spot.inSpot} in the sweet spot', style: t.body(13, weight: FontWeight.w700, color: t.isPro ? t.accentDark : t.ink)),
+              );
+              // One line when it fits; the count goes under the title when it doesn't.
+              return OverflowBar(alignment: MainAxisAlignment.spaceBetween, overflowSpacing: 8, children: [title, pill]);
+            }),
+          ),
           const SizedBox(height: 14),
           if (spot.points.isEmpty)
             Padding(padding: const EdgeInsets.symmetric(vertical: 30), child: Text('No dated, scored notices in this line right now.', style: t.body(15, color: t.muted)))
@@ -194,7 +207,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
         ]),
       ),
       const SizedBox(height: 24),
-      Text('Top 3 picks', style: t.display(t.isPro ? 22 : 24)),
+      Semantics(header: true, child: Text('Top 3 picks', style: t.display(t.isPro ? 22 : 24))),
       const SizedBox(height: 12),
       if (spot.top3.isEmpty)
         Text(
@@ -394,11 +407,17 @@ class _CategoryScreenState extends State<CategoryScreen> {
       if (!_valueMode) ...[
         SkinCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-              Expanded(child: Text('${widget.category} across the US', style: t.display(t.isPro ? 21 : 22))),
-              const SizedBox(width: 10),
+            // Large text: the count under the heading, which gets the full width (beside the
+            // count, "Engineering and architecture" broke in the middle).
+            if (largeText(context)) ...[
+              WholeWords('${widget.category} across the US', style: t.display(t.isPro ? 21 : 22)),
               Text('${commas(info.national ?? placed)} open', style: t.mono(13, color: t.muted)),
-            ]),
+            ] else
+              Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                Expanded(child: Text('${widget.category} across the US', style: t.display(t.isPro ? 21 : 22))),
+                const SizedBox(width: 10),
+                Text('${commas(info.national ?? placed)} open', style: t.mono(13, color: t.muted)),
+              ]),
             const SizedBox(height: 14),
             TileMap(counts: info.states, home: home, title: widget.category),
             const SizedBox(height: 8),

@@ -8,7 +8,7 @@
 | M1 Real data | done | 162 Texas notices (after amendment dedupe), nationwide counts, $0.25 |
 | M2 Skins and shell | done | Pro and Fun from `tokens.json`, fonts bundled |
 | M3 Browse | done | Explore, Browse all, category hub (4 views), Where |
-| M4 Notice and Brief | done | pencil markup on verified spans, memo + stamp, checklist, PDF, share |
+| M4 Notice and Brief | done | pencil marks on verified spans, memo + stamp, checklist, PDF, share |
 | M5 Ask Ember | done | the four `ASK_EMBER.md` cases are tests; saved answers for every demo notice |
 | M6 Saved and alerts | done | snapshot diff; the demo's amended notice raises an alert |
 | M7 Polish | done except the owner's steps | accessibility, states, airplane mode and README done; **record the video and submit** remain |
@@ -39,7 +39,7 @@ Check: the app runs in demo mode on a device or emulator; one real Ember call su
 - Download SAM.gov's `ContractOpportunitiesFullCSV.csv`. Run `pipeline.py build --state TX --dry-run`, then a
   small run (`--enrich-limit 20`), check the ledger, then grow the enriched slice (Custodial, Grounds, HVAC
   repair first; about 300 to 500 notices).
-- Add `description` to each enriched notice (needed for Ember's markup and quote checks).
+- Add `description` to each enriched notice (needed for "What Ember marked" and quote checks).
 - Add the **category summary** step: one Ember call per category with its enriched summaries, returning
   `{"one_liner", "themes":[name]}`. Code fills in the counts. Write `categories[]` into `notices.json`.
 - Add the offline **city → lat/long** table (Census gazetteer places; now every state: `pipeline.py places`).
@@ -67,8 +67,9 @@ Check: every number on these screens comes from code over `notices.json`; charts
 
 ## M4 · Notice and Brief (Sun Nov 29)
 
-- Notice: case file layout, form fields, **Ember's markup** (highlight `evidence[]` spans in `description`
-  with pencil underlines and circles; margin note from barriers).
+- Notice: case file layout, form fields, **What Ember marked** (was "Ember's markup": short passages around
+  `evidence[]` spans in `description` with pencil underlines and circles, plain-words notes for jargon,
+  the whole text folded; margin note from barriers; see DESIGN.md).
 - Brief: existing `BriefService` + memo or stamp layout; action items as a checklist saved per notice;
   PDF export (`printing` package) and share.
 - Optional SAM.gov key: fetch the description and up to 4 attachments at brief time, as the prototype does.
@@ -100,4 +101,4 @@ Check: the four test cases in `ASK_EMBER.md` pass.
 ## If time runs short, cut in this order
 
 Across US view → Where tab map (keep the list) → Fun skin polish (keep Explore, Notice, Brief) → PDF export → alerts.
-Never cut: quote checks, demo mode, Ember's markup on Notice, Ask Ember, the spend meter.
+Never cut: quote checks, demo mode, "What Ember marked" on Notice, Ask Ember, the spend meter.

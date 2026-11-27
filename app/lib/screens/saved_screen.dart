@@ -41,23 +41,38 @@ class _SavedScreenState extends State<SavedScreen> {
             decoration: BoxDecoration(color: t.isPro ? t.surface : t.bg, border: t.isPro ? Border(bottom: BorderSide(color: t.line)) : null),
             padding: EdgeInsets.fromLTRB(20, MediaQuery.paddingOf(context).top + 14, 20, 14),
             child: MaxWidth(
-              child: Row(children: [
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    if (t.isPro) Text('ALERTS AND WATCHLIST', style: t.mono(11, color: t.muted).copyWith(letterSpacing: 1.2)),
-                    Semantics(header: true, child: Text('Saved', style: t.display(t.isPro ? 32 : 40))),
-                  ]),
-                ),
-                if (t.isFun && unread > 0) Sticker('$unread new', color: t.mint, angle: -3),
-                if (unread > 0)
-                  TextButton(onPressed: s.markAlertsRead, child: Text('Mark read', style: t.body(14, weight: FontWeight.w600, color: t.isPro ? t.primary : t.ink))),
-              ]),
+              child: Builder(builder: (context) {
+                final titleBlock = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  if (t.isPro) Text('ALERTS AND WATCHLIST', semanticsLabel: 'Alerts and watchlist', style: t.mono(11, color: t.muted).copyWith(letterSpacing: 1.2)),
+                  Text('Saved', style: t.display(t.isPro ? 32 : 40)),
+                ]);
+                // Part of the heading ("Saved, 2 new"), so it isn't read before it.
+                final sticker = t.isFun && unread > 0 ? Sticker('$unread new', color: t.mint, angle: -3) : null;
+                final markRead = unread > 0
+                    ? TextButton(onPressed: s.markAlertsRead, child: Text('Mark read', style: t.body(14, weight: FontWeight.w600, color: t.isPro ? t.primary : t.ink)))
+                    : null;
+                // The heading is the title block only: "Mark read" beside it stays its own button
+                // (a button inside a heading makes the web build drop the heading).
+                Widget heading(Widget child) => Semantics(header: true, container: true, child: child);
+                // Large text or a narrow phone: "Mark read" stays beside the heading when both fit on
+                // one line, and goes under it when they don't (instead of squeezing "Saved" mid-word).
+                if (tightRow(context)) {
+                  return OverflowBar(alignment: MainAxisAlignment.spaceBetween, overflowSpacing: 4, children: [
+                    heading(Wrap(spacing: 10, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [titleBlock, ?sticker])),
+                    ?markRead,
+                  ]);
+                }
+                return Row(children: [
+                  Expanded(child: heading(Row(children: [Expanded(child: titleBlock), ?sticker]))),
+                  ?markRead,
+                ]);
+              }),
             ),
           ),
           MaxWidth(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              child: SeparateStops(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 if (amended.isNotEmpty || fresh.isNotEmpty) ...[
                   if (t.isPro) ...[const NumberedHeading(1, 'Overnight'), const SizedBox(height: 12)],
                   _alerts(s, amended, fresh),
@@ -66,20 +81,25 @@ class _SavedScreenState extends State<SavedScreen> {
                 if (t.isPro)
                   NumberedHeading(amended.isEmpty && fresh.isEmpty ? 1 : 2, 'Your watchlist', trailing: Text('${saved.length} saved', style: t.mono(13, color: t.muted)))
                 else
-                  Row(children: [
-                    Expanded(child: Text('Saved', style: t.display(24))),
-                    if (saved.isNotEmpty)
-                      Container(
-                        width: 40,
-                        height: 40,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(color: t.lemon, borderRadius: BorderRadius.circular(10), border: Border.all(color: t.ink, width: t.borderWidth)),
-                        child: Text('${saved.length}', style: t.display(16)),
-                      ),
-                  ]),
+                  // A heading with its count: "Saved, 2 notices".
+                  Semantics(
+                    header: true,
+                    container: true,
+                    child: Row(children: [
+                      Expanded(child: Text('Saved', style: t.display(24))),
+                      if (saved.isNotEmpty)
+                        Container(
+                          width: 40,
+                          height: 40,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(color: t.lemon, borderRadius: BorderRadius.circular(10), border: Border.all(color: t.ink, width: t.borderWidth)),
+                          child: Text('${saved.length}', semanticsLabel: '${saved.length} ${saved.length == 1 ? 'notice' : 'notices'}', style: t.display(16)),
+                        ),
+                    ]),
+                  ),
                 const SizedBox(height: 12),
                 if (saved.isEmpty) _empty(context) else _watchlist(s, saved),
-              ]),
+              ])),
             ),
           ),
         ],
@@ -132,7 +152,8 @@ class _SavedScreenState extends State<SavedScreen> {
             ),
           ),
         ),
-        Positioned(top: -14, left: 18, child: Sticker('Amended', color: t.coral, angle: -3, size: 12)),
+        // The card itself reads "Amended: ...".
+        Positioned(top: -14, left: 18, child: ExcludeSemantics(child: Sticker('Amended', color: t.coral, angle: -3, size: 12))),
       ]);
     }
     return Semantics(
@@ -147,10 +168,13 @@ class _SavedScreenState extends State<SavedScreen> {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              const Tag('Amended', tone: TagTone.amber, mono: true),
-              const SizedBox(width: 10),
-              Text(dateShort(a.dataDate) == dateShort(s.today) ? 'today' : 'data of ${dateShort(a.dataDate)}', style: t.mono(13, color: t.muted)),
-              const Spacer(),
+              // Tag and date wrap onto two lines when they don't fit beside the dismiss button.
+              Expanded(
+                child: Wrap(spacing: 10, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  const Tag('Amended', tone: TagTone.amber, mono: true),
+                  Text(dateShort(a.dataDate) == dateShort(s.today) ? 'today' : 'data of ${dateShort(a.dataDate)}', style: t.mono(13, color: t.muted)),
+                ]),
+              ),
               IconButton(
                 tooltip: 'Dismiss',
                 onPressed: () => s.dismissAlert(a),
@@ -271,22 +295,33 @@ class _SavedScreenState extends State<SavedScreen> {
             onLongPress: () => s.unsave(item.id),
             child: Padding(
               padding: const EdgeInsets.all(14),
-              child: Row(children: [
-                SizedBox(width: 74, child: Center(child: _days(d))),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(item.summary, style: t.isPro ? t.body(17, weight: FontWeight.w500, height: 1.25) : t.display(17, weight: FontWeight.w700), maxLines: 3, overflow: TextOverflow.ellipsis),
-                    const SizedBox(height: 6),
-                    Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                      for (final (label, tone) in tags) Tag(label, tone: tone, mono: t.isPro),
-                      Text(place, style: t.body(14, color: t.muted)),
-                    ]),
+              child: LayoutBuilder(builder: (context, box) {
+                final titleStyle = t.isPro ? t.body(17, weight: FontWeight.w500, height: 1.25) : t.display(17, weight: FontWeight.w700);
+                final text = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  WholeWords(item.summary, style: titleStyle, maxLines: 3, overflow: TextOverflow.ellipsis),
+                  const SizedBox(height: 6),
+                  Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                    for (final (label, tone) in tags) Tag(label, tone: tone, mono: t.isPro),
+                    Text(place, style: t.body(14, color: t.muted)),
                   ]),
-                ),
-                if (!listed)
-                  IconButton(tooltip: 'Remove', onPressed: () => s.unsave(item.id), icon: Icon(Icons.close, color: t.muted)),
-              ]),
+                ]);
+                final remove = IconButton(tooltip: 'Remove', onPressed: () => s.unsave(item.id), icon: Icon(Icons.close, color: t.muted));
+                // The days on top, the title across the card, at large text or when a word of
+                // the title is wider than the room beside the days ("Telecommunications").
+                if (largeText(context) || !wordsFit(context, item.summary, titleStyle, box.maxWidth - 86 - (listed ? 0 : 48))) {
+                  return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [_days(d), const Spacer(), if (!listed) remove]),
+                    const SizedBox(height: 8),
+                    text,
+                  ]);
+                }
+                return Row(children: [
+                  SizedBox(width: 74, child: Center(child: _days(d))),
+                  const SizedBox(width: 12),
+                  Expanded(child: text),
+                  if (!listed) remove,
+                ]);
+              }),
             ),
           ),
         ),

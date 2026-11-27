@@ -20,7 +20,7 @@ no search term in mind. The product is the *decision*. The loop is:
 | Step | What happens | Where |
 |---|---|---|
 | Discover | "7 notices fit your firm today"; browse by what, where, when and which | Explore, Browse all, Category hub, Where |
-| Understand | One notice as a case file: key facts, dates, Ember's markup of the notice text | Notice |
+| Understand | One notice as a case file: key facts, dates, what Ember marked in the notice text | Notice |
 | Decide | A go/no-go memo with findings, risks and dated action items | Brief |
 | Ask | Follow-up questions answered from the notice, with quotes | Ask Ember (sheet on Notice and Brief) |
 | Act | Save it, tick off the action items, draft a question for the contracting officer, get alerts when it's amended | Brief, Saved |
@@ -38,7 +38,7 @@ Both skins have the same 14 screens. Mocks are in `design/mocks/` (`Pro-*` and `
 | 3b | Near you | `*-CatNear` | Map with your radius, counts by distance band |
 | 3c | Due when | `*-CatDue` | Deadlines by week. "Too soon to prep" vs. "start on these" |
 | 3d | Across US | `*-CatUS` | State tile map and top states for the category |
-| 4 | Notice | `*-Notice` | Case file: due date, time left, newcomer fit, form-style facts, Ember's markup of the notice text, "Get bid brief" |
+| 4 | Notice | `*-Notice` | Case file: due date, time left, newcomer fit, form-style facts, what Ember marked (short passages in the notice's words, jargon in plain words), "Get bid brief" |
 | 5 | Brief | `*-Brief` | Memo: recommendation stamp (BID / MAYBE / PASS), findings with quotes, risks, dated action items, PDF export, share |
 | 6 | Where | `*-Where` | Nationwide tile map for a chosen line of work; link to Near me |
 | 7 | Saved | `*-Saved` | Overnight alerts (amended, new matches) and the watchlist with days left |
@@ -75,7 +75,7 @@ push notifications (alerts are computed when the app refreshes), and paid data s
 
 1. Open on "Public Purse, The Morning Bulletin: 7 notices worth your evening." Ember read 2,271 overnight.
 2. Best bets: the sweet-spot chart, top 3 circled. Open #3, the 42,000 sq ft office.
-3. Notice: Ember's markup circles "attendance is mandatory": "This is the catch."
+3. Notice: "What Ember marked" circles "attendance is mandatory": "This is the catch."
 4. Ask Ember: tap "Can I bid on this?" Get an answer with a verified quote. Tap "What happens if I miss the site visit?"
 5. Get bid brief: BID stamp, 3 dated moves. Show it cost about 5¢, and the whole demo under $1.
 6. Settings: flip to Fun, same notice, different personality.

@@ -1,5 +1,9 @@
 // Opens every screen in both skins with the demo data and fails on any
 // layout or build exception. Quiet: no output unless something breaks.
+// Also the screen-reader basics on every screen, by structure, not by length (a long passage
+// of a notice is still one passage): no heading wraps a button (the web build then drops the
+// heading), and every heading is a title, not a merged block (those ran 5 to 40 parts).
+import 'package:flutter/semantics.dart' show SemanticsAction, SemanticsNode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:public_purse/main.dart';
 import 'package:public_purse/screens/routes.dart';
@@ -39,6 +43,7 @@ void main() {
         final link = {...sc, 'skin': skin, 'data': data};
         if (data == 'live' && sc['id'] != null) link['id'] = '';
         testWidgets('$skin $data ${sc.values.join(' ')}', (tester) async {
+          final sem = tester.ensureSemantics();
           tester.view.physicalSize = const Size(390 * 3, 844 * 3);
           tester.view.devicePixelRatio = 3;
           addTearDown(tester.view.reset);
@@ -53,6 +58,31 @@ void main() {
             fail('$e $where');
           }
           expect(find.byType(ErrorWidget), findsNothing);
+          bool hasButton(SemanticsNode n) {
+            var found = false;
+            n.visitChildren((c) {
+              final d = c.getSemanticsData();
+              found = d.flagsCollection.isButton || d.hasAction(SemanticsAction.tap) || hasButton(c);
+              return !found;
+            });
+            return found;
+          }
+
+          void check(SemanticsNode n) {
+            final d = n.getSemanticsData();
+            if (d.flagsCollection.isHeader) {
+              expect(hasButton(n), isFalse, reason: 'a heading wraps a button: "${d.label}"');
+              final parts = d.label.split('\n').length;
+              if (parts > 4) fail('a heading reads as a block ($parts parts): "${d.label.replaceAll('\n', ' / ')}"');
+            }
+            n.visitChildren((c) {
+              check(c);
+              return true;
+            });
+          }
+
+          check(tester.binding.renderViews.first.owner!.semanticsOwner!.rootSemanticsNode!);
+          sem.dispose();
         });
       }
     }

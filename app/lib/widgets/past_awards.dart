@@ -190,7 +190,10 @@ class PastAwardsSection extends StatelessWidget {
           ),
           if (here != null && here.recent.isNotEmpty) ...[
             const SizedBox(height: 12),
-            Text(t.isPro ? 'MOST RECENT' : 'Most recent', style: t.isPro ? t.label(size: 11) : t.body(13, weight: FontWeight.w700)),
+            Semantics(
+              header: true,
+              child: Text(t.isPro ? 'MOST RECENT' : 'Most recent', style: t.isPro ? t.label(size: 11) : t.body(13, weight: FontWeight.w700)),
+            ),
             const SizedBox(height: 2),
             for (final (i, a) in here.recent.indexed) row(a, first: i == 0),
           ],

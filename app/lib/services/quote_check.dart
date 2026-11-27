@@ -20,30 +20,44 @@ bool quoteFound(String quote, String source) {
 /// Null when it isn't there.
 final _space = RegExp(r'\s');
 
-(int, int)? findSpan(String quote, String source) {
-  final q = normalizeForMatch(quote);
-  if (q.length < 4) return null;
-  // Normalize the source while remembering where each kept char came from.
-  final buf = StringBuffer();
-  final map = <int>[];
-  var lastSpace = true;
-  for (var i = 0; i < source.length; i++) {
-    var c = source[i].toLowerCase();
-    if (c == '‘' || c == '’') c = "'";
-    if (c == '“' || c == '”') c = '"';
-    if (_space.hasMatch(c)) {
-      if (lastSpace) continue;
-      c = ' ';
-      lastSpace = true;
-    } else {
-      lastSpace = false;
+(int, int)? findSpan(String quote, String source) => SpanFinder(source).find(quote);
+
+/// [findSpan] for many quotes in one text: the text is normalized once.
+class SpanFinder {
+  SpanFinder(String source) {
+    // Normalize the source while remembering where each kept char came from.
+    final buf = StringBuffer();
+    var lastSpace = true;
+    for (var i = 0; i < source.length; i++) {
+      var c = source[i].toLowerCase();
+      if (c == '‘' || c == '’') c = "'";
+      if (c == '“' || c == '”') c = '"';
+      if (_space.hasMatch(c)) {
+        if (lastSpace) continue;
+        c = ' ';
+        lastSpace = true;
+      } else {
+        lastSpace = false;
+      }
+      buf.write(c);
+      // Lowercasing can lengthen a char (on the web, "İ" becomes two), so map every unit written.
+      for (var k = 0; k < c.length; k++) {
+        _map.add(i);
+      }
     }
-    buf.write(c);
-    map.add(i);
+    _norm = buf.toString();
   }
-  final at = buf.toString().indexOf(q);
-  if (at < 0) return null;
-  return (map[at], map[at + q.length - 1] + 1);
+
+  late final String _norm;
+  final _map = <int>[];
+
+  (int, int)? find(String quote) {
+    final q = normalizeForMatch(quote);
+    if (q.length < 4) return null;
+    final at = _norm.indexOf(q);
+    if (at < 0) return null;
+    return (_map[at], _map[at + q.length - 1] + 1);
+  }
 }
 
 /// Turns HTML into plain text, good enough for notice descriptions.

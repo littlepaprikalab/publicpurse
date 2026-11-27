@@ -58,13 +58,13 @@ class _MarkedTextState extends State<MarkedText> with SingleTickerProviderStateM
           final tp = TextPainter(
             text: TextSpan(text: widget.text, style: widget.style),
             textDirection: TextDirection.ltr,
-            textScaler: scaler,
+            textScaler: wholeWordScaler(context, widget.text, widget.style, c.maxWidth, asText: false) ?? scaler,
           )..layout(maxWidth: c.maxWidth);
           return AnimatedBuilder(
             animation: _c,
             builder: (_, _) => CustomPaint(
               size: Size(c.maxWidth, tp.height + 8),
-              painter: _MarkPainter(tp, widget.marks, Curves.easeOut.transform(_c.value), t),
+              painter: MarkPainter(tp, widget.marks, Curves.easeOut.transform(_c.value), t),
             ),
           );
         }),
@@ -73,8 +73,9 @@ class _MarkedTextState extends State<MarkedText> with SingleTickerProviderStateM
   }
 }
 
-class _MarkPainter extends CustomPainter {
-  _MarkPainter(this.tp, this.marks, this.progress, this.t);
+/// Paints the laid-out text and its marks. Public so layout tests can read its lines.
+class MarkPainter extends CustomPainter {
+  MarkPainter(this.tp, this.marks, this.progress, this.t);
   final TextPainter tp;
   final List<Mark> marks;
   final double progress;
@@ -148,5 +149,5 @@ class _MarkPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_MarkPainter old) => old.progress != progress || old.tp != tp || old.t != t;
+  bool shouldRepaint(MarkPainter old) => old.progress != progress || old.tp != tp || old.t != t;
 }

@@ -5,8 +5,9 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/notice.dart';
 import '../models/profile.dart';
 import '../services/brief_service.dart';
+import '../services/excerpts.dart';
+import '../services/glossary.dart';
 import '../services/insights.dart';
-import '../services/quote_check.dart';
 import '../state/app_scope.dart';
 import '../state/app_state.dart';
 import '../theme/skin.dart';
@@ -23,20 +24,12 @@ import 'brief_screen.dart';
 void showNotice(BuildContext context, Notice n) =>
     Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (_) => NoticeScreen(notice: n)));
 
-/// The marks Ember's markup draws on the description: verified evidence only.
-/// Barriers and clearance get circles ("the catch"); sizes and values get underlines.
-List<Mark> evidenceMarks(Notice n, String text) {
-  final marks = <Mark>[];
-  for (final e in n.evidence) {
-    final span = findSpan(e.quote, text);
-    if (span == null) continue;
-    final circle = e.field == 'barriers' || e.field == 'needs_clearance' || e.field == 'site_visit_date';
-    if (marks.any((m) => m.start < span.$2 && span.$1 < m.end)) continue;
-    marks.add(Mark(span.$1, span.$2, circle ? MarkKind.circle : MarkKind.underline));
-  }
-  marks.sort((a, b) => a.start.compareTo(b.start));
-  return marks;
-}
+/// How Ember marks a verified quote: hurdles, clearance and the site visit get
+/// circles ("the catch"); sizes, values, dates and places get underlines.
+Mark markFor(QuoteSpan s) => Mark(s.start, s.end, isCatchField(s.field) ? MarkKind.circle : MarkKind.underline);
+
+/// The marks Ember draws on the whole description: verified evidence only.
+List<Mark> evidenceMarks(Notice n, String text) => [for (final s in quoteSpans(text, n.evidence)) markFor(s)];
 
 /// Ember's margin note, from the barriers and dates the pipeline verified.
 String? catchNote(Notice n, DateTime today) {
@@ -65,6 +58,15 @@ class NoticeScreen extends StatefulWidget {
 
 class _NoticeScreenState extends State<NoticeScreen> {
   bool _expanded = false;
+  _MarkedView? _view;
+
+  /// Worked out once per notice, not on every rebuild (saving or unfolding
+  /// rebuilds the screen, and a 6,000-character notice takes milliseconds).
+  _MarkedView _marked(Notice n) {
+    final v = _view;
+    if (v != null && v.text == n.description && identical(v.evidence, n.evidence)) return v;
+    return _view = _MarkedView(n.description, n.evidence);
+  }
 
   @override
   void initState() {
@@ -97,15 +99,17 @@ class _NoticeScreenState extends State<NoticeScreen> {
       backgroundColor: t.bg,
       body: ListView(
         padding: EdgeInsets.only(bottom: 120 + MediaQuery.paddingOf(context).bottom),
+        // Each part is its own screen-reader stop; without this Flutter merges every line of the
+        // header, then of the body, into two long stops that read as headings.
         children: [
-          if (t.isPro) _proHeader(s, n) else _funHeader(s, n),
-          MaxWidth(
+          SeparateStops(child: t.isPro ? _proHeader(s, n) : _funHeader(s, n)),
+          SeparateStops(child: MaxWidth(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 if (t.isPro) ..._proGlance(s, n, today) else ..._funGlance(s, n, today),
                 const SizedBox(height: 26),
-                ..._markup(n, today),
+                ..._whatEmberMarked(n, today),
                 if (s.snapshot.awardsFor(n) case final awards?) ...[
                   const SizedBox(height: 26),
                   PastAwardsSection(view: awards, today: today, officeState: n.placeNote == 'office'),
@@ -114,7 +118,7 @@ class _NoticeScreenState extends State<NoticeScreen> {
                 ..._more(s, n),
               ]),
             ),
-          ),
+          )),
         ],
       ),
       bottomNavigationBar: _actions(s, n),
@@ -231,7 +235,7 @@ class _NoticeScreenState extends State<NoticeScreen> {
             if (n.demo) Sticker('Made-up demo', color: t.pink, angle: 3, size: 12),
           ]),
           const SizedBox(height: 14),
-          Semantics(header: true, child: Text(n.summary, style: t.display(32, color: t.surface, height: 1.1))),
+          Semantics(header: true, child: WholeWords(n.summary, style: t.display(32, color: t.surface, height: 1.1))),
           const SizedBox(height: 10),
           Text('As posted: ${n.title}', style: t.mono(13, color: t.surface).copyWith(fontFamily: 'IBM Plex Mono')),
         ]),
@@ -245,74 +249,92 @@ class _NoticeScreenState extends State<NoticeScreen> {
     final t = context.t;
     final d = n.daysLeft(today);
     final can = canBid(n.setAside, s.profile.certs);
-    final cells = <(String, Widget, String)>[
-      ('Response due', Text(n.due == null ? 'Not listed' : '${dateShort(n.due)}, ${n.due!.year}', style: t.mono(17, color: t.ink)), 'Response due ${dateLong(n.due)}'),
-      (
-        'Time left',
-        d != null && d >= 0 && d <= 30
-            ? Align(alignment: Alignment.centerLeft, child: PencilCircle(padX: 8, padY: 6, child: Text(daysLeftText(d), style: t.mono(17, color: t.pencil))))
-            : Text(daysLeftText(d), style: t.mono(17, color: d != null && d < kMinDaysToPrep ? t.warn : t.ink)),
-        'Time left ${daysLeftText(d)}'
-      ),
-      ('Size', Text(n.scale.isEmpty ? 'Not stated' : scaleShort(n.scale), style: t.mono(16, color: n.scale.isEmpty ? t.muted : t.ink)), 'Size ${n.scale.isEmpty ? 'not stated' : n.scale}'),
-      ('Place', Text(n.place.isEmpty ? 'Not stated' : n.place + (n.placeNote == 'office' ? '\n(office)' : ''), style: t.mono(16, color: t.ink)), n.place.isEmpty ? 'Place not stated' : 'Place ${n.placeShown}'),
-      (
-        'Who can bid',
-        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(whoCanBid(n.setAside), style: t.mono(15, color: t.ink)),
-          if (!can) Padding(padding: const EdgeInsets.only(top: 4), child: Text('not one you hold', style: t.body(12, weight: FontWeight.w700, color: t.warn))),
-        ]),
-        'Who can bid: ${n.setAside.isEmpty ? 'anyone' : n.setAside}${can ? '' : ', not a set-aside you hold'}'
-      ),
-      (
-        'Clearance',
-        n.needsClearance
-            ? Text('Required', style: t.mono(16, weight: FontWeight.w600, color: t.warn))
-            : Row(children: [
-                Text('None', style: t.mono(16, color: t.ink)),
-                const SizedBox(width: 14),
-                if (n.enriched) const _PencilCheck(),
-              ]),
-        'Clearance: ${n.needsClearance ? 'required' : 'none found'}'
-      ),
-    ];
-    Widget cell(int i) {
-      final (label, value, sem) = cells[i];
-      return Semantics(
-        label: sem,
-        excludeSemantics: true,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 10, 14),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text.rich(TextSpan(children: [
-              TextSpan(text: '${i + 1}  ', style: t.mono(12, color: t.accentDark)),
-              TextSpan(text: label.toUpperCase(), style: t.label(size: 11)),
-            ])),
-            const SizedBox(height: 8),
-            value,
-          ]),
+    final due = (n.due == null ? 'Not listed' : '${dateShort(n.due)}, ${n.due!.year}', t.mono(17, color: t.ink));
+    final size = (n.scale.isEmpty ? 'Not stated' : scaleShort(n.scale), t.mono(16, color: n.scale.isEmpty ? t.muted : t.ink));
+    final place = (n.place.isEmpty ? 'Not stated' : n.place + (n.placeNote == 'office' ? '\n(office)' : ''), t.mono(16, color: t.ink));
+    final who = (whoCanBid(n.setAside), t.mono(15, color: t.ink));
+    final grid = LayoutBuilder(builder: (context, box) {
+      // Two cells per row. One per row, at full width, at large text or when a real value has
+      // a word wider than half a row ("Mechanicsburg,", "30,461-31,984"): it would break.
+      final half = (box.maxWidth - 3) / 2 - 22;
+      final one = largeText(context) || ![due, size, place, who].every((v) => wordsFit(context, v.$1, v.$2, half));
+      Widget words((String, TextStyle) v) => one ? WholeWords(v.$1, style: v.$2) : Text(v.$1, style: v.$2);
+      final cells = <(String, Widget, String)>[
+        ('Response due', words(due), 'Response due ${dateLong(n.due)}'),
+        (
+          'Time left',
+          d != null && d >= 0 && d <= 30
+              ? Align(alignment: Alignment.centerLeft, child: PencilCircle(padX: 8, padY: 6, child: Text(daysLeftText(d), style: t.mono(17, color: t.pencil))))
+              : Text(daysLeftText(d), style: t.mono(17, color: d != null && d < kMinDaysToPrep ? t.warn : t.ink)),
+          'Time left ${daysLeftText(d)}'
         ),
-      );
-    }
+        ('Size', words(size), 'Size ${n.scale.isEmpty ? 'not stated' : n.scale}'),
+        ('Place', words(place), n.place.isEmpty ? 'Place not stated' : 'Place ${n.placeShown}'),
+        (
+          'Who can bid',
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            words(who),
+            if (!can) Padding(padding: const EdgeInsets.only(top: 4), child: Text('not one you hold', style: t.body(12, weight: FontWeight.w700, color: t.warn))),
+          ]),
+          'Who can bid: ${n.setAside.isEmpty ? 'anyone' : n.setAside}${can ? '' : ', not a set-aside you hold'}'
+        ),
+        (
+          'Clearance',
+          n.needsClearance
+              ? Text('Required', style: t.mono(16, weight: FontWeight.w600, color: t.warn))
+              // Wrap, not Row: at large text sizes on a small phone the check moves under "None".
+              : Wrap(spacing: 14, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  Text('None', style: t.mono(16, color: t.ink)),
+                  if (n.enriched) const _PencilCheck(),
+                ]),
+          'Clearance: ${n.needsClearance ? 'required' : 'none found'}'
+        ),
+      ];
+      Widget cell(int i) {
+        final (label, value, sem) = cells[i];
+        return Semantics(
+          label: sem,
+          excludeSemantics: true,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 10, 14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text.rich(TextSpan(children: [
+                TextSpan(text: '${i + 1}  ', style: t.mono(12, color: t.accentDark)),
+                TextSpan(text: label.toUpperCase(), style: t.label(size: 11)),
+              ])),
+              const SizedBox(height: 8),
+              value,
+            ]),
+          ),
+        );
+      }
 
-    return [
-      Text('At a glance', style: t.display(22)),
-      const SizedBox(height: 12),
-      Container(
+      return Container(
         decoration: BoxDecoration(color: t.surface, border: Border.all(color: t.formLine)),
-        child: Column(children: [
-          for (var r = 0; r < 3; r++) ...[
-            if (r > 0) Container(height: 1, color: t.formLine),
-            IntrinsicHeight(
-              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Expanded(child: cell(r * 2)),
-                Container(width: 1, color: t.formLine),
-                Expanded(child: cell(r * 2 + 1)),
-              ]),
-            ),
-          ],
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (one)
+            for (var i = 0; i < cells.length; i++) ...[
+              if (i > 0) Container(height: 1, color: t.formLine),
+              cell(i),
+            ]
+          else
+            for (var r = 0; r < 3; r++) ...[
+              if (r > 0) Container(height: 1, color: t.formLine),
+              IntrinsicHeight(
+                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Expanded(child: cell(r * 2)),
+                  Container(width: 1, color: t.formLine),
+                  Expanded(child: cell(r * 2 + 1)),
+                ]),
+              ),
+            ],
         ]),
-      ),
+      );
+    });
+    return [
+      Semantics(header: true, child: Text('At a glance', style: t.display(22))),
+      const SizedBox(height: 12),
+      grid,
     ];
   }
 
@@ -321,21 +343,50 @@ class _NoticeScreenState extends State<NoticeScreen> {
     final d = n.daysLeft(today);
     final sv = n.siteVisit;
     final can = canBid(n.setAside, s.profile.certs);
-    Widget tile(IconData icon, String label, String value, Color color) => Expanded(
-          child: SkinCard(
-            color: color,
-            padding: const EdgeInsets.all(14),
-            semanticLabel: '$label: $value',
-            child: ExcludeSemantics(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Icon(icon, color: t.onColor(color)),
-                const SizedBox(height: 10),
-                Text(label, style: t.body(14, weight: FontWeight.w500, color: t.onColor(color))),
-                Text(value, style: t.display(19, color: t.onColor(color)), maxLines: 2, overflow: TextOverflow.ellipsis),
-              ]),
+    final values = [
+      n.scale.isEmpty ? 'Not stated' : scaleShort(n.scale),
+      n.city.isEmpty ? 'Not stated' : n.city + (n.placeNote == 'office' ? ' (office)' : ''),
+      whoCanBid(n.setAside).replaceFirst(' small business', '') + (can ? '' : ' (not you)'),
+      n.needsClearance ? 'Required' : 'None needed',
+    ];
+    final valueStyle = t.display(19);
+    // Two tiles per row. One per row, at full width, at large text or when a real value has
+    // a word wider than half a row ("Mechanicsburg (office)"): it would break in the middle.
+    Widget tiles(bool large) {
+      Widget tile(IconData icon, String label, String value, Color color) => _maybeExpanded(
+            !large,
+            SkinCard(
+              color: color,
+              padding: const EdgeInsets.all(14),
+              semanticLabel: '$label: $value',
+              child: ExcludeSemantics(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(icon, color: t.onColor(color)),
+                  const SizedBox(height: 10),
+                  Text(label, style: t.body(14, weight: FontWeight.w500, color: t.onColor(color))),
+                  large
+                      ? WholeWords(value, style: t.display(19, color: t.onColor(color)), maxLines: 2, overflow: TextOverflow.ellipsis)
+                      : Text(value, style: t.display(19, color: t.onColor(color)), maxLines: 2, overflow: TextOverflow.ellipsis),
+                ]),
+              ),
             ),
-          ),
-        );
+          );
+      Widget pair(Widget a, Widget b) => large
+          ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [a, const SizedBox(height: 14), b])
+          : IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [a, const SizedBox(width: 14), b]));
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        pair(
+          tile(Icons.grid_view, 'Size', values[0], t.lemon),
+          tile(Icons.place_outlined, 'Place', values[1], t.mint),
+        ),
+        const SizedBox(height: 14),
+        pair(
+          tile(Icons.star_border, 'Who can bid', values[2], t.pink),
+          tile(n.needsClearance ? Icons.lock_outline : Icons.check, 'Clearance', values[3], t.violet),
+        ),
+      ]);
+    }
+
     return [
       SkinCard(
         semanticLabel: d != null && d < 0
@@ -378,129 +429,172 @@ class _NoticeScreenState extends State<NoticeScreen> {
         ),
       ),
       const SizedBox(height: 18),
-      IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        tile(Icons.grid_view, 'Size', n.scale.isEmpty ? 'Not stated' : scaleShort(n.scale), t.lemon),
-        const SizedBox(width: 14),
-        tile(Icons.place_outlined, 'Place', n.city.isEmpty ? 'Not stated' : n.city + (n.placeNote == 'office' ? ' (office)' : ''), t.mint),
-      ])),
-      const SizedBox(height: 14),
-      IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        tile(Icons.star_border, 'Who can bid', whoCanBid(n.setAside).replaceFirst(' small business', '') + (can ? '' : ' (not you)'), t.pink),
-        const SizedBox(width: 14),
-        tile(n.needsClearance ? Icons.lock_outline : Icons.check, 'Clearance', n.needsClearance ? 'Required' : 'None needed', t.violet),
-      ])),
+      LayoutBuilder(builder: (context, box) {
+        // A tile's text is its half of the row less its padding and border.
+        final half = (box.maxWidth - 14) / 2 - 28 - 2 * t.borderWidth;
+        return tiles(largeText(context) || !values.every((v) => wordsFit(context, v, valueStyle, half)));
+      }),
     ];
   }
 
-  // ---------------------------------------------------------------- Ember's markup
+  // ---------------------------------------------------------------- What Ember marked
 
-  List<Widget> _markup(Notice n, DateTime today) {
+  /// A notice this short is shown whole when Ember marked nothing in it.
+  static const _shortNotice = 600;
+
+  /// What Ember marked, as short passages in the notice's own words (hurdles
+  /// first), each with a plain-words note for its jargon. The whole notice is
+  /// folded away below; real notices run to thousands of words of boilerplate.
+  List<Widget> _whatEmberMarked(Notice n, DateTime today) {
     final t = context.t;
+    // Each part is its own stop for a screen reader: the heading, each passage, the whole text.
+    final head = Semantics(
+      container: true,
+      header: true,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.end,
+        spacing: 12,
+        children: [
+          Text(t.isPro ? 'What Ember marked' : 'Receipts from Ember', style: t.display(t.isPro ? 22 : 24)),
+          Padding(padding: const EdgeInsets.only(bottom: 2), child: Text('in the notice\'s own words', style: t.body(14, color: t.muted))),
+        ],
+      ),
+    );
     if (n.description.isEmpty) {
       return [
-        Text(t.isPro ? 'Ember\'s markup' : 'Receipts from Ember', style: t.display(t.isPro ? 22 : 24)),
+        head,
         const SizedBox(height: 8),
         Text('This notice had no description to read. Open it on SAM.gov, or get a bid brief with a SAM.gov key.', style: t.body(15, color: t.muted)),
       ];
     }
-    if (t.isFun) {
-      // Shown as "in the notice's words" only if they really are (checked here, like Pro's markup).
-      final ev = [for (final e in n.evidence) if (quoteFound(e.quote, n.description)) e];
-      String label(String f) => switch (f) {
-            'scale' => 'Size, in the notice\'s words',
-            'barriers' => 'Watch out, in the notice\'s words',
-            'needs_clearance' => 'Clearance, in the notice\'s words',
-            'value' => 'Value, in the notice\'s words',
-            'site_visit_date' => 'Site visit, in the notice\'s words',
-            'questions_due' => 'Questions, in the notice\'s words',
-            _ => 'In the notice\'s words',
-          };
-      return [
-        Text('Receipts from Ember', style: t.display(24)),
-        const SizedBox(height: 12),
-        if (ev.isEmpty) Text('Ember didn\'t quote anything from this notice.', style: t.body(15, color: t.muted)),
-        for (final e in ev)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 14),
-            child: SkinCard(
-              semanticLabel: '${label(e.field)}: ${e.quote}. Found in the notice text.',
-              child: ExcludeSemantics(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(label(e.field), style: t.body(14, weight: FontWeight.w500, color: t.muted)),
-                  const SizedBox(height: 6),
-                  Text('“${e.quote}”', style: t.body(18, weight: FontWeight.w500).copyWith(backgroundColor: t.lemon)),
-                ]),
-              ),
+    final view = _marked(n);
+    final ex = view.excerpts;
+    final note = catchNote(n, today);
+    final noteAt = note == null || t.isFun ? -1 : ex.indexWhere((e) => e.hasCatch);
+    final showWhole = ex.isEmpty && n.description.length <= _shortNotice;
+    return [
+      head,
+      const SizedBox(height: 12),
+      if (ex.isEmpty)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Semantics(
+            container: true,
+            child: Text(
+              showWhole
+                  ? 'Ember didn\'t mark anything in this notice. Here it is in full.'
+                  : 'Ember didn\'t mark anything in this notice. Ask Ember about it, get a bid brief, or read it below.',
+              style: t.body(15, color: t.muted),
             ),
           ),
-        if (n.unverified.isNotEmpty) AmberNote('Check this: Ember\'s reading of ${n.unverified.join(', ').replaceAll('_', ' ')} couldn\'t be matched to the notice text.'),
-        const SizedBox(height: 6),
-        _fullText(n, const []),
-      ];
-    }
-    final marks = evidenceMarks(n, n.description);
-    final note = catchNote(n, today);
-    return [
-      Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-        Expanded(child: Text('Ember\'s markup', style: t.display(22))),
-        Text('from the notice text', style: t.body(14, color: t.muted)),
-      ]),
-      const SizedBox(height: 12),
-      _fullText(n, marks),
-      if (note != null)
-        Padding(
-          padding: const EdgeInsets.only(top: 6, left: 40),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const PencilArrow(size: Size(30, 26)),
-            const SizedBox(width: 10),
-            Expanded(child: HandNote(note, size: 22, angle: -2)),
+        )
+      else if (t.isPro)
+        SkinCard(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final (i, e) in ex.indexed) ...[
+              if (i > 0) Container(height: 1, color: t.line),
+              Padding(padding: const EdgeInsets.symmetric(vertical: 14), child: _excerpt(e, i == noteAt ? note : null)),
+            ],
           ]),
-        ),
+        )
+      else
+        for (final e in ex) Padding(padding: const EdgeInsets.only(bottom: 14), child: SkinCard(child: _excerpt(e, null))),
       if (n.unverified.isNotEmpty) ...[
         const SizedBox(height: 10),
         AmberNote('Check this: Ember\'s reading of ${n.unverified.join(', ').replaceAll('_', ' ')} couldn\'t be matched to the notice text, so it isn\'t marked.'),
       ],
+      const SizedBox(height: 6),
+      _fullText(view, showWhole),
     ];
   }
 
-  /// The description, starting near the first mark; the whole text on request.
-  Widget _fullText(Notice n, List<Mark> marks) {
+  /// One passage: what it is ("Watch out"), the notice's words with Ember's
+  /// marks, Ember's margin note (once, Pro), and the plain-words notes.
+  Widget _excerpt(Excerpt e, String? note) {
     final t = context.t;
-    final text = n.description;
-    const window = 1100;
-    var start = 0;
-    var shown = text;
-    var ms = marks;
-    if (!_expanded && text.length > window + 200) {
-      if (marks.isNotEmpty && marks.first.start > 400) {
-        final sentence = text.lastIndexOf(RegExp(r'[.;:]\s'), marks.first.start - 1);
-        start = sentence < 0 ? 0 : sentence + 2;
-      }
-      final end = math.min(text.length, start + window);
-      shown = '${start > 0 ? '…' : ''}${text.substring(start, end).trim()}${end < text.length ? '…' : ''}';
-      final shift = start > 0 ? 1 - start : 0;
-      ms = [for (final m in marks) if (m.start >= start && m.end <= end) Mark(m.start + shift, m.end + shift, m.kind)];
-    }
-    final marked = n.evidence.map((e) => '“${e.quote}”').join('; ');
-    return SkinCard(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        MarkedText(
-          text: shown,
-          style: t.isPro ? t.display(17, weight: FontWeight.w400, height: 1.62, color: t.ink) : t.body(16, height: 1.55),
-          marks: ms,
-          semanticsNote: marked.isEmpty ? '' : 'Ember marked: $marked',
-        ),
-        if (text.length > window + 200)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              onPressed: () => setState(() => _expanded = !_expanded),
-              child: Text(_expanded ? 'Show less' : 'Read the whole notice (${commas(text.length ~/ 6)} words)', style: t.body(14, weight: FontWeight.w600, color: t.isPro ? t.primary : t.ink)),
+    final labelColor = e.hasCatch ? t.warn : t.muted;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      // One stop: what it is, the notice's words, what Ember marked, Ember's note.
+      Semantics(
+        container: true,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(
+            t.isPro ? e.label.toUpperCase() : e.label,
+            style: t.isPro ? t.label(size: 11, color: labelColor) : t.body(14, weight: FontWeight.w700, color: labelColor),
+          ),
+          const SizedBox(height: 6),
+          MarkedText(
+            text: e.text,
+            style: t.isPro ? t.display(17, weight: FontWeight.w400, height: 1.55, color: t.ink) : t.body(17, weight: FontWeight.w500, height: 1.45),
+            marks: [for (final s in e.spans) markFor(s)],
+            semanticsNote: spokenMarks(e.spans.map((s) => s.quote)),
+          ),
+          if (note != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 2, left: 24),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const PencilArrow(size: Size(30, 26)),
+                const SizedBox(width: 10),
+                Expanded(child: HandNote(note, size: 22, angle: -2)),
+              ]),
+            ),
+        ]),
+      ),
+      // Each plain-words note is its own stop, as it is its own box.
+      for (final g in e.glosses) Padding(padding: const EdgeInsets.only(top: 10), child: Semantics(container: true, child: _GlossNote(g))),
+    ]);
+  }
+
+  /// The notice text with every mark, folded away unless it's short and unmarked.
+  /// When the pipeline kept only the start of a long notice, it says so.
+  Widget _fullText(_MarkedView v, bool alwaysOpen) {
+    final t = context.t;
+    final open = _expanded || alwaysOpen;
+    final words = v.words;
+    final spans = v.spans;
+    final cut = descriptionWasCut(v.text);
+    final color = t.isPro ? t.primary : t.ink;
+    final count = '${commas(words)} ${words == 1 ? 'word' : 'words'}';
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (!alwaysOpen)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => setState(() => _expanded = !_expanded),
+            style: TextButton.styleFrom(minimumSize: const Size(kTap, kTap), foregroundColor: color, padding: const EdgeInsets.symmetric(horizontal: 4)),
+            icon: Icon(open ? Icons.expand_less : Icons.expand_more, size: 20),
+            label: Text(
+              open
+                  ? (cut ? 'Hide the notice text' : 'Hide the whole notice')
+                  : (cut ? 'Read the notice text (first $count)' : 'Read the whole notice ($count)'),
+              style: t.body(14, weight: FontWeight.w600, color: color),
             ),
           ),
-      ]),
-    );
+        ),
+      if (open)
+        Semantics(
+          container: true,
+          child: SkinCard(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              MarkedText(
+                text: cut ? '${v.text}…' : v.text,
+                style: t.isPro ? t.display(17, weight: FontWeight.w400, height: 1.62, color: t.ink) : t.body(16, height: 1.55),
+                marks: [for (final s in spans) markFor(s)],
+                semanticsNote: spokenMarks(spans.map((s) => s.quote), max: 6),
+              ),
+              if (cut)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text('The notice goes on. Public Purse keeps the first ${commas(kDescriptionLimit)} characters; the rest is on SAM.gov.',
+                      style: t.body(14, color: t.muted)),
+                ),
+            ]),
+          ),
+        ),
+    ]);
   }
 
   // ---------------------------------------------------------------- more details
@@ -519,22 +613,32 @@ class _NoticeScreenState extends State<NoticeScreen> {
     ];
     if (rows.isEmpty) return const [];
     return [
-      Text(t.isPro ? 'Also in the file' : 'More details', style: t.display(t.isPro ? 20 : 22)),
+      Semantics(header: true, child: Text(t.isPro ? 'Also in the file' : 'More details', style: t.display(t.isPro ? 20 : 22))),
       const SizedBox(height: 10),
+      // Selectable (to copy an email) as plain text: SelectableText reads as an empty edit box on the web.
       SkinCard(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        child: Column(children: [
+        child: SelectionArea(child: Column(children: [
           for (final (i, r) in rows.indexed) ...[
             if (i > 0) Container(height: 1, color: t.isPro ? t.line : t.ink.withValues(alpha: 0.15)),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                SizedBox(width: 130, child: Text(r.$1, style: t.body(13, weight: FontWeight.w600, color: t.muted))),
-                Expanded(child: SelectableText(r.$2, style: t.body(14))),
-              ]),
+            // One stop per row: "Agency", then its value.
+            MergeSemantics(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                // The name above its value (which then gets the full width) at large text, or
+                // when a word of the value is wider than its column: an agency in capitals,
+                // "TELECOMMUNICATIONS", broke in the middle on a small phone.
+                child: LayoutBuilder(builder: (context, box) {
+                  final name = Text(r.$1, style: t.body(13, weight: FontWeight.w600, color: t.muted));
+                  final value = Text(r.$2, style: t.body(14));
+                  return largeText(context) || !wordsFit(context, r.$2, t.body(14), box.maxWidth - 130)
+                      ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [name, value])
+                      : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [SizedBox(width: 130, child: name), Expanded(child: value)]);
+                }),
+              ),
             ),
           ],
-        ]),
+        ])),
       ),
     ];
   }
@@ -599,6 +703,49 @@ String setAsideShort(String s) {
   return s;
 }
 
+/// The section's passages, marks and word count for one notice.
+class _MarkedView {
+  _MarkedView(this.text, this.evidence)
+      : excerpts = noticeExcerpts(text, evidence),
+        spans = quoteSpans(text, evidence),
+        words = RegExp(r'\S+').allMatches(text).length;
+  final String text;
+  final List<Evidence> evidence;
+  final List<Excerpt> excerpts;
+  final List<QuoteSpan> spans;
+  final int words;
+}
+
+/// A fixed glossary definition under a passage. Ours, not Ember's, so it's
+/// set apart from the notice's words and carries no pencil.
+class _GlossNote extends StatelessWidget {
+  const _GlossNote(this.gloss);
+  final Gloss gloss;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 8, 12, 9),
+      decoration: BoxDecoration(color: t.bg, borderRadius: BorderRadius.circular(t.isPro ? 6 : 14)),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(padding: const EdgeInsets.only(top: 2), child: Icon(Icons.menu_book_outlined, size: 16, color: t.muted)),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text.rich(
+            TextSpan(style: t.body(14, color: t.ink), children: [
+              TextSpan(text: gloss.term, style: const TextStyle(fontWeight: FontWeight.w700)),
+              TextSpan(text: ', in plain words: ', style: TextStyle(color: t.muted)),
+              TextSpan(text: gloss.meaning),
+            ]),
+            semanticsLabel: '${gloss.term}, in plain words: ${gloss.meaning}',
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
 class _PencilCheck extends StatelessWidget {
   const _PencilCheck();
 
@@ -637,3 +784,5 @@ class _CheckPainter extends CustomPainter {
   @override
   bool shouldRepaint(_CheckPainter old) => old.color != color;
 }
+
+Widget _maybeExpanded(bool expand, Widget child) => expand ? Expanded(child: child) : child;

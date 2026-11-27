@@ -237,7 +237,8 @@ class Sticker extends StatelessWidget {
           border: Border.all(color: t.ink, width: t.borderWidth),
           boxShadow: [BoxShadow(color: t.ink, offset: const Offset(2, 2))],
         ),
-        child: Text(text.toUpperCase(), style: t.display(size, weight: FontWeight.w800, color: t.onColor(bg)).copyWith(letterSpacing: 0.5)),
+        // Capitals are for looks; a screen reader gets the words as written.
+        child: Text(text.toUpperCase(), semanticsLabel: text, style: t.display(size, weight: FontWeight.w800, color: t.onColor(bg)).copyWith(letterSpacing: 0.5)),
       ),
     );
   }
@@ -290,19 +291,26 @@ class NumberedHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    return Semantics(
-      header: true,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          if (t.isPro) ...[
-            Text(number.toString().padLeft(2, '0'), style: t.mono(13, color: t.accentDark)),
-            const SizedBox(width: 10),
-          ],
-          Expanded(child: Text(text, style: t.isPro ? t.display(22) : t.display(24, weight: FontWeight.w800))),
-          ?trailing,
-        ],
-      ),
+    // The heading is the number and title only. A button inside a heading's node
+    // (Settings' "Edit") makes the web build drop the heading role.
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: Semantics(
+            header: true,
+            container: true,
+            child: Row(children: [
+              if (t.isPro) ...[
+                Text(number.toString().padLeft(2, '0'), style: t.mono(13, color: t.accentDark)),
+                const SizedBox(width: 10),
+              ],
+              Expanded(child: Text(text, style: t.isPro ? t.display(22) : t.display(24, weight: FontWeight.w800))),
+            ]),
+          ),
+        ),
+        ?trailing,
+      ],
     );
   }
 }
@@ -379,14 +387,30 @@ class Segmented<T> extends StatelessWidget {
   final bool compact;
   final Color? funSelected;
 
+  TextStyle _style(SkinTokens t, bool sel) =>
+      t.isFun ? t.display(compact ? 14 : 16, weight: FontWeight.w700) : t.body(compact ? 14 : 15, weight: sel ? FontWeight.w700 : FontWeight.w500);
+
   @override
   Widget build(BuildContext context) {
+    if (!largeText(context)) return _control(context, fill: expand, vertical: false);
+    // Large text: fill the width with equal cells whose labels wrap; and when a label's longest
+    // word can't fit its cell ("Real snapshot", "Across US"), one option per line instead.
+    return LayoutBuilder(builder: (context, box) {
+      final t = context.t;
+      final cellWidth = box.maxWidth / options.length - (compact ? 12 : 32) - (t.isFun ? 10 : 2);
+      final fits = options.every((o) => wordsFit(context, o.$2, _style(t, true), cellWidth));
+      return _control(context, fill: true, vertical: !fits);
+    });
+  }
+
+  Widget _control(BuildContext context, {required bool fill, required bool vertical}) {
     final t = context.t;
     final children = <Widget>[];
     for (var i = 0; i < options.length; i++) {
       final (v, label) = options[i];
       final sel = v == value;
       final bg = sel ? (t.isFun ? (funSelected ?? t.ink) : t.primary) : Colors.transparent;
+      final divider = BorderSide(color: t.primary);
       final cell = Semantics(
         button: true,
         container: true,
@@ -398,35 +422,148 @@ class Segmented<T> extends StatelessWidget {
             child: Container(
               constraints: const BoxConstraints(minHeight: kTap),
               alignment: Alignment.center,
-              padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 16),
+              padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 16, vertical: vertical ? 6 : 0),
               decoration: BoxDecoration(
                 color: bg,
                 borderRadius: t.isFun ? BorderRadius.circular(999) : null,
-                border: t.isPro && i > 0 ? Border(left: BorderSide(color: t.primary)) : null,
+                border: t.isPro && i > 0 ? (vertical ? Border(top: divider) : Border(left: divider)) : null,
               ),
               child: Text(label,
                   textAlign: TextAlign.center,
-                  maxLines: compact ? 2 : null,
-                  style: (t.isFun ? t.display(compact ? 14 : 16, weight: FontWeight.w700) : t.body(compact ? 14 : 15, weight: sel ? FontWeight.w700 : FontWeight.w500))
-                      .copyWith(color: sel ? t.onColor(bg == Colors.transparent ? t.surface : bg) : t.ink)),
+                  maxLines: compact && !vertical ? 2 : null,
+                  style: _style(t, sel).copyWith(color: sel ? t.onColor(bg == Colors.transparent ? t.surface : bg) : t.ink)),
             ),
           ),
         ),
       );
-      children.add(expand ? Expanded(child: cell) : cell);
+      children.add(fill && !vertical ? Expanded(child: cell) : cell);
     }
     return Container(
       padding: t.isFun ? const EdgeInsets.all(5) : EdgeInsets.zero,
       decoration: BoxDecoration(
         color: t.surface,
-        borderRadius: BorderRadius.circular(t.isFun ? 999 : t.buttonRadius),
+        borderRadius: BorderRadius.circular(t.isFun ? (vertical ? 26 : 999) : t.buttonRadius),
         border: Border.all(color: t.isFun ? t.ink : t.primary, width: t.isFun ? t.borderWidth : 1.2),
         boxShadow: t.isFun ? [BoxShadow(color: t.ink, offset: const Offset(4, 4))] : null,
       ),
       clipBehavior: Clip.antiAlias,
-      child: IntrinsicHeight(child: Row(mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min, children: children)),
+      child: vertical
+          ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children)
+          : IntrinsicHeight(child: Row(mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min, children: children)),
     );
   }
+}
+
+/// True when the reader's text size is above 115%. Rows laid out for one line (a big number
+/// beside its caption, a title beside a button) stack instead, so nothing runs off the screen.
+/// At the default size this is false, so those layouts are unchanged.
+///
+/// Judged on body text (14), not on a big size: Android (14 and up) grows large type much
+/// less than small type, so at its 200% setting a 14 pt label nearly doubles while 100 pt
+/// text doesn't grow at all. The rows that need to stack are full of body-sized text.
+bool largeText(BuildContext context) => MediaQuery.textScalerOf(context).scale(14) > 14 * 1.15;
+
+/// True with large text or on a narrow phone (under 360 px wide): rows that only just fit on
+/// a normal phone (a title beside a sticker and a button, two buttons side by side) stack.
+bool tightRow(BuildContext context) => largeText(context) || MediaQuery.sizeOf(context).width < 360;
+
+/// Where a line may break: at spaces, and after a hyphen between letters ("Women-|owned").
+/// Not after a hyphen before a digit ("30,461-31,984" stays one piece, as it does on screen).
+final _space = RegExp(r'\s+|(?<=[A-Za-z]-)(?=[A-Za-z])');
+
+/// [style] as a Text here draws it: merged into the inherited default style (Material's
+/// adds letter spacing) and bold when the reader turned on bold text. Measure with this,
+/// or a word that "fits" by a pixel breaks anyway.
+TextStyle styleAsDrawn(BuildContext context, TextStyle style) {
+  var s = style.inherit ? DefaultTextStyle.of(context).style.merge(style) : style;
+  if (MediaQuery.boldTextOf(context)) s = s.merge(const TextStyle(fontWeight: FontWeight.bold));
+  return s;
+}
+
+/// How wide the longest word of [text] is in [style] at the reader's text size: a word wider
+/// than its space breaks in the middle ("Custod-ial"), so layouts use this to stack in time.
+/// A hyphenated word counts as its parts ("Women-" and "owned"), since a line breaks there.
+/// [asText]: the style is resolved as a Text widget would (see [styleAsDrawn]); a painter
+/// that draws [style] as given passes false.
+double longestWordWidth(BuildContext context, String text, TextStyle style, {bool asText = true}) {
+  final scaler = MediaQuery.textScalerOf(context);
+  final drawn = asText ? styleAsDrawn(context, style) : style;
+  var widest = 0.0;
+  for (final word in text.split(_space)) {
+    if (word.isEmpty) continue;
+    final tp = TextPainter(text: TextSpan(text: word, style: drawn), textDirection: TextDirection.ltr, textScaler: scaler)..layout();
+    if (tp.width > widest) widest = tp.width;
+    tp.dispose();
+  }
+  return widest;
+}
+
+/// How wide [text] is on one line, as a Text draws it at the reader's text size.
+double textWidth(BuildContext context, String text, TextStyle style) {
+  final tp = TextPainter(text: TextSpan(text: text, style: styleAsDrawn(context, style)), textDirection: TextDirection.ltr, textScaler: MediaQuery.textScalerOf(context))
+    ..layout();
+  final w = tp.width;
+  tp.dispose();
+  return w;
+}
+
+/// Whether every word of [text] fits on a line [maxWidth] wide at the reader's text size.
+/// Short words pass without measuring (no letter is wider than 1.2 em), so this is cheap
+/// for the usual case; a long word is measured.
+bool wordsFit(BuildContext context, String text, TextStyle style, double maxWidth, {bool asText = true}) {
+  if (!maxWidth.isFinite) return true;
+  final drawn = asText ? styleAsDrawn(context, style) : style;
+  final scaler = MediaQuery.textScalerOf(context);
+  final em = scaler.scale(drawn.fontSize ?? 14) * 1.2 + (drawn.letterSpacing ?? 0);
+  for (final word in text.split(_space)) {
+    if (word.length * em <= maxWidth) continue; // can't be too wide: no need to measure
+    final tp = TextPainter(text: TextSpan(text: word, style: drawn), textDirection: TextDirection.ltr, textScaler: scaler)..layout();
+    final w = tp.width;
+    tp.dispose();
+    // Half a pixel to spare: a word exactly as wide as its line can still wrap.
+    if (w > maxWidth - 0.5) return false;
+  }
+  return true;
+}
+
+/// The text scaler that keeps every word of [text] whole on a line [maxWidth] wide. Null
+/// (the reader's own) when the longest word fits, as it does almost always. When it
+/// doesn't ("Telecommunications" in a title at large text on a small phone), a scaler just
+/// small enough for that word: big type can go down to body size at the reader's setting,
+/// body-sized text by at most 15%. Past that the word breaks, as it would anyway.
+TextScaler? wholeWordScaler(BuildContext context, String text, TextStyle style, double maxWidth, {bool asText = true}) {
+  if (!maxWidth.isFinite || maxWidth <= 0 || wordsFit(context, text, style, maxWidth, asText: asText)) return null;
+  final drawn = asText ? styleAsDrawn(context, style) : style;
+  final scaler = MediaQuery.textScalerOf(context);
+  final size = drawn.fontSize ?? 14;
+  final shown = scaler.scale(size);
+  final word = longestWordWidth(context, text, drawn, asText: false);
+  final floor = math.min(scaler.scale(16), shown * 0.85);
+  return TextScaler.linear(math.max(floor, shown * maxWidth / word * 0.98) / size);
+}
+
+/// A Text whose words stay whole (see [wholeWordScaler]): for titles and values that can
+/// hold a long word from a real notice. It measures its line with a LayoutBuilder, so it
+/// can't sit under IntrinsicHeight or IntrinsicWidth.
+class WholeWords extends StatelessWidget {
+  const WholeWords(this.text, {super.key, required this.style, this.maxLines, this.overflow, this.textAlign});
+  final String text;
+  final TextStyle style;
+  final int? maxLines;
+  final TextOverflow? overflow;
+  final TextAlign? textAlign;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, box) => Text(
+          text,
+          style: style,
+          maxLines: maxLines,
+          overflow: overflow,
+          textAlign: textAlign,
+          textScaler: wholeWordScaler(context, text, style, box.maxWidth),
+        ),
+      );
 }
 
 /// A 44px square (Pro) or round (Fun) icon button: back, alerts, edit.
@@ -502,46 +639,72 @@ class ScreenHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.t;
     final canPop = onBack != null || Navigator.of(context).canPop();
+    final titleStyle = t.isPro ? t.display(28) : t.display(34);
+    // Large text or a narrow phone: the count, sticker or buttons stay beside the title when both
+    // fit on one line, and go under it when they don't (instead of squeezing the title mid-word).
+    final checkFit = trailing != null && tightRow(context);
+    final back = SquareIconButton(
+      icon: Icons.chevron_left,
+      label: 'Back',
+      onTap: onBack ?? () => Navigator.of(context).maybePop(),
+    );
     return Container(
       color: t.isPro ? t.surface : t.bg,
       padding: EdgeInsets.fromLTRB(20, MediaQuery.paddingOf(context).top + 12, 20, bottom == null ? 14 : 0),
       decoration: null,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              if (canPop) ...[
-                SquareIconButton(
-                  icon: Icons.chevron_left,
-                  label: 'Back',
-                  onTap: onBack ?? () => Navigator.of(context).maybePop(),
+      child: LayoutBuilder(builder: (context, box) {
+        // When the title's longest word can't fit beside the back button, the button goes above it.
+        final backAbove = canPop && !wordsFit(context, title, titleStyle, box.maxWidth - 58);
+        final titleColumn = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (kicker != null && t.isPro)
+              Text(kicker!.toUpperCase(), style: t.mono(11, color: t.muted).copyWith(letterSpacing: 1.2), maxLines: 1, overflow: TextOverflow.ellipsis),
+            // Whole words: beside a count or sticker, a long word ("Engineering") would break.
+            Semantics(
+              header: true,
+              child: WholeWords(title, style: titleStyle, maxLines: 2, overflow: TextOverflow.ellipsis),
+            ),
+          ],
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (backAbove) ...[Align(alignment: Alignment.centerLeft, child: back), const SizedBox(height: 10)],
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                if (canPop && !backAbove) ...[
+                  back,
+                  const SizedBox(width: 14),
+                ],
+                Expanded(
+                  child: checkFit
+                      ? OverflowBar(alignment: MainAxisAlignment.spaceBetween, spacing: 10, overflowSpacing: 8, children: [titleColumn, trailing!])
+                      : titleColumn,
                 ),
-                const SizedBox(width: 14),
+                if (trailing != null && !checkFit) ...[const SizedBox(width: 10), trailing!],
               ],
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (kicker != null && t.isPro)
-                      Text(kicker!.toUpperCase(), style: t.mono(11, color: t.muted).copyWith(letterSpacing: 1.2), maxLines: 1, overflow: TextOverflow.ellipsis),
-                    Semantics(
-                      header: true,
-                      child: Text(title, style: t.isPro ? t.display(28) : t.display(34), maxLines: 2, overflow: TextOverflow.ellipsis),
-                    ),
-                  ],
-                ),
-              ),
-              if (trailing != null) ...[const SizedBox(width: 10), trailing!],
-            ],
-          ),
-          ?bottom,
-        ],
-      ),
+            ),
+            ?bottom,
+          ],
+        );
+      }),
     );
   }
+}
+
+/// Keeps each line, card and row below its own screen-reader stop. Without it,
+/// Flutter merges everything in one list item into a single long stop, and one
+/// `Semantics(header: true)` inside makes that whole stop read as a heading.
+/// Group what belongs together with `MergeSemantics` (a label and its value).
+class SeparateStops extends StatelessWidget {
+  const SeparateStops({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Semantics(container: true, explicitChildNodes: true, child: child);
 }
 
 /// An amber message: warnings, errors, "check this". Never red.
