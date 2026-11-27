@@ -29,6 +29,26 @@ class SweetSpotChart extends StatelessWidget {
 
   static const _xTicks = [(0, 'today'), (7, '1 wk'), (14, '2 wks'), (30, '1 mo'), (50, '7 wks+')];
 
+  /// The axis words that fit: on a narrow chart (a 320 px phone) or with larger text, "today",
+  /// "1 wk" and "2 wks" would print over each other, so a word that would overlap the one
+  /// before it is left out. The chart's label states the scale either way.
+  List<(int, String)> _shownTicks(BuildContext context, double Function(num) x) {
+    final t = context.t;
+    final scaler = MediaQuery.textScalerOf(context);
+    final shown = <(int, String)>[];
+    var lastRight = double.negativeInfinity;
+    for (final (d, l) in _xTicks) {
+      final tp = TextPainter(text: TextSpan(text: l, style: t.body(12)), textDirection: TextDirection.ltr, textScaler: scaler)..layout();
+      final left = x(d) - (d == 0 ? 0 : 16);
+      if (left >= lastRight + 6) {
+        shown.add((d, l));
+        lastRight = left + tp.width;
+      }
+      tp.dispose();
+    }
+    return shown;
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.t;
@@ -165,7 +185,7 @@ class SweetSpotChart extends StatelessWidget {
                       ),
                     ),
                   ),
-                  for (final (d, l) in _xTicks)
+                  for (final (d, l) in _shownTicks(context, x))
                     Positioned(
                       left: x(d) - (d == 0 ? 0 : 16),
                       top: height - bottom + 10,
