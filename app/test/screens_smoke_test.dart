@@ -37,6 +37,30 @@ void main() {
     {'screen': 'saved', 'save': 'demo-01,demo-05'},
     {'screen': 'settings'},
   ];
+  // Large text (200%) on a small phone (320 px): every screen lays out without overflowing.
+  for (final skin in ['pro', 'fun']) {
+    for (final sc in screens) {
+      final link = {...sc, 'skin': skin, 'data': 'demo'};
+      testWidgets('$skin 200% text on 320 px: ${sc.values.join(' ')}', (tester) async {
+        tester.view.physicalSize = const Size(320 * 3, 2400 * 3);
+        tester.view.devicePixelRatio = 3;
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final state = await tester.runAsync(() => _state(link));
+        await tester.pumpWidget(PublicPurseApp(state: state!, link: DebugLink(params: link)));
+        for (var i = 0; i < 6; i++) {
+          await tester.pump(const Duration(milliseconds: 300));
+        }
+        final e = tester.takeException();
+        if (e != null) {
+          final where = e is FlutterError ? e.diagnostics.map((d) => d.toString()).where((l) => l.contains('lib/')).take(3).join(' | ') : '';
+          fail('$e $where');
+        }
+      });
+    }
+  }
+
   for (final skin in ['pro', 'fun']) {
     for (final data in ['demo', 'live']) {
       for (final sc in screens) {

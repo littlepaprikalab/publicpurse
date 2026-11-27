@@ -121,10 +121,14 @@ class _ExploreScreenState extends State<ExploreScreen> {
         container: true,
         label: masthead,
         excludeSemantics: true,
-        child: Row(children: [
-          Expanded(child: Text('$edition EDITION', style: t.label(size: 11).copyWith(letterSpacing: 1.4))),
-          if (s.usingDemo) ...[const Tag('Demo data', mono: true), const SizedBox(width: 8)],
-          Text(dateLong(snap.dataDate).toUpperCase(), style: t.label(size: 11).copyWith(letterSpacing: 1.4)),
+        // One line when it fits (edition left, tag and date right); stacked when it doesn't,
+        // on a narrow phone or with larger text.
+        child: OverflowBar(alignment: MainAxisAlignment.spaceBetween, overflowSpacing: 4, children: [
+          Text('$edition EDITION', style: t.label(size: 11).copyWith(letterSpacing: 1.4)),
+          OverflowBar(spacing: 8, overflowSpacing: 4, children: [
+            if (s.usingDemo) const Tag('Demo data', mono: true),
+            Text(dateLong(snap.dataDate).toUpperCase(), style: t.label(size: 11).copyWith(letterSpacing: 1.4)),
+          ]),
         ]),
       ),
       const SizedBox(height: 6),
@@ -408,11 +412,22 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('Overnight, Ember read ${commas(s.snapshot.readCount)} notices.', style: t.body(15, weight: FontWeight.w700)),
                       const SizedBox(height: 4),
-                      Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-                        Text('${fits.length}', style: t.display(fits.length > 99 ? 72 : 100, height: 1)),
-                        const SizedBox(width: 12),
-                        Expanded(child: Text(fits.length == 1 ? 'looks winnable for you' : 'look winnable for you', style: t.display(26, height: 1.1))),
-                      ]),
+                      // Large text: the number above its caption, scaled to fit the card.
+                      if (largeText(context))
+                        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text('${fits.length}', style: t.display(fits.length > 99 ? 72 : 100, height: 1)),
+                          ),
+                          Text(fits.length == 1 ? 'looks winnable for you' : 'look winnable for you', style: t.display(26, height: 1.1)),
+                        ])
+                      else
+                        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                          Text('${fits.length}', style: t.display(fits.length > 99 ? 72 : 100, height: 1)),
+                          const SizedBox(width: 12),
+                          Expanded(child: Text(fits.length == 1 ? 'looks winnable for you' : 'look winnable for you', style: t.display(26, height: 1.1))),
+                        ]),
                       const SizedBox(height: 8),
                       Text(leadNote(fits.first, today), style: t.body(15, weight: FontWeight.w500)),
                     ]),

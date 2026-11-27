@@ -180,19 +180,21 @@ class _CategoryScreenState extends State<CategoryScreen> {
           Semantics(
             header: true,
             container: true,
-            child: Row(children: [
-            Expanded(child: Text('Best bets', style: t.display(t.isPro ? 22 : 24))),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: t.isPro ? t.accentTint : t.mint,
-                borderRadius: BorderRadius.circular(999),
-                border: t.isFun ? Border.all(color: t.ink, width: 2) : null,
-              ),
-              child: Text(t.isPro ? '${spot.inSpot} in the sweet spot' : '${spot.inSpot} IN THE SWEET SPOT',
-                  semanticsLabel: '${spot.inSpot} in the sweet spot', style: t.body(13, weight: FontWeight.w700, color: t.isPro ? t.accentDark : t.ink)),
-            ),
-          ]),
+            child: Builder(builder: (context) {
+              final title = Text('Best bets', style: t.display(t.isPro ? 22 : 24));
+              final pill = Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: t.isPro ? t.accentTint : t.mint,
+                  borderRadius: BorderRadius.circular(999),
+                  border: t.isFun ? Border.all(color: t.ink, width: 2) : null,
+                ),
+                child: Text(t.isPro ? '${spot.inSpot} in the sweet spot' : '${spot.inSpot} IN THE SWEET SPOT',
+                    semanticsLabel: '${spot.inSpot} in the sweet spot', style: t.body(13, weight: FontWeight.w700, color: t.isPro ? t.accentDark : t.ink)),
+              );
+              // One line when it fits; the count goes under the title when it doesn't.
+              return OverflowBar(alignment: MainAxisAlignment.spaceBetween, overflowSpacing: 8, children: [title, pill]);
+            }),
           ),
           const SizedBox(height: 14),
           if (spot.points.isEmpty)

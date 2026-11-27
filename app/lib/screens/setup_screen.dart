@@ -261,13 +261,22 @@ class _SetupScreenState extends State<SetupScreen> {
         ? Container(
             decoration: BoxDecoration(color: t.surface, border: Border(top: BorderSide(color: t.line))),
             padding: EdgeInsets.fromLTRB(20, 12, 20, 12 + bottom),
-            child: Row(children: [
-              if (!widget.editing) ...[
-                SkinButton(label: 'Skip, just browse', kind: ButtonKind.quiet, onPressed: () => _finish(skip: true)),
-                const SizedBox(width: 16),
-              ],
-              Expanded(child: SkinButton(label: widget.editing ? 'Save' : 'Show my opportunities', onPressed: _finish, busy: _saving, height: 52)),
-            ]),
+            // Large text: the two buttons stack (main one first, full width), as in Fun.
+            child: largeText(context)
+                ? Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    SkinButton(label: widget.editing ? 'Save' : 'Show my opportunities', expand: true, onPressed: _finish, busy: _saving, height: 52),
+                    if (!widget.editing) ...[
+                      const SizedBox(height: 8),
+                      SkinButton(label: 'Skip, just browse', kind: ButtonKind.quiet, onPressed: () => _finish(skip: true)),
+                    ],
+                  ])
+                : Row(children: [
+                    if (!widget.editing) ...[
+                      SkinButton(label: 'Skip, just browse', kind: ButtonKind.quiet, onPressed: () => _finish(skip: true)),
+                      const SizedBox(width: 16),
+                    ],
+                    Expanded(child: SkinButton(label: widget.editing ? 'Save' : 'Show my opportunities', onPressed: _finish, busy: _saving, height: 52)),
+                  ]),
           )
         : Padding(
             padding: EdgeInsets.fromLTRB(20, 12, 20, 12 + bottom),

@@ -103,13 +103,17 @@ class _WhereScreenState extends State<WhereScreen> {
                     ]),
                   ),
                   const SizedBox(height: 24),
-                  Row(children: [
-                    Expanded(child: Text('Most open notices', style: t.display(t.isPro ? 22 : 24))),
-                    TextButton(
+                  Builder(builder: (context) {
+                    final title = Text('Most open notices', style: t.display(t.isPro ? 22 : 24));
+                    final link = TextButton(
                       onPressed: () => ShellController.maybeOf(context)?.goTo(AppTab.explore, push: page(CategoryScreen(category: cat))),
                       child: Text('$cat in ${snap.editionPlace}', style: t.body(14, weight: FontWeight.w600, color: t.isPro ? t.primary : t.ink)),
-                    ),
-                  ]),
+                    );
+                    // Large text: the link goes under the title instead of past the screen edge.
+                    return largeText(context)
+                        ? Wrap(spacing: 12, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [title, link])
+                        : Row(children: [Expanded(child: title), link]);
+                  }),
                   const SizedBox(height: 10),
                   BarRows(rows: [for (final e in rows.take(5)) (kStateNames[e.key] ?? e.key, e.value)], semanticsTitle: 'Most open $cat notices by state:'),
                 ],

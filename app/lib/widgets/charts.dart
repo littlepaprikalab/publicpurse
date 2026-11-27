@@ -268,98 +268,115 @@ class WeekBarsChart extends StatelessWidget {
         'This week is too soon to prepare.';
     final next = bins.length > 1 ? bins[1] : null;
     final noteRoom = markNext && t.isPro && next != null && next.count > 0 ? 52.0 : 0.0;
+    // Room for larger text: the two-line week labels and the count above each bar. Zero at the default size.
+    final scaler = MediaQuery.textScalerOf(context);
+    double grow(double size, double lines) => math.max(0, scaler.scale(size) - size) * lines;
+    final countGrow = grow(t.isPro ? 15 : 18, 1.4);
+    final labelStyle = t.body(12, color: t.muted, height: 1.25);
     return Semantics(
       label: label,
       excludeSemantics: true,
-      child: SizedBox(
-        height: height + noteRoom,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            if (noteRoom > 0)
-              LayoutBuilder(
-                builder: (context, c) {
-                  final colW = c.maxWidth / bins.length;
-                  final barTop = noteRoom + (height - 140) * (1 - next!.count / max) + 36;
-                  return Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Positioned(
-                        left: colW * 1.55,
-                        top: math.max(0, barTop - 64),
-                        child: const HandNote('start on these', size: 21, angle: -3),
+      child: LayoutBuilder(builder: (context, box) {
+        // The week labels take two lines at the default size. On a narrow phone or with larger
+        // text they can take more, so measure them at this width and make room (none by default).
+        var labelH = 0.0;
+        for (final b in bins) {
+          final tp = TextPainter(text: TextSpan(text: _label(b), style: labelStyle), textDirection: TextDirection.ltr, textScaler: scaler)
+            ..layout(maxWidth: box.maxWidth / bins.length);
+          labelH = math.max(labelH, tp.height);
+          tp.dispose();
+        }
+        final labelGrow = math.max(0.0, labelH - 12 * 1.25 * 2);
+        return SizedBox(
+          height: height + noteRoom + countGrow + labelGrow,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              if (noteRoom > 0)
+                LayoutBuilder(
+                  builder: (context, c) {
+                    final colW = c.maxWidth / bins.length;
+                    final barTop = noteRoom + countGrow + (height - 140) * (1 - next!.count / max) + 36;
+                    return Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Positioned(
+                          left: colW * 1.55,
+                          top: math.max(0, barTop - 64),
+                          child: const HandNote('start on these', size: 21, angle: -3),
+                        ),
+                        Positioned(
+                          left: colW * 1.25,
+                          top: math.max(18, barTop - 40),
+                          child: const PencilArrow(size: Size(18, 30), down: true),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              Padding(
+                padding: EdgeInsets.only(top: noteRoom),
+                child: Column(
+                  children: [
+                    SizedBox(
+                      height: height - 56 + countGrow,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          for (final b in bins)
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 4),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    if (b.from == 7 && markNext && b.count > 0)
+                                      PencilCircle(
+                                        padX: 8,
+                                        padY: 8,
+                                        child: Text('${b.count}', style: t.isPro ? t.body(15, weight: FontWeight.w700) : t.display(18)),
+                                      )
+                                    else
+                                      Text('${b.count}', style: t.isPro ? t.body(15, weight: FontWeight.w700) : t.display(18)),
+                                    const SizedBox(height: 8),
+                                    Container(
+                                      height: math.max(4, (height - 140) * b.count / max),
+                                      decoration: BoxDecoration(
+                                        color: b.tooSoon
+                                            ? (t.isPro ? const Color(0xFFB7C2CF) : const Color(0xFFD8CCB8))
+                                            : (t.isPro ? t.primary : t.blue),
+                                        borderRadius: t.isFun ? const BorderRadius.vertical(top: Radius.circular(10)) : null,
+                                        border: t.isFun ? Border.all(color: t.ink, width: 2) : null,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
-                      Positioned(
-                        left: colW * 1.25,
-                        top: math.max(18, barTop - 40),
-                        child: const PencilArrow(size: Size(18, 30), down: true),
-                      ),
-                    ],
-                  );
-                },
-              ),
-            Padding(
-              padding: EdgeInsets.only(top: noteRoom),
-              child: Column(
-                children: [
-                  SizedBox(
-                    height: height - 56,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
+                    ),
+                    Container(height: 1.5, color: t.isPro ? t.primary : t.ink),
+                    const SizedBox(height: 6),
+                    Row(
                       children: [
                         for (final b in bins)
                           Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 4),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                children: [
-                                  if (b.from == 7 && markNext && b.count > 0)
-                                    PencilCircle(
-                                      padX: 8,
-                                      padY: 8,
-                                      child: Text('${b.count}', style: t.isPro ? t.body(15, weight: FontWeight.w700) : t.display(18)),
-                                    )
-                                  else
-                                    Text('${b.count}', style: t.isPro ? t.body(15, weight: FontWeight.w700) : t.display(18)),
-                                  const SizedBox(height: 8),
-                                  Container(
-                                    height: math.max(4, (height - 140) * b.count / max),
-                                    decoration: BoxDecoration(
-                                      color: b.tooSoon
-                                          ? (t.isPro ? const Color(0xFFB7C2CF) : const Color(0xFFD8CCB8))
-                                          : (t.isPro ? t.primary : t.blue),
-                                      borderRadius: t.isFun ? const BorderRadius.vertical(top: Radius.circular(10)) : null,
-                                      border: t.isFun ? Border.all(color: t.ink, width: 2) : null,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                            child: Text(
+                              _label(b),
+                              textAlign: TextAlign.center,
+                              style: labelStyle,
                             ),
                           ),
                       ],
                     ),
-                  ),
-                  Container(height: 1.5, color: t.isPro ? t.primary : t.ink),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      for (final b in bins)
-                        Expanded(
-                          child: Text(
-                            _label(b),
-                            textAlign: TextAlign.center,
-                            style: t.body(12, color: t.muted, height: 1.25),
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
-        ),
-      ),
+            ],
+          ),
+        );
+      }),
     );
   }
 }

@@ -242,11 +242,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       // The bar's label says spend, credit and what's left; the number, its caption and the sticker are for the eye.
       if (t.isFun) ExcludeSemantics(child: Align(alignment: Alignment.centerRight, child: Sticker('${usd(left.toDouble())} left', color: t.mint, angle: 3, size: 12))),
-      ExcludeSemantics(child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-        Text(t.isFun ? centsBig(spent) : usd(spent, precise: true), style: t.isPro ? t.display(40) : t.display(54)),
-        const SizedBox(width: 12),
-        Expanded(child: Text(t.isFun ? 'spent of your ${usd(s.budgetUsd, cents: false)}' : 'of your ${usd(s.budgetUsd, cents: false)} credit', style: t.isPro ? t.body(17, color: t.muted) : t.display(18, weight: FontWeight.w700))),
-      ])),
+      ExcludeSemantics(
+        child: Builder(builder: (context) {
+          final amount = Text(t.isFun ? centsBig(spent) : usd(spent, precise: true), style: t.isPro ? t.display(40) : t.display(54));
+          final caption = Text(t.isFun ? 'spent of your ${usd(s.budgetUsd, cents: false)}' : 'of your ${usd(s.budgetUsd, cents: false)} credit',
+              style: t.isPro ? t.body(17, color: t.muted) : t.display(18, weight: FontWeight.w700));
+          // Large text: the amount above its caption, scaled to fit the card.
+          if (largeText(context)) {
+            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: amount),
+              caption,
+            ]);
+          }
+          return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [amount, const SizedBox(width: 12), Expanded(child: caption)]);
+        }),
+      ),
       const SizedBox(height: 12),
       bar,
       const SizedBox(height: 10),
@@ -419,19 +429,26 @@ class _LookPreview extends StatelessWidget {
     final pro = SkinTokens.pro, fun = SkinTokens.fun;
     final border = Border.all(color: selected ? t.ink : t.line, width: selected ? 2.5 : 1.5);
     if (skin == Skin.pro) {
-      return Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(color: pro.surface, borderRadius: BorderRadius.circular(10), border: border),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(height: 14, color: pro.primary),
-          const SizedBox(height: 5),
-          Container(height: 5, decoration: BoxDecoration(border: Border(top: BorderSide(color: pro.accent), bottom: BorderSide(color: pro.accent)))),
-          const SizedBox(height: 5),
-          FractionallySizedBox(widthFactor: 0.6, child: Container(height: 6, color: pro.line)),
-          const Spacer(),
-          Container(width: 34, height: 12, decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: pro.pencil, width: 1.5))),
-        ]),
-      );
+      // The bars have fixed sizes (71 px tall in all, plus the border); on a narrow phone the box
+      // is shorter, so the picture is drawn smaller rather than spilling out. Full size when it fits.
+      return LayoutBuilder(builder: (context, box) {
+        final bw = selected ? 2.5 : 1.5;
+        final room = box.maxHeight - 2 * bw;
+        final k = box.hasBoundedHeight && room < 71 ? room / 71 : 1.0;
+        return Container(
+          padding: EdgeInsets.all(12 * k),
+          decoration: BoxDecoration(color: pro.surface, borderRadius: BorderRadius.circular(10), border: border),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(height: 14 * k, color: pro.primary),
+            SizedBox(height: 5 * k),
+            Container(height: 5 * k, decoration: BoxDecoration(border: Border(top: BorderSide(color: pro.accent), bottom: BorderSide(color: pro.accent)))),
+            SizedBox(height: 5 * k),
+            FractionallySizedBox(widthFactor: 0.6, child: Container(height: 6 * k, color: pro.line)),
+            const Spacer(),
+            Container(width: 34 * k, height: 12 * k, decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: pro.pencil, width: 1.5))),
+          ]),
+        );
+      });
     }
     Widget block(Color c) => Container(decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(8), border: Border.all(color: fun.ink, width: 2)));
     return Container(

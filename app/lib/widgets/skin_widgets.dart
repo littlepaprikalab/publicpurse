@@ -390,6 +390,9 @@ class Segmented<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
+    // Large text: fill the width with equal cells whose labels wrap, as an expanded control does,
+    // instead of running past the screen edge. At the default size, unchanged.
+    final fill = expand || largeText(context);
     final children = <Widget>[];
     for (var i = 0; i < options.length; i++) {
       final (v, label) = options[i];
@@ -421,7 +424,7 @@ class Segmented<T> extends StatelessWidget {
           ),
         ),
       );
-      children.add(expand ? Expanded(child: cell) : cell);
+      children.add(fill ? Expanded(child: cell) : cell);
     }
     return Container(
       padding: t.isFun ? const EdgeInsets.all(5) : EdgeInsets.zero,
@@ -432,10 +435,15 @@ class Segmented<T> extends StatelessWidget {
         boxShadow: t.isFun ? [BoxShadow(color: t.ink, offset: const Offset(4, 4))] : null,
       ),
       clipBehavior: Clip.antiAlias,
-      child: IntrinsicHeight(child: Row(mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min, children: children)),
+      child: IntrinsicHeight(child: Row(mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min, children: children)),
     );
   }
 }
+
+/// True when the reader's text size is above 115%. Rows laid out for one line (a big number
+/// beside its caption, a title beside a button) stack instead, so nothing runs off the screen.
+/// At the default size this is false, so those layouts are unchanged.
+bool largeText(BuildContext context) => MediaQuery.textScalerOf(context).scale(100) > 115;
 
 /// A 44px square (Pro) or round (Fun) icon button: back, alerts, edit.
 class SquareIconButton extends StatelessWidget {
@@ -542,9 +550,11 @@ class ScreenHeader extends StatelessWidget {
                   ],
                 ),
               ),
-              if (trailing != null) ...[const SizedBox(width: 10), trailing!],
+              if (trailing != null && !largeText(context)) ...[const SizedBox(width: 10), trailing!],
             ],
           ),
+          // Large text: the count or sticker goes under the title instead of squeezing it.
+          if (trailing != null && largeText(context)) Padding(padding: const EdgeInsets.only(top: 8), child: Align(alignment: Alignment.centerLeft, child: trailing)),
           ?bottom,
         ],
       ),

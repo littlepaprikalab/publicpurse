@@ -41,28 +41,30 @@ class _SavedScreenState extends State<SavedScreen> {
             decoration: BoxDecoration(color: t.isPro ? t.surface : t.bg, border: t.isPro ? Border(bottom: BorderSide(color: t.line)) : null),
             padding: EdgeInsets.fromLTRB(20, MediaQuery.paddingOf(context).top + 14, 20, 14),
             child: MaxWidth(
-              child: Row(children: [
+              child: Builder(builder: (context) {
+                final titleBlock = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  if (t.isPro) Text('ALERTS AND WATCHLIST', semanticsLabel: 'Alerts and watchlist', style: t.mono(11, color: t.muted).copyWith(letterSpacing: 1.2)),
+                  Text('Saved', style: t.display(t.isPro ? 32 : 40)),
+                ]);
+                // Part of the heading ("Saved, 2 new"), so it isn't read before it.
+                final sticker = t.isFun && unread > 0 ? Sticker('$unread new', color: t.mint, angle: -3) : null;
+                final markRead = unread > 0
+                    ? TextButton(onPressed: s.markAlertsRead, child: Text('Mark read', style: t.body(14, weight: FontWeight.w600, color: t.isPro ? t.primary : t.ink)))
+                    : null;
                 // The heading is the title block only: "Mark read" beside it stays its own button
                 // (a button inside a heading makes the web build drop the heading).
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    container: true,
-                    child: Row(children: [
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          if (t.isPro) Text('ALERTS AND WATCHLIST', semanticsLabel: 'Alerts and watchlist', style: t.mono(11, color: t.muted).copyWith(letterSpacing: 1.2)),
-                          Text('Saved', style: t.display(t.isPro ? 32 : 40)),
-                        ]),
-                      ),
-                      // Part of the heading ("Saved, 2 new"), so it isn't read before it.
-                      if (t.isFun && unread > 0) Sticker('$unread new', color: t.mint, angle: -3),
-                    ]),
-                  ),
-                ),
-                if (unread > 0)
-                  TextButton(onPressed: s.markAlertsRead, child: Text('Mark read', style: t.body(14, weight: FontWeight.w600, color: t.isPro ? t.primary : t.ink))),
-              ]),
+                Widget heading(Widget child) => Semantics(header: true, container: true, child: child);
+                if (largeText(context)) {
+                  return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    heading(Wrap(spacing: 10, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [titleBlock, ?sticker])),
+                    ?markRead,
+                  ]);
+                }
+                return Row(children: [
+                  Expanded(child: heading(Row(children: [Expanded(child: titleBlock), ?sticker]))),
+                  ?markRead,
+                ]);
+              }),
             ),
           ),
           MaxWidth(
@@ -164,10 +166,13 @@ class _SavedScreenState extends State<SavedScreen> {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              const Tag('Amended', tone: TagTone.amber, mono: true),
-              const SizedBox(width: 10),
-              Text(dateShort(a.dataDate) == dateShort(s.today) ? 'today' : 'data of ${dateShort(a.dataDate)}', style: t.mono(13, color: t.muted)),
-              const Spacer(),
+              // Tag and date wrap onto two lines when they don't fit beside the dismiss button.
+              Expanded(
+                child: Wrap(spacing: 10, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  const Tag('Amended', tone: TagTone.amber, mono: true),
+                  Text(dateShort(a.dataDate) == dateShort(s.today) ? 'today' : 'data of ${dateShort(a.dataDate)}', style: t.mono(13, color: t.muted)),
+                ]),
+              ),
               IconButton(
                 tooltip: 'Dismiss',
                 onPressed: () => s.dismissAlert(a),
