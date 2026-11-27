@@ -174,4 +174,29 @@ void main() {
     await _open(tester, s, const CategoryScreen(category: 'Custodial', initial: CategoryView.near));
     await _seeAll(tester, tester.widgetList<NoticeRow>(find.byType(NoticeRow)).map((r) => r.notice.id).toList());
   });
+
+  for (final skin in Skin.values) {
+    testWidgets('${skin.name}: a distance band opens exactly its notices, closest first', (tester) async {
+      final s = (await tester.runAsync(_demo))!;
+      await _open(tester, s, const CategoryScreen(category: 'Custodial', initial: CategoryView.near), skin: skin);
+      final h = tester.ensureSemantics();
+      final band = find.bySemanticsLabel(RegExp(r'^Under \d+ mi: \d+\. .*Opens the list\.$'));
+      final count = int.parse(RegExp(r': (\d+)\.').firstMatch(tester.getSemantics(band).label)!.group(1)!);
+      await _tap(tester, band);
+      expect(_list(tester).notices, hasLength(count));
+      final miles = [for (final n in _list(tester).notices) distanceTo(n, s.profile)!];
+      expect(miles, [...miles]..sort());
+      expect(miles.every((d) => d >= 5), isTrue, reason: 'the "in your city" band holds the ones under 5 mi');
+      h.dispose();
+    });
+  }
+
+  testWidgets('Near you: notices that name no place of work open as a list too', (tester) async {
+    final s = (await tester.runAsync(_allStates))!;
+    await _open(tester, s, const CategoryScreen(category: 'Custodial', initial: CategoryView.near));
+    expect(find.textContaining('3 notices name no place of work'), findsOneWidget);
+    await _tap(tester, find.text('See them'));
+    expect(_list(tester).title, 'No place of work');
+    expect(_list(tester).notices, hasLength(3));
+  });
 }

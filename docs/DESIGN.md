@@ -192,6 +192,8 @@ an occasional pencil note; Fun: stickers and chunky cards).
   always shows under the top 5; "Show all N states" lists the rest in place. Where the data has only a count (the demo's
   other states, or any other state in a state edition), the tap says so and never opens an empty list. Tiles are smaller
   than 44 px, so the bars (each at least 44 px, with a screen-reader label) are the accessible way in.
+- Near you: each "By distance" row opens its notices, closest first ("Tap a row to list its notices" under the heading),
+  and "N notices name no place of work" has "See them".
 - Short lists end with "See all N" (Top 3 picks, Within N mi, Soonest you can still make, Stated values, Where's Near
   me). It opens the whole list in the same order, so the first rows are the ones just seen. No "Load more": every
   notice is already on the device and the list builds rows as they scroll in.

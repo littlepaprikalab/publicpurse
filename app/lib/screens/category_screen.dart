@@ -262,7 +262,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
     }).toList()
       ..sort((a, b) => distanceTo(a, p)!.compareTo(distanceTo(b, p)!));
     final nearest = nearestOutside(notices, p.copyWith(radiusMi: radius));
-    final unplaced = notices.where((n) => !knownPlace(n)).length;
+    final unplaced = notices.where((n) => !knownPlace(n)).toList()..sort((a, b) => compareBestFirst(a, b, p, s.today));
 
     // Bands: in your city, under ~60% of the radius, up to the radius, outside.
     final mid = ((radius * 0.6) / 5).round() * 5;
@@ -278,6 +278,18 @@ class _CategoryScreenState extends State<CategoryScreen> {
       final i = d < 5 ? 0 : d < mid ? 1 : d <= radius ? 2 : 3;
       bands[i].$2.add((n, d));
     }
+    for (final (_, list) in bands) {
+      list.sort((a, b) => a.$2.compareTo(b.$2));
+    }
+    final from = center?.name ?? 'you';
+    void openBand(String label, List<(Notice, double)> list) => openNoticeList(
+          context,
+          label,
+          [for (final (n, _) in list) n],
+          kicker: widget.category,
+          profile: p,
+          note: 'Closest to $from first.',
+        );
 
     String towns(List<(Notice, double)> l) {
       final seen = <String, double>{};
@@ -319,31 +331,60 @@ class _CategoryScreenState extends State<CategoryScreen> {
       ],
       const SizedBox(height: 24),
       Text('By distance', style: t.display(t.isPro ? 22 : 24)),
+      if (bands.any((b) => b.$2.isNotEmpty)) ...[
+        const SizedBox(height: 4),
+        Text('Tap a row to list its notices.', style: t.body(13, color: t.muted)),
+      ],
       const SizedBox(height: 12),
       RowGroup(children: [
         for (final (label, list) in bands)
           if (list.isNotEmpty)
             Semantics(
-              label: '$label: ${list.length}. ${towns(list)}',
+              button: true,
+              label: '$label: ${list.length}. ${towns(list)}. Opens the list.',
               excludeSemantics: true,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(label, style: t.isPro ? t.body(17, weight: FontWeight.w600) : t.display(17, weight: FontWeight.w700)),
-                      const SizedBox(height: 2),
-                      Text(towns(list), style: t.body(14, color: t.muted)),
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  onTap: () => openBand(label, list),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(label, style: t.isPro ? t.body(17, weight: FontWeight.w600) : t.display(17, weight: FontWeight.w700)),
+                          const SizedBox(height: 2),
+                          Text(towns(list), style: t.body(14, color: t.muted)),
+                        ]),
+                      ),
+                      Text('${list.length}', style: t.isPro ? t.body(17, weight: FontWeight.w700) : t.display(18)),
                     ]),
                   ),
-                  Text('${list.length}', style: t.isPro ? t.body(17, weight: FontWeight.w700) : t.display(18)),
-                ]),
+                ),
               ),
             ),
       ]),
-      if (unplaced > 0) ...[
-        const SizedBox(height: 10),
-        Text('$unplaced ${unplaced == 1 ? 'notice names' : 'notices name'} no place of work (some list only the contracting office), so ${unplaced == 1 ? 'it isn\'t' : 'they aren\'t'} on the map.', style: t.body(13, color: t.muted)),
+      if (unplaced.isNotEmpty) ...[
+        const SizedBox(height: 6),
+        Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+          Text(
+            '${unplaced.length} ${unplaced.length == 1 ? 'notice names' : 'notices name'} no place of work (some list only the contracting office), '
+            'so ${unplaced.length == 1 ? 'it isn\'t' : 'they aren\'t'} on the map.',
+            style: t.body(13, color: t.muted),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(kTap, kTap), padding: const EdgeInsets.symmetric(horizontal: 6)),
+            onPressed: () => openNoticeList(
+              context,
+              'No place of work',
+              unplaced,
+              kicker: widget.category,
+              note: 'These name no place of work, so they aren\'t on the map. Easiest to win first.',
+            ),
+            child: Text(unplaced.length == 1 ? 'See it' : 'See them',
+                style: t.body(13, weight: FontWeight.w700, color: t.isPro ? t.primary : t.ink).copyWith(decoration: TextDecoration.underline)),
+          ),
+        ]),
       ],
       const SizedBox(height: 20),
       if (within.isNotEmpty) ...[
