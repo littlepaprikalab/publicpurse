@@ -9,7 +9,7 @@ import 'sam_client.dart';
 /// attachments, and notes on anything it couldn't read. Brief and Ask share
 /// one of these per notice, so the files are downloaded once.
 class AttachmentBundle {
-  AttachmentBundle({required this.text, this.pdfs = const [], this.textFiles = const [], this.notes = const [], this.reached = true});
+  AttachmentBundle({required this.text, this.pdfs = const [], this.textFiles = const [], this.notes = const [], this.reached = true, this.listed = const []});
 
   /// False when no route reached SAM.gov (worth trying again later).
   final bool reached;
@@ -23,6 +23,10 @@ class AttachmentBundle {
   /// Plain-text files: added to the text that quotes are checked against.
   final List<SamAttachment> textFiles;
   final List<String> notes;
+
+  /// What SAM.gov's public listing showed, newest first, and what became of each
+  /// file. Empty when the files came by the key route (or there were none).
+  final List<ListedFile> listed;
 
   int get count => pdfs.length + textFiles.length;
   int get pdfBytes => pdfs.fold(0, (a, f) => a + f.bytes.length);
@@ -43,7 +47,8 @@ class AttachmentBundle {
   late final List<Map<String, dynamic>> pdfParts = _parts(pdfs);
 
   /// Rough input tokens for the PDFs (a 3.4 MB solicitation PDF measured ~55,000).
-  int get pdfTokens => pdfBytes ~/ 62;
+  int get pdfTokens => tokensFor(pdfBytes);
+  static int tokensFor(int pdfBytes) => pdfBytes ~/ 62;
 
   /// Ask sends its files with every question, so it takes PDFs (newest first) up
   /// to [kAskPdfBytes]; the brief, sent once, reads them all.
@@ -62,6 +67,9 @@ class AttachmentBundle {
   int get askPdfTokens => askPdfs.fold(0, (a, f) => a + f.bytes.length) ~/ 62;
   List<String> get notSentToAsk => [for (final f in pdfs) if (!askPdfs.contains(f)) f.name];
 
+  /// The same, by SAM.gov resourceId (two amendments can both have "SF30.pdf").
+  Set<String> get notSentToAskIds => {for (final f in pdfs) if (!askPdfs.contains(f) && f.id.isNotEmpty) f.id};
+
   static List<Map<String, dynamic>> _parts(List<SamAttachment> files) => [
         for (final f in files)
           {
@@ -79,23 +87,33 @@ Future<AttachmentBundle?> untilCanceled(Future<AttachmentBundle> f, EmberCancel 
 /// Gets a notice's attachments: SAM.gov's public listing first (no key, and it
 /// doesn't use the key's small daily quota), then the official API with the
 /// user's key, then the description alone. Never throws; notes say what happened.
-Future<AttachmentBundle> fetchAttachments(Notice n, {SamPublic? pub, SamClient? sam, void Function(String)? progress}) async {
+/// [listing] is the Notice screen's request for the public listing (done or
+/// still running), so it isn't asked for twice; if it fails, the key route is next.
+Future<AttachmentBundle> fetchAttachments(Notice n, {SamPublic? pub, SamClient? sam, Future<List<PublicAttachment>>? listing, void Function(String)? progress}) async {
   final notes = <String>[];
   var text = n.description;
   var files = <SamAttachment>[];
+  var outcomes = <ListedFile>[];
   if (!n.demo) {
-    var done = false;
+    var done = false, downloadsFailed = false;
     if (pub != null) {
       progress?.call('Checking SAM.gov for attachments');
       try {
-        final listed = await pub.list(n.samId);
+        final listed = await (listing ?? pub.list(n.samId));
         if (listed.isEmpty) {
           notes.add('SAM.gov lists no public attachments for this notice, so the description was read.');
         } else {
           final readable = listed.where((a) => a.readable).length;
           progress?.call(readable > 4 ? 'Downloading the 4 newest of $readable attachments from SAM.gov' : 'Downloading $readable attachment${readable == 1 ? '' : 's'} from SAM.gov');
           final got = await pub.download(listed);
+          if (got.files.isEmpty && got.failed > 0) {
+            // Listed but nothing came down (offline, or the listing is from earlier):
+            // not a result to keep. Try the key route; else say SAM.gov wasn't reached.
+            downloadsFailed = true;
+            throw const SamPublicException('no attachment would download');
+          }
           files = got.files;
+          outcomes = got.listed;
           if (got.tooBig > 0) notes.add('Skipped ${got.tooBig} attachment${got.tooBig == 1 ? '' : 's'} too large for the phone (over 8 MB, or 20 MB in all).');
           if (got.beyondLimit > 0) notes.add('Read the 4 newest attachments; ${got.beyondLimit} older ones are on SAM.gov.');
           if (got.unreadable > 0) notes.add('Skipped ${got.unreadable} attachment${got.unreadable == 1 ? '' : 's'} the phone can\'t read, such as Word or Excel files.');
@@ -136,7 +154,9 @@ Future<AttachmentBundle> fetchAttachments(Notice n, {SamPublic? pub, SamClient? 
     if (!done) {
       notes.add(pub == null
           ? 'Only the description was read: this version of the app can\'t fetch SAM.gov attachments.'
-          : 'Couldn\'t reach SAM.gov\'s attachment listing, so only the description was read. A SAM.gov key in Settings adds a second way in.');
+          : downloadsFailed
+              ? 'Couldn\'t reach SAM.gov to download the attachments, so only the description was read.'
+              : 'Couldn\'t reach SAM.gov\'s attachment listing, so only the description was read. A SAM.gov key in Settings adds a second way in.');
     }
   }
   final textFiles = files.where((a) => a.isText).toList();
@@ -144,5 +164,5 @@ Future<AttachmentBundle> fetchAttachments(Notice n, {SamPublic? pub, SamClient? 
   final skipped = files.length - pdfs.length - textFiles.length;
   if (skipped > 0) notes.add('Skipped $skipped attachment(s) the phone can\'t read, such as Word files.');
   final reached = n.demo || notes.every((x) => !x.startsWith('Couldn\'t reach') && !x.startsWith('Could not reach') && !x.startsWith('Attachments not read today'));
-  return AttachmentBundle(text: text, pdfs: pdfs, textFiles: textFiles, notes: notes, reached: reached);
+  return AttachmentBundle(text: text, pdfs: pdfs, textFiles: textFiles, notes: notes, reached: reached, listed: outcomes);
 }

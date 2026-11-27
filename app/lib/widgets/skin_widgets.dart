@@ -725,20 +725,24 @@ class AmberNote extends StatelessWidget {
         borderRadius: BorderRadius.circular(t.isFun ? 16 : 6),
         border: t.isFun ? Border.all(color: t.ink, width: 2) : Border(left: BorderSide(color: t.warn, width: 3)),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+      child: () {
+        final message = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Padding(padding: const EdgeInsets.only(top: 1), child: Icon(icon, size: 18, color: t.warn)),
           const SizedBox(width: 8),
           Expanded(child: Text(text, style: t.body(14, color: t.warn, weight: FontWeight.w500))),
-          if (action != null && onAction != null)
-            TextButton(
-              onPressed: onAction,
-              style: TextButton.styleFrom(minimumSize: const Size(kTap, kTap), foregroundColor: t.warn),
-              child: Text(action!, style: t.body(14, weight: FontWeight.w700, color: t.warn).copyWith(decoration: TextDecoration.underline)),
-            ),
-        ],
-      ),
+        ]);
+        if (action == null || onAction == null) return message;
+        final button = TextButton(
+          onPressed: onAction,
+          style: TextButton.styleFrom(minimumSize: const Size(kTap, kTap), foregroundColor: t.warn),
+          child: Text(action!, style: t.body(14, weight: FontWeight.w700, color: t.warn).copyWith(decoration: TextDecoration.underline)),
+        );
+        // A message beside a button only just fits a normal phone: stack when tight.
+        if (tightRow(context)) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [message, Padding(padding: const EdgeInsets.only(left: 18), child: button)]);
+        }
+        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: message), button]);
+      }(),
     );
   }
 }

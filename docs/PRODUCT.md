@@ -38,7 +38,7 @@ Both skins have the same 14 screens. Mocks are in `design/mocks/` (`Pro-*` and `
 | 3b | Near you | `*-CatNear` | Map with your radius, counts by distance band |
 | 3c | Due when | `*-CatDue` | Deadlines by week. "Too soon to prep" vs. "start on these" |
 | 3d | Across US | `*-CatUS` | State tile map and top states for the category |
-| 4 | Notice | `*-Notice` | Case file: due date, time left, newcomer fit, form-style facts, what Ember marked (short passages in the notice's words, jargon in plain words), "Get bid brief" |
+| 4 | Notice | `*-Notice` | Case file: due date, time left, newcomer fit, form-style facts, what Ember marked (short passages in the notice's words, jargon in plain words), the notice's files on SAM.gov (whether Ember reads each), "Get bid brief" |
 | 5 | Brief | `*-Brief` | Memo: recommendation stamp (BID / MAYBE / PASS), findings with quotes, risks, dated action items, PDF export, share |
 | 6 | Where | `*-Where` | Nationwide tile map for a chosen line of work; link to Near me |
 | 7 | Saved | `*-Saved` | Overnight alerts (amended, new matches) and the watchlist with days left |

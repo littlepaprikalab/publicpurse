@@ -1,15 +1,21 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
 import 'quote_check.dart';
 
 class SamAttachment {
-  const SamAttachment(this.name, this.bytes, this.contentType);
+  const SamAttachment(this.name, this.bytes, this.contentType, {this.id = ''});
 
   final String name;
   final List<int> bytes;
   final String contentType;
+
+  /// SAM.gov's resourceId, when it came from the public listing (names can repeat).
+  final String id;
 
   bool get isPdf => contentType.contains('pdf') || name.toLowerCase().endsWith('.pdf');
 
@@ -138,19 +144,72 @@ class PublicAttachment {
     final ext = RegExp(r'\.([a-z0-9]+)$').firstMatch(n)?.group(1) ?? RegExp(r'([a-z0-9]+)$').firstMatch(m.split('/').last)?.group(1) ?? '';
     return const {'pdf', 'txt', 'htm', 'html', 'plain'}.contains(ext) || (ext.isEmpty && m.isEmpty);
   }
+
+  /// "PDF", "Word", "Excel": what kind of file it is, for people.
+  String get kind {
+    final n = name.toLowerCase();
+    final ext = RegExp(r'\.([a-z0-9]+)$').firstMatch(n)?.group(1) ?? mime.toLowerCase().replaceAll(RegExp(r'^.*[./]'), '');
+    return switch (ext) {
+      'pdf' => 'PDF',
+      'doc' || 'docx' => 'Word',
+      'xls' || 'xlsx' || 'csv' => 'Excel',
+      'txt' || 'plain' => 'Text',
+      'htm' || 'html' => 'Web page',
+      'zip' => 'ZIP',
+      'jpg' || 'jpeg' || 'png' || 'gif' || 'tif' || 'tiff' => 'Image',
+      'dwg' || 'dxf' => 'Drawing',
+      '' => 'File',
+      _ => ext.toUpperCase(),
+    };
+  }
+
+  /// SAM.gov's own download link: opens the file in a browser, no key.
+  String get downloadUrl => '${SamPublic.base}/resources/files/${Uri.encodeComponent(resourceId)}/download';
+}
+
+/// Why a listed file isn't given to Ember.
+enum SkipReason {
+  /// Word, Excel and the rest: Ember reads PDFs and text.
+  format,
+
+  /// Over 8 MB, or past 20 MB in all.
+  tooBig,
+
+  /// Past the 4 newest readable files.
+  older,
+
+  /// Picked, but it wouldn't download.
+  failed,
+}
+
+/// A file SAM.gov lists for a notice, and whether Ember reads it.
+class ListedFile {
+  const ListedFile(this.file, [this.skip]);
+  final PublicAttachment file;
+
+  /// Null when Ember reads it.
+  final SkipReason? skip;
+  bool get read => skip == null;
 }
 
 class SamPublicException implements Exception {
-  const SamPublicException(this.message);
+  const SamPublicException(this.message, {this.status});
   final String message;
+
+  /// The HTTP status, when SAM.gov answered. 400 or 404: it doesn't know the notice.
+  final int? status;
+  bool get notFound => status == 400 || status == 404;
   @override
   String toString() => message;
 }
 
 /// What a public download produced, and what it left out.
 class PublicDownload {
-  const PublicDownload(this.files, {this.tooBig = 0, this.beyondLimit = 0, this.failed = 0, this.unreadable = 0});
+  const PublicDownload(this.files, {this.tooBig = 0, this.beyondLimit = 0, this.failed = 0, this.unreadable = 0, this.listed = const []});
   final List<SamAttachment> files;
+
+  /// Every listed file, newest first, with what happened to it.
+  final List<ListedFile> listed;
   final int tooBig;
   final int beyondLimit;
   final int failed;
@@ -174,7 +233,7 @@ class SamPublic {
   /// The notice's public, downloadable files, newest first.
   Future<List<PublicAttachment>> list(String noticeId) async {
     final r = await _http.get(Uri.parse('$base/${Uri.encodeComponent(noticeId)}/resources')).timeout(const Duration(seconds: 20));
-    if (r.statusCode != 200) throw SamPublicException('the attachment listing returned ${r.statusCode}');
+    if (r.statusCode != 200) throw SamPublicException('the attachment listing returned ${r.statusCode}', status: r.statusCode);
     final Object? j;
     try {
       j = jsonDecode(utf8.decode(r.bodyBytes, allowMalformed: true));
@@ -209,43 +268,93 @@ class SamPublic {
     return out;
   }
 
-  /// Downloads up to [maxFiles] readable files (newest first), skipping any listed bigger than [maxBytes]
-  /// before downloading, and stopping at [maxTotal] bytes in all.
+  static const kMaxFiles = 4;
+  static const kMaxBytes = 8 * 1024 * 1024;
+  static const kMaxTotal = 20 * 1024 * 1024;
+
+  /// Which listed files Ember gets, from the listing alone (nothing downloaded):
+  /// up to [maxFiles] readable ones, newest first, none listed bigger than
+  /// [maxBytes], and [maxTotal] bytes in all. Word and Excel files don't use a slot.
+  static List<ListedFile> plan(
+    List<PublicAttachment> listed, {
+    int maxFiles = kMaxFiles,
+    int maxBytes = kMaxBytes,
+    int maxTotal = kMaxTotal,
+  }) {
+    var picked = 0, total = 0;
+    SkipReason? why(PublicAttachment a) {
+      if (!a.readable) return SkipReason.format;
+      if (a.size > maxBytes) return SkipReason.tooBig;
+      if (picked >= maxFiles) return SkipReason.older;
+      if (total + a.size > maxTotal) return SkipReason.tooBig; // doesn't use a slot
+      picked++;
+      total += a.size;
+      return null;
+    }
+
+    return [for (final a in listed) ListedFile(a, why(a))];
+  }
+
+  /// Downloads the files [plan] picks. Listed sizes can be missing or wrong, so
+  /// the caps are kept on the bytes that actually arrive: a file is dropped (too
+  /// big) as soon as it would pass [maxBytes] or [maxTotal], without holding the
+  /// rest of it. One that won't download is marked failed.
   Future<PublicDownload> download(
     List<PublicAttachment> listed, {
-    int maxFiles = 4,
-    int maxBytes = 8 * 1024 * 1024,
-    int maxTotal = 20 * 1024 * 1024,
+    int maxFiles = kMaxFiles,
+    int maxBytes = kMaxBytes,
+    int maxTotal = kMaxTotal,
   }) async {
     final files = <SamAttachment>[];
-    var tooBig = 0, failed = 0, total = 0, unreadable = 0;
-    final small = <PublicAttachment>[];
-    for (final a in listed) {
-      if (!a.readable) {
-        unreadable++;
-      } else if (a.size > maxBytes) {
-        tooBig++;
-      } else {
-        small.add(a);
-      }
-    }
-    for (final a in small.take(maxFiles)) {
-      if (total + a.size > maxTotal) {
-        tooBig++;
+    final out = <ListedFile>[];
+    var total = 0;
+    for (final f in plan(listed, maxFiles: maxFiles, maxBytes: maxBytes, maxTotal: maxTotal)) {
+      if (!f.read) {
+        out.add(f);
         continue;
       }
       try {
-        final r = await _http.get(Uri.parse('$base/resources/files/${a.resourceId}/download')).timeout(const Duration(seconds: 45));
-        if (r.statusCode != 200 || r.bodyBytes.length > maxBytes) {
-          failed++;
+        final got = await _fetchCapped(f.file.downloadUrl, math.min(maxBytes, maxTotal - total)).timeout(const Duration(seconds: 45));
+        if (got == null) {
+          out.add(ListedFile(f.file, SkipReason.tooBig));
           continue;
         }
-        total += r.bodyBytes.length;
-        files.add(SamAttachment(a.name, r.bodyBytes, r.headers['content-type'] ?? ''));
+        total += got.$1.length;
+        files.add(SamAttachment(f.file.name, got.$1, got.$2, id: f.file.resourceId));
+        out.add(f);
       } catch (_) {
-        failed++;
+        out.add(ListedFile(f.file, SkipReason.failed));
       }
     }
-    return PublicDownload(files, tooBig: tooBig, beyondLimit: small.length > maxFiles ? small.length - maxFiles : 0, failed: failed, unreadable: unreadable);
+    int count(SkipReason r) => out.where((f) => f.skip == r).length;
+    return PublicDownload(
+      files,
+      tooBig: count(SkipReason.tooBig),
+      beyondLimit: count(SkipReason.older),
+      failed: count(SkipReason.failed),
+      unreadable: count(SkipReason.format),
+      listed: out,
+    );
+  }
+
+  /// The body and content type, or null once it passes [limit] bytes (the rest
+  /// isn't read). Throws on a non-200 answer or a broken connection.
+  Future<(Uint8List, String)?> _fetchCapped(String url, int limit) async {
+    final r = await _http.send(http.Request('GET', Uri.parse(url)));
+    if (r.statusCode != 200) {
+      unawaited(r.stream.listen(null).cancel()); // don't download what won't be kept
+      throw SamPublicException('a download returned ${r.statusCode}', status: r.statusCode);
+    }
+    final declared = r.contentLength;
+    if (declared != null && declared > limit) {
+      unawaited(r.stream.listen(null).cancel()); // don't download what won't be kept
+      return null;
+    }
+    final b = BytesBuilder(copy: false);
+    await for (final chunk in r.stream) {
+      b.add(chunk);
+      if (b.length > limit) return null; // leaving the loop cancels the download
+    }
+    return (b.takeBytes(), r.headers['content-type'] ?? '');
   }
 }

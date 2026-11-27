@@ -78,3 +78,10 @@ class Avatar extends StatelessWidget {
     );
   }
 }
+
+/// File sizes: 850 -> "1 KB", 1258291 -> "1.2 MB". Unknown (0) is "".
+String bytesText(int b) {
+  if (b <= 0) return '';
+  if (b < 1024 * 1024) return '${(b / 1024).ceil()} KB';
+  return '${(b / (1024 * 1024)).toStringAsFixed(1)} MB';
+}

@@ -336,6 +336,7 @@ class AppState extends ChangeNotifier {
     keys = Keys(ember: k.ember.trim(), sam: k.sam.trim());
     _fetching.clear(); // a new SAM.gov key may reach what the last try couldn't
     _bundles.clear();
+    _fetchedAt.clear();
     notifyListeners();
     return persist ? _keysStore.save(keys) : true;
   }
@@ -347,42 +348,126 @@ class AppState extends ChangeNotifier {
       ? EmberClient(apiKey: keys.ember, client: _http, onUsage: (u) => addSpend(what, u.usd))
       : null;
 
-  SamClient? get sam => hasSamKey && !kIsWeb ? SamClient(keys.sam, client: _http) : null;
+  /// One HTTP client for SAM.gov, made on first use. The getters below run in
+  /// builds, so they must not make a client (and its sockets) each time.
+  late final http.Client _samHttp = _http ?? http.Client();
+
+  SamClient? get sam => hasSamKey && !kIsWeb ? SamClient(keys.sam, client: _samHttp) : null;
 
   /// SAM.gov's public attachment listing: no key. Browsers block it (no CORS), so not on web.
-  SamPublic? get samPublic => kIsWeb ? null : SamPublic(client: _http);
+  late final SamPublic? _samPublic = kIsWeb ? null : SamPublic(client: _samHttp);
+  SamPublic? get samPublic => _samPublic;
 
-  // A notice's attachments, downloaded once per session and shared by Brief and
-  // Ask (the last 3 notices; PDFs can be up to 20 MB). A fetch that couldn't
-  // reach SAM.gov isn't kept, so the next try goes again.
+  /// Whether this build can fetch attachments at all, by either route (not in a browser).
+  bool get canFetchFiles => !kIsWeb;
+
+  /// How long a notice's listing and downloaded files are trusted. Phones keep
+  /// the app alive for days, and an amendment can add files.
+  static const kFilesFresh = Duration(minutes: 30);
+
+  // A notice's attachments, downloaded once and shared by Brief and Ask (the
+  // last 3 notices; PDFs can be up to 20 MB). A fetch that couldn't reach
+  // SAM.gov isn't kept, so the next try goes again.
   final Map<String, Future<AttachmentBundle>> _fetching = {};
   final Map<String, AttachmentBundle> _bundles = {};
+  final Map<String, DateTime> _fetchedAt = {};
 
   Future<AttachmentBundle> attachmentsFor(Notice n, {void Function(String)? progress}) {
+    if (_bundles.containsKey(n.id) && _stale(_fetchedAt[n.id])) _forgetFiles(n.id);
     final pending = _fetching[n.id];
     if (pending != null) return pending;
-    final f = fetchAttachments(n, pub: samPublic, sam: sam, progress: progress);
+    // The Notice screen's listing, even while it's still loading: one request, not two.
+    final f = fetchAttachments(n, pub: samPublic, sam: sam, listing: listFiles(n), progress: progress);
     _fetching[n.id] = f;
+    _fetchedAt[n.id] = _clock();
     while (_fetching.length > 3) {
       final old = _fetching.keys.first;
       _fetching.remove(old);
       _bundles.remove(old);
+      _fetchedAt.remove(old);
     }
     f.then((b) {
+      if (!identical(_fetching[n.id], f)) return; // forgotten or replaced meanwhile
       if (!b.reached) {
         _fetching.remove(n.id);
         return;
       }
-      if (_fetching.containsKey(n.id)) {
-        _bundles[n.id] = b;
-        notifyListeners();
-      }
+      _bundles[n.id] = b;
+      notifyListeners();
     });
     return f;
   }
 
-  /// What's been fetched for a notice this session, if anything.
-  AttachmentBundle? attachmentsKnown(String id) => _bundles[id];
+  /// What's been fetched for a notice, if anything (and still fresh).
+  AttachmentBundle? attachmentsKnown(String id) => _stale(_fetchedAt[id]) ? null : _bundles[id];
+
+  // SAM.gov's list of a notice's files (names and sizes; nothing downloaded),
+  // fetched when the Notice screen opens. No key, no Ember. Brief and Ask reuse
+  // it. Kept for [kFilesFresh], for the last [kListingsKept] notices.
+  static const kListingsKept = 40;
+
+  /// Ticks when a notice's listing arrives. Listen to this, not to the app state.
+  final ValueNotifier<int> fileListings = ValueNotifier(0);
+  final Map<String, Future<List<PublicAttachment>>> _listing = {};
+  final Map<String, List<PublicAttachment>> _listed = {};
+  final Map<String, DateTime> _listedAt = {};
+
+  bool _stale(DateTime? at) => at != null && _clock().difference(at) > kFilesFresh;
+
+  /// Drops a notice's listing and downloads, so the next look asks SAM.gov again.
+  void _forgetFiles(String id) {
+    _listing.remove(id);
+    _listed.remove(id);
+    _listedAt.remove(id);
+    _fetching.remove(id);
+    _bundles.remove(id);
+    _fetchedAt.remove(id);
+  }
+
+  /// Null where there's nothing to ask: the web build (no CORS) and made-up demo notices.
+  /// A failed listing isn't kept, so the next call asks again.
+  Future<List<PublicAttachment>>? listFiles(Notice n) {
+    if (n.demo) return null;
+    final pub = samPublic;
+    if (pub == null) return null;
+    // Stale: drop the downloads too, so the list and the brief agree on the files.
+    if (_stale(_listedAt[n.id])) _forgetFiles(n.id);
+    final known = _listing[n.id];
+    if (known != null) return known;
+    final f = pub.list(n.samId);
+    _listing[n.id] = f;
+    _listedAt[n.id] = _clock();
+    while (_listing.length > kListingsKept) {
+      final old = _listing.keys.first;
+      _listing.remove(old);
+      _listed.remove(old);
+      _listedAt.remove(old);
+    }
+    f.then((l) {
+      if (!identical(_listing[n.id], f)) return;
+      _listed[n.id] = l;
+      // Only the price label needs to know; notifyListeners would rebuild every
+      // screen in the stack (some filter all 10,000 notices) on each notice opened.
+      fileListings.value++;
+    }, onError: (Object _) {
+      if (identical(_listing[n.id], f)) _listing.remove(n.id);
+    });
+    return f;
+  }
+
+  /// The notice's files as listed, if known (and still fresh).
+  List<PublicAttachment>? filesListed(String id) => _stale(_listedAt[id]) ? null : _listed[id];
+
+  /// The PDF tokens a brief would send, once the files are downloaded or listed.
+  int? attachmentTokens(String id) {
+    final known = attachmentsKnown(id);
+    if (known != null) return known.pdfTokens;
+    final listed = filesListed(id);
+    if (listed == null) return null;
+    // A file with no type may well be a PDF: count it, so the price errs high.
+    final bytes = SamPublic.plan(listed).where((f) => f.read && (f.file.kind == 'PDF' || f.file.kind == 'File')).fold<int>(0, (a, f) => a + f.file.size);
+    return AttachmentBundle.tokensFor(bytes);
+  }
 
   void addSpend(String what, double usd) {
     if (usd <= 0) return;
