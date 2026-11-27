@@ -46,7 +46,7 @@ void main() {
     expect((await slow.future).text, 'x');
   });
 
-  test('Ask sends the same PDFs as the brief, best first, encoded once', () async {
+  test('Ask sends the same PDFs as the brief, best first, as exact base64', () async {
     final sent = <Map<String, dynamic>>[];
     final client = MockClient((req) async {
       sent.add(jsonDecode(req.body) as Map<String, dynamic>);
@@ -56,10 +56,10 @@ void main() {
       }), 200);
     });
     final b = AttachmentBundle(text: notice.description, pdfs: [pdf('SOW.pdf', 4), pdf('Solicitation.pdf', 5)]);
-    expect(identical(b.pdfParts, b.pdfParts), isTrue, reason: 'encoded once, reused');
     await AskService(EmberClient(apiKey: 'k', client: client)).ask(notice, 'q', profile: 'p', attachments: b);
     final parts = ((sent.single['messages'] as List)[1] as Map)['content'] as List;
     expect([for (final p in parts) if ((p as Map)['type'] == 'file') (p['file'] as Map)['filename']], ['SOW.pdf', 'Solicitation.pdf']);
+    expect(((parts[1] as Map)['file'] as Map)['file_data'], 'data:application/pdf;base64,${base64Encode(b.pdfs.first.bytes)}');
     expect((parts.first as Map)['text'], contains('Attached files: SOW.pdf, Solicitation.pdf.'));
     expect(AskService.estimateUsd(notice, b, first: true), lessThan(estimateBriefUsd(notice, attachmentTokens: b.pdfTokens)));
     expect(AskService.estimateUsd(notice, b, first: false), lessThan(AskService.estimateUsd(notice, b, first: true) / 5), reason: 'follow-ups read the files from the cache');

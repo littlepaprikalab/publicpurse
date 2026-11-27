@@ -1,6 +1,7 @@
 // Ask Ember reads the notice's attachments: one download shared with the brief,
 // the same leading context for every question (cache-friendly), PDF quotes
 // marked "from the attachment".
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -143,6 +144,39 @@ void main() {
       await s.attachmentsFor(notice);
       expect(listings, 2);
     });
+  });
+
+  testWidgets('before the files are downloaded, the price counts them, or says the most they could cost', (tester) async {
+    final hold = Completer<void>();
+    final net = MockClient((req) async {
+      if (req.url.path.endsWith('/resources')) {
+        await hold.future;
+        return http.Response(
+            jsonEncode({
+              '_embedded': {
+                'opportunityAttachmentList': [
+                  {
+                    'attachments': [
+                      {'resourceId': 'r1', 'name': 'SOW.pdf', 'type': 'file', 'accessLevel': 'public', 'accessStatus': 'public', 'size': 6200000, 'mimeType': '.pdf', 'deletedFlag': '0', 'fileExists': '1', 'exportControlled': '0'}
+                    ]
+                  }
+                ]
+              }
+            }),
+            200);
+      }
+      return http.Response('', 404);
+    });
+    final s = AppState(store: LocalStore(MemoryKeyValue()), persist: false, httpClient: net, clock: () => DateTime(2026, 11, 26));
+    s.profile = Profile.example.copyWith(setupDone: true);
+    s.keys = const Keys(ember: 'k');
+    final listing = s.listFiles(notice)!;
+    await tester.pumpWidget(AppScope(state: s, child: MaterialApp(theme: buildTheme(Skin.pro), home: const Scaffold(body: AskSheet(notice: notice)))));
+    expect(find.textContaining('up to 10¢ the first time'), findsOneWidget, reason: 'not "about 0.1¢": the files go with the first question');
+    hold.complete();
+    await tester.runAsync(() => listing);
+    await tester.pump();
+    expect(find.textContaining('about 1¢ the first time, less after'), findsOneWidget, reason: '6.2 MB of PDFs, from the listing');
   });
 
   testWidgets('the Ask sheet says what answers are based on, and labels PDF quotes', (tester) async {

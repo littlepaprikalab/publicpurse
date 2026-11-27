@@ -16,6 +16,7 @@ String fileStatus(ListedFile f) => switch (f.skip) {
       SkipReason.format => 'Not read: Ember reads PDFs and text',
       SkipReason.tooBig => f.file.size > SamPublic.kMaxTotal ? 'Not read: over ${SamPublic.limitText}' : 'Not read: past ${SamPublic.limitText} in all',
       SkipReason.failed => 'Not read: it wouldn\'t download',
+      SkipReason.refused => 'Not read: too much for Ember at once',
     };
 
 /// The line under the list, counted from the files.
@@ -45,6 +46,10 @@ class _NoticeFilesState extends State<NoticeFiles> {
 
   /// Rows shown before "Show all": some notices list a hundred drawings.
   static const kShown = 8;
+
+  /// Collapsed, it shows rows down to the last file Ember reads, but no more
+  /// than this: Ember can read a hundred small PDFs.
+  static const kShownMost = 16;
 
   @override
   void didChangeDependencies() {
@@ -85,8 +90,10 @@ class _NoticeFilesState extends State<NoticeFiles> {
     if (n.demo) {
       body = _line('Made-up demo notices have no files. A real notice lists its SAM.gov files here.');
     } else if (known != null && known.listed.isNotEmpty) {
-      // Downloaded this session: say what really happened to each file.
-      body = _rows(known.listed);
+      // Downloaded this session: say what really happened to each file,
+      // including any Ember wouldn't take.
+      final refused = known.refusedIds;
+      body = _rows([for (final f in known.listed) f.read && refused.contains(f.file.resourceId) ? ListedFile(f.file, SkipReason.refused) : f]);
     } else if (known != null && known.count > 0) {
       // They came by the key route: only what it downloaded is known (no full
       // list, no public links), so say that rather than "Ember reads all".
@@ -147,8 +154,8 @@ class _NoticeFilesState extends State<NoticeFiles> {
 
   Widget _rows(List<ListedFile> files, {String? summary}) {
     final t = context.t;
-    // Collapsed, it still shows every file Ember reads.
-    final shown = _all ? files.length : math.max(kShown, files.lastIndexWhere((f) => f.read) + 1);
+    // Collapsed, it still shows the files Ember reads, up to [kShownMost] rows.
+    final shown = _all ? files.length : math.min(math.max(kShown, files.lastIndexWhere((f) => f.read) + 1), kShownMost);
     final divider = Container(height: 1, color: t.isPro ? t.line : t.ink.withValues(alpha: 0.15));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SkinCard(

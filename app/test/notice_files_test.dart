@@ -75,9 +75,11 @@ String listing(List<(String, int)> files) => jsonEncode({
     });
 
 /// SAM.gov's public endpoints. [failList] listings fail first; [failFile] won't
-/// download; [big] is a file that downloads with that many bytes.
+/// download; [big] is a file that downloads with that many bytes; while
+/// [holdFiles] is set, downloads wait for it.
 class Sam {
-  Sam({this.files, this.failList = 0, this.failFile, this.listStatus = 503, this.hold, this.big});
+  Sam({this.files, this.failList = 0, this.failFile, this.listStatus = 503, this.hold, this.big, this.holdFiles});
+  Completer<void>? holdFiles;
   List<(String, int)>? files;
   int failList;
   final int listStatus;
@@ -107,6 +109,7 @@ class Sam {
     final m = RegExp(r'/files/(r\d+)/download').firstMatch(u);
     if (m != null) {
       downloads.add(m.group(1)!);
+      await holdFiles?.future;
       if (offline || m.group(1) == failFile) throw http.ClientException('offline');
       final body = big != null && big!.$1 == m.group(1) ? List<int>.filled(big!.$2, 32) : utf8.encode('%PDF-1.4');
       return http.Response.bytes(body, 200, headers: {'content-type': 'application/pdf'});
@@ -171,6 +174,11 @@ void main() {
         'A06_Bid_Schedule_L3926Q0031_updated_0001.xlsx',
         'B. CLIN - Pikes Peak Janitorial.docx',
         'Cleaning Specifications.pdf',
+        'PWS and Section I Clauses.pdf',
+        'Wage Determination and PWS.pdf',
+        'Statement of Need.pdf',
+        'Scope.pdf',
+        'SOWClean.pdf',
       ];
       const middle = [
         'Sol_1305M327Q0049_Amd_0003.pdf',
@@ -180,6 +188,8 @@ void main() {
         'Caliente_Field_Station_Building_0001.pdf',
         'Special Notice.pdf',
         'Window Washing.pdf',
+        'Solicitation with Provisions and Clauses.pdf',
+        'SF1449_W9126G27Q0011.pdf',
       ];
       const last = [
         'B03_Wage_Determination_2015-5599_Rv_32.pdf',
@@ -193,7 +203,10 @@ void main() {
         'Provision_Pkt__L3926Q0031_updated_0001.pdf',
         'Attachment 4_637 TRSS CARPET CLEANING_FA301627Q0012_Base Access Guest Information and Map.pdf',
         'Drawings.pdf',
-        'SOW Wage Determination.pdf',
+        'WD2015-5599Rev32.pdf',
+        'Wage Rates.pdf',
+        'General Decision TX20260001.pdf',
+        'Certification of Site Visit.pdf',
       ];
       expect({for (final n in scope) n: fileRank(n)}, {for (final n in scope) n: 0});
       expect({for (final n in middle) n: fileRank(n)}, {for (final n in middle) n: 1});
@@ -224,8 +237,8 @@ void main() {
     for (final declared in [true, false]) {
       test('four PDFs listed as 0 bytes, 7 MB each (${declared ? 'with' : 'without'} a length): the budget still holds', () async {
         final got = await SamPublic(client: files(declared: declared)).download([for (var i = 4; i > 0; i--) pa('f$i.pdf', 0, order: i)], maxTotal: 20 * mb);
-        expect(got.files, hasLength(2));
-        expect([for (final f in got.listed) f.skip], [null, null, SkipReason.tooBig, SkipReason.tooBig]);
+        // Four download at once from one budget: which two finish depends on timing.
+        expect([got.files.length, got.tooBig], [2, 2]);
       });
     }
 
@@ -249,6 +262,35 @@ void main() {
     await s.attachmentsFor(other);
     await Future<void>.delayed(Duration.zero);
     expect([s.attachmentsKnown(notice.id), s.attachmentsKnown(other.id)?.pdfs.first.name], [null, 'SOW.pdf']);
+  });
+
+  test('a notice let go while its files download stops them, and the key route isn\'t tried for it', () async {
+    final sam = Sam(holdFiles: Completer<void>());
+    final s = state(sam)..keys = const Keys(sam: 'k');
+    Notice other(String id) => Notice(id: id, noticeId: 'abc123', title: 't', summary: 's', category: 'Custodial');
+    final first = s.attachmentsFor(notice);
+    for (final id in ['b', 'c', 'd']) {
+      s.attachmentsFor(other(id)); // the 4th notice lets the 1st go
+    }
+    sam.holdFiles!.complete();
+    final b = await first;
+    expect([b.reached, b.count, sam.keyDownloads], [false, 0, 0]);
+    await Future<void>.delayed(Duration.zero);
+    expect(s.attachmentsKnown(notice.id), isNull);
+  });
+
+  test('stale files for other notices are let go on the next fetch, not held for days', () async {
+    var now = DateTime(2026, 11, 27, 9);
+    final s = state(Sam(), clock: () => now);
+    const other = Notice(id: 's-2', noticeId: 'abc123', title: 't', summary: 's', category: 'Custodial');
+    await s.attachmentsFor(notice);
+    await Future<void>.delayed(Duration.zero);
+    final one = s.keptFileBytes;
+    expect(one, greaterThan(0));
+    now = now.add(const Duration(minutes: 31));
+    await s.attachmentsFor(other);
+    await Future<void>.delayed(Duration.zero);
+    expect(s.keptFileBytes, one, reason: 'only the new notice\'s files');
   });
 
   group('downloads that fail after an earlier listing (went offline)', () {
@@ -278,7 +320,8 @@ void main() {
     final sam = Sam(failFile: 'r3');
     final pub = SamPublic(client: sam.client);
     final got = await pub.download(await pub.list('abc123'));
-    expect(sam.downloads, ['r4', 'r7', 'r3', 'r2', 'r1', 'r5'], reason: 'best first; the Word file isn\'t downloaded');
+    expect(sam.downloads.toSet(), {'r4', 'r7', 'r3', 'r2', 'r1', 'r5'}, reason: 'the Word file isn\'t downloaded');
+    expect(sam.downloads.first, 'r4', reason: 'the work statement first');
     expect(got.files.map((f) => f.name), ['SOW.pdf', 'Amendment_02.pdf', 'Solicitation.pdf', 'Old_Notice.pdf', 'Drawings.pdf']);
     expect(got.listed.map(fileStatus).toList()[4], "Not read: it wouldn't download");
     expect([got.failed, got.unreadable, got.tooBig], [1, 1, 0]);
@@ -462,6 +505,26 @@ void main() {
       await settle(tester);
       expect(find.text('Sheet_19.dwg'), findsOneWidget);
       expect(find.text('Show fewer'), findsOneWidget);
+    });
+
+    testWidgets('thirty PDFs Ember reads: collapsed shows 16, then all on request', (tester) async {
+      await open(tester, Sam(files: [for (var i = 0; i < 30; i++) ('Page_$i.pdf', 1024)]));
+      expect(find.text('Page_15.pdf'), findsOneWidget);
+      expect(find.text('Page_16.pdf'), findsNothing);
+      expect(find.textContaining('Ember reads all 30'), findsOneWidget);
+      await tester.tap(find.text('Show all 30 files'));
+      await settle(tester);
+      expect(find.text('Page_29.pdf'), findsOneWidget);
+    });
+
+    testWidgets('files Ember refused say so', (tester) async {
+      final s = await open(tester, Sam());
+      final b = (await tester.runAsync(() => s.attachmentsFor(notice)))!;
+      b.refused(b.pdfs); // small files refused: from now on, the text only
+      s.addSpend('Brief', 0.001); // a call finishing rebuilds the screen
+      await settle(tester);
+      expect(find.textContaining('Not read: too much for Ember at once'), findsNWidgets(6));
+      expect(find.textContaining('Ember reads none of these'), findsOneWidget);
     });
 
     testWidgets('the brief button\'s price goes from "up to" to an estimate once the files are listed', (tester) async {

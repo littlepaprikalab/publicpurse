@@ -4,6 +4,7 @@ import '../models/ask.dart';
 import '../models/notice.dart';
 import '../services/ask_service.dart';
 import '../services/attachments.dart';
+import '../services/brief_service.dart' show centsShort, kMaxAttachmentTokens;
 import '../services/ember_client.dart';
 import '../services/insights.dart';
 import '../state/app_scope.dart';
@@ -130,9 +131,8 @@ class _AskSheetState extends State<AskSheet> {
         if (mounted) setState(() => _pendingNote = p);
       }), cancel);
       if (attachments == null || cancel.isCanceled || !mounted) return;
-      final first = !_turns.any((x) => !x.saved);
-      final cost = aboutCents(AskService.estimateUsd(n, attachments, first: first));
-      final files = attachments.pdfs.length;
+      final cost = aboutCents(AskService.estimateUsd(n, attachments, first: !_askedLately()));
+      final files = attachments.sendPdfs.length;
       setState(() => _pendingNote = files == 0
           ? 'Ember is reading the notice · $cost'
           : 'Ember is reading the notice and $files attachment${files == 1 ? '' : 's'} · $cost');
@@ -238,12 +238,7 @@ class _AskSheetState extends State<AskSheet> {
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
               children: [
                 if (s.attachmentsKnown(n.id) case final a?) ...[
-                  Text(
-                    a.count == 0
-                        ? 'Answers use the notice text${a.notes.isEmpty ? '' : '. ${a.notes.first}'}'
-                        : 'Answers use the notice text and ${a.count} attachment${a.count == 1 ? '' : 's'}: ${a.names.join(', ')}',
-                    style: t.body(13, color: t.muted),
-                  ),
+                  Text(_filesLine(a), style: t.body(13, color: t.muted)),
                   const SizedBox(height: 12),
                 ],
                 Text(t.isPro ? 'SUGGESTED · FROM THIS NOTICE FIRST' : 'Try asking', style: t.isPro ? t.label() : t.body(15, weight: FontWeight.w700)),
@@ -459,6 +454,10 @@ class _AskSheetState extends State<AskSheet> {
             ]),
           ],
           if (turn.unsupported) ...[const SizedBox(height: 10), const AmberNote('Ember couldn\'t point to the notice for this; check it yourself.')],
+          if (turn.note.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(turn.note, style: t.body(13, color: t.muted)),
+          ],
           if (turn.droppedQuotes > 0) ...[
             const SizedBox(height: 8),
             Text('${turn.droppedQuotes} quote${turn.droppedQuotes == 1 ? '' : 's'} Ember gave ${turn.droppedQuotes == 1 ? 'wasn\'t' : 'weren\'t'} in the notice, so ${turn.droppedQuotes == 1 ? 'it was' : 'they were'} dropped.',
@@ -576,11 +575,35 @@ class _AskSheetState extends State<AskSheet> {
     final t = context.t;
     final s = AppScope.read(context);
     final a = s.attachmentsKnown(n.id);
-    final first = !_turns.any((x) => !x.saved);
+    final first = !_askedLately();
     final where = t.isPro ? 'Answers come only from this notice' : 'Only from this notice';
-    if (a == null || a.pdfs.isEmpty) return '$where · about 0.1¢ a question';
+    if (a == null) {
+      // Not downloaded yet: the first question pays for the files, so price them
+      // from the listing, or say the most they could cost.
+      if (n.demo || !s.canFetchFiles) return '$where · about 0.1¢ a question';
+      final listed = s.attachmentTokens(n.id);
+      if (listed == 0) return '$where · about 0.1¢ a question';
+      final usd = AskService.estimateUsd(n, null, first: true, pdfTokens: listed ?? kMaxAttachmentTokens);
+      return listed == null ? '$where and its attachments · up to ${centsShort(usd)} the first time' : '$where and its attachments · ${aboutCents(usd)} the first time, less after';
+    }
+    if (a.sendPdfs.isEmpty) return '$where · about 0.1¢ a question';
     final cost = aboutCents(AskService.estimateUsd(n, a, first: first));
     return '$where and its attachments · $cost${first ? ' the first time, less after' : ' a question'}';
+  }
+
+  /// Which files answers use: the ones Ember takes, or why only the text.
+  String _filesLine(AttachmentBundle a) {
+    final names = a.names;
+    if (names.isNotEmpty) return 'Answers use the notice text and ${names.length} attachment${names.length == 1 ? '' : 's'}: ${names.join(', ')}';
+    final why = a.refusalNote(const []) ?? (a.notes.isEmpty ? null : a.notes.first);
+    return 'Answers use the notice text${why == null ? '' : '. $why'}';
+  }
+
+  /// A question asked here in the last few minutes: the files are likely still
+  /// in Ember's cache, so the next one is cheap. One from yesterday doesn't count.
+  bool _askedLately() {
+    final now = DateTime.now();
+    return _turns.any((x) => !x.saved && x.at != null && now.difference(x.at!) < AskService.kCacheFresh);
   }
 
   Widget _inputBar(double keyboard) {
@@ -625,7 +648,11 @@ class _AskSheetState extends State<AskSheet> {
           send,
         ]),
         const SizedBox(height: 6),
-        Text(_costLine(), style: t.body(12, color: t.muted), textAlign: TextAlign.center),
+        // The price follows the notice's file list as it arrives.
+        ValueListenableBuilder<int>(
+          valueListenable: AppScope.read(context).fileListings,
+          builder: (context, _, _) => Text(_costLine(), style: t.body(12, color: t.muted), textAlign: TextAlign.center),
+        ),
       ]),
     );
   }

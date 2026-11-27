@@ -91,25 +91,42 @@ class SamClient {
     return stripHtml(body);
   }
 
-  /// Downloads the attachments, up to [maxTotal] bytes in all, skipping any that
-  /// fail or would pass it. The names only come with the files, so they're
-  /// ranked afterwards: the list comes back best first ([fileRank]).
-  Future<List<SamAttachment>> downloadAttachments(List<String> links, {int maxTotal = SamPublic.kMaxTotal}) async {
+  /// At most this many file requests per notice by this route: the key's daily
+  /// limit is low, and these links may count against it.
+  static const kMaxDownloads = 10;
+
+  /// Downloads the attachments, up to [maxTotal] bytes in all and
+  /// [kMaxDownloads] requests, skipping any that fail or would pass the budget.
+  /// A Word, Excel or ZIP file is turned away from its headers (its body isn't
+  /// read) and comes back empty, so the brief can say it was skipped. The names
+  /// only come with the files, so they're ranked afterwards: best first ([fileRank]).
+  Future<List<SamAttachment>> downloadAttachments(List<String> links, {int maxTotal = SamPublic.kMaxTotal, bool Function()? stopped}) async {
     final out = <(int, SamAttachment)>[];
-    var total = 0;
-    for (final (i, link) in links.indexed) {
-      if (total >= maxTotal) break;
+    final budget = _Budget(maxTotal);
+    for (final (i, link) in links.take(kMaxDownloads).indexed) {
+      if (budget.left <= 0 || (stopped?.call() ?? false)) break;
+      var name = 'attachment', type = '', readable = true;
+      bool want(Map<String, String> h) {
+        name = _filename(h['content-disposition'], link);
+        type = h['content-type'] ?? '';
+        final a = SamAttachment(name, const [], type);
+        return readable = a.isPdf || a.isText;
+      }
+
       try {
-        final got = await _getCapped(_http, link, maxTotal - total);
-        if (got == null) continue;
-        total += got.$1.length;
-        out.add((i, SamAttachment(_filename(got.$2['content-disposition'], link), got.$1, got.$2['content-type'] ?? '')));
+        final got = await _getCapped(_http, link, budget, want: want, stopped: stopped);
+        if (got != null) {
+          out.add((i, SamAttachment(name, got.$1, type)));
+        } else if (!readable) {
+          out.add((i, SamAttachment(name, const [], type))); // not readable: named, not kept
+        }
       } catch (_) {
         // Skip this file; the brief notes how many were read.
       }
     }
+    final ranks = {for (final (i, f) in out) i: fileRank(f.name)};
     out.sort((a, b) {
-      final r = fileRank(a.$2.name).compareTo(fileRank(b.$2.name));
+      final r = ranks[a.$1]!.compareTo(ranks[b.$1]!);
       return r != 0 ? r : a.$1.compareTo(b.$1);
     });
     return [for (final (_, f) in out) f];
@@ -173,22 +190,29 @@ class PublicAttachment {
 /// How much a file says about the job, from its name alone (code, not Ember).
 /// When a notice's files pass the budget, the lowest rank is read first:
 ///  0. what the work is: statement of work, specs, floor plans, bid schedules
+///     (even "PWS and Section I Clauses")
 ///  1. the solicitation, amendments, Q&A, and any name it doesn't recognize
+///     (even "Solicitation with Provisions and Clauses")
 ///  2. read last: wage determinations, clauses, forms, and drawings (big, and
 ///     mostly pictures)
 /// Within a rank, newer files come first.
 int fileRank(String name) {
-  final n = ' ${name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ')} ';
-  if (_boilerplate.hasMatch(n)) return 2;
+  // Split glued words ("SOWClean", "WD2015-5599Rev32"), then keep letters and
+  // digits only, one space between: " sow clean pdf ", so \b works.
+  final split = name
+      .replaceAllMapped(RegExp(r'([a-z])([A-Z])'), (m) => '${m[1]} ${m[2]}')
+      .replaceAllMapped(RegExp(r'([A-Z]+)([A-Z][a-z])'), (m) => '${m[1]} ${m[2]}')
+      .replaceAllMapped(RegExp(r'([A-Za-z])([0-9])|([0-9])([A-Za-z])'), (m) => m[1] != null ? '${m[1]} ${m[2]}' : '${m[3]} ${m[4]}');
+  final n = ' ${split.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ')} ';
   if (_scope.hasMatch(n)) return 0;
-  if (_drawings.hasMatch(n)) return 2;
+  if (_solicitation.hasMatch(n)) return 1;
+  if (_boilerplate.hasMatch(n) || _drawings.hasMatch(n)) return 2;
   return 1;
 }
 
-// Names are lowercased with every run of other characters turned into one space
-// ("A04_Statement_of_Work.pdf" -> " a04 statement of work pdf "), so \b works.
-final _scope = RegExp(r'\b(pws|sow|soo|statements? of (work|objectives)|performance work|scope of work|work statement|specs?|specifications?|floor ?plans?|layouts?|site plans?|(bid|price|pricing) schedule|schedule of (items|services)|clins?|frequenc(y|ies)|task list|cleaning schedule|square footage)\b');
-final _boilerplate = RegExp(r'\b(wage determinations?|wd|davis bacon|clauses?|provisions?|representations?|certifications?|terms and conditions|ndaa|sf lll|past performance questionnaire|ppq|base access)\b');
+final _scope = RegExp(r'\b(pws|sow|soo|statements? of (work|objectives|need)|performance work|scope( of work)?|work statement|specs?|specifications?|floor ?plans?|layouts?|site plans?|(bid|price|pricing) schedule|schedule of (items|services)|clins?|frequenc(y|ies)|task list|cleaning schedule|square footage)\b');
+final _solicitation = RegExp(r'\b(solicitation|rfq|rfp|ifb|request for (quotes?|quotations?|proposals?)|combined synopsis|sf ?(1449|1442|33|30)|amendment|amd)\b');
+final _boilerplate = RegExp(r'\b(wage (determinations?|rates?|decisions?)|wd|general decision|davis bacon|clauses?|provisions?|representations?|certifications?|terms and conditions|ndaa|sf lll|past performance questionnaire|ppq|base access)\b');
 final _drawings = RegExp(r'\b(drawings?|dwgs?)\b');
 
 /// Why a listed file isn't given to Ember.
@@ -201,6 +225,9 @@ enum SkipReason {
 
   /// Picked, but it wouldn't download.
   failed,
+
+  /// Downloaded, but Ember wouldn't take that much at once, so fewer were sent.
+  refused,
 }
 
 /// A file SAM.gov lists for a notice, and whether Ember reads it.
@@ -247,8 +274,11 @@ class PublicDownload {
 /// throws and the brief falls back to the key route or the description.
 /// Browsers block them (no CORS header), so the web build doesn't use them.
 class SamPublic {
-  SamPublic({http.Client? client}) : _http = client ?? http.Client();
+  SamPublic({http.Client? client, this.idle = kIdle}) : _http = client ?? http.Client();
   final http.Client _http;
+
+  /// How long a download may go with no bytes before it counts as a stall.
+  final Duration idle;
 
   static const base = 'https://sam.gov/api/prod/opps/v3/opportunities';
 
@@ -318,38 +348,64 @@ class SamPublic {
 
   /// Indexes into [listed] in the order Ember reads them: by [fileRank], then
   /// as listed (newest first).
-  static List<int> readOrder(List<PublicAttachment> listed) => [for (var i = 0; i < listed.length; i++) i]..sort((a, b) {
-        final r = listed[a].rank.compareTo(listed[b].rank);
+  static List<int> readOrder(List<PublicAttachment> listed) {
+    final ranks = [for (final a in listed) a.rank]; // once each, not per comparison
+    return [for (var i = 0; i < listed.length; i++) i]..sort((a, b) {
+        final r = ranks[a].compareTo(ranks[b]);
         return r != 0 ? r : a.compareTo(b);
       });
+  }
 
-  /// Downloads the files [plan] picks, best first. Listed sizes can be missing
-  /// or wrong, so the budget is kept on the bytes that actually arrive: a file is
+  /// Files downloaded at once. Each one costs a request and a redirect: 11 PDFs
+  /// took 4.6 s one at a time and 1.4 s four at a time (Nov 27, from a server;
+  /// more on a phone).
+  static const kParallel = 4;
+
+  /// After this many stalls (30 s with no bytes) SAM.gov is struggling: files
+  /// not yet started are marked failed rather than waited for one by one.
+  static const kStallsBeforeGivingUp = 2;
+
+  /// Downloads the files [plan] picks, [kParallel] at a time, best first.
+  /// Listed sizes can be missing or wrong, so the budget is kept on the bytes
+  /// that actually arrive, shared by the downloads running together: a file is
   /// dropped (too big) as soon as it would pass [maxTotal], without holding the
-  /// rest of it. One that won't download is marked failed.
-  Future<PublicDownload> download(List<PublicAttachment> listed, {int maxTotal = kMaxTotal}) async {
+  /// rest of it. One that won't download is marked failed, and so is the rest
+  /// once [stopped] says so (the notice was let go).
+  Future<PublicDownload> download(List<PublicAttachment> listed, {int maxTotal = kMaxTotal, bool Function()? stopped}) async {
     final planned = plan(listed, maxTotal: maxTotal);
     final out = [...planned];
-    final files = <SamAttachment>[];
-    var total = 0;
-    for (final i in readOrder(listed)) {
-      final f = planned[i];
-      if (!f.read) continue;
-      try {
-        final got = total >= maxTotal ? null : await _getCapped(_http, f.file.downloadUrl, maxTotal - total);
-        if (got == null) {
-          out[i] = ListedFile(f.file, SkipReason.tooBig);
+    final queue = [for (final i in readOrder(listed)) if (planned[i].read) i];
+    final got = <int, SamAttachment>{};
+    final budget = _Budget(maxTotal);
+    var next = 0, stalls = 0;
+    Future<void> worker() async {
+      while (next < queue.length) {
+        final i = queue[next++];
+        final f = planned[i].file;
+        if (stalls >= kStallsBeforeGivingUp || (stopped?.call() ?? false)) {
+          out[i] = ListedFile(f, SkipReason.failed);
           continue;
         }
-        total += got.$1.length;
-        files.add(SamAttachment(f.file.name, got.$1, got.$2['content-type'] ?? '', id: f.file.resourceId));
-      } catch (_) {
-        out[i] = ListedFile(f.file, SkipReason.failed);
+        try {
+          final r = await _getCapped(_http, f.downloadUrl, budget, stopped: stopped, idle: idle);
+          if (r == null) {
+            out[i] = ListedFile(f, SkipReason.tooBig);
+          } else {
+            got[i] = SamAttachment(f.name, r.$1, r.$2['content-type'] ?? '', id: f.resourceId);
+          }
+        } on TimeoutException {
+          stalls++;
+          out[i] = ListedFile(f, SkipReason.failed);
+        } catch (_) {
+          out[i] = ListedFile(f, SkipReason.failed);
+        }
       }
     }
+
+    await Future.wait([for (var k = 0; k < kParallel; k++) worker()]);
     int count(SkipReason r) => out.where((f) => f.skip == r).length;
     return PublicDownload(
-      files,
+      [for (final i in queue) ?got[i]],
       tooBig: count(SkipReason.tooBig),
       failed: count(SkipReason.failed),
       unreadable: count(SkipReason.format),
@@ -358,25 +414,53 @@ class SamPublic {
   }
 }
 
-/// The body and headers, or null once it passes [limit] bytes (the rest isn't
-/// read). Throws on a non-200 answer, a broken connection, or 30 seconds with no
-/// bytes: a stall, not a big file (60 MB on a slow phone connection takes minutes).
-Future<(Uint8List, Map<String, String>)?> _getCapped(http.Client client, String url, int limit) async {
-  const idle = Duration(seconds: 30);
+/// 30 seconds with no bytes: a stall, not a big file (60 MB on a slow phone
+/// connection takes minutes, but the bytes keep coming).
+const kIdle = Duration(seconds: 30);
+
+/// Bytes the downloads still running may bring in all.
+class _Budget {
+  _Budget(this.left);
+  int left;
+}
+
+/// Downloads [url] within [budget], or null once it would pass it (the rest
+/// isn't read, and its bytes go back to the budget) or when [want] turns it away
+/// from its headers. Throws on a non-200 answer, a broken connection, [stopped],
+/// or [idle] with no bytes ([TimeoutException]).
+Future<(Uint8List, Map<String, String>)?> _getCapped(
+  http.Client client,
+  String url,
+  _Budget budget, {
+  bool Function(Map<String, String> headers)? want,
+  bool Function()? stopped,
+  Duration idle = kIdle,
+}) async {
   final r = await client.send(http.Request('GET', Uri.parse(url))).timeout(idle);
+  void drop() => unawaited(r.stream.listen(null).cancel()); // don't download what won't be kept
   if (r.statusCode != 200) {
-    unawaited(r.stream.listen(null).cancel()); // don't download what won't be kept
+    drop();
     throw SamPublicException('a download returned ${r.statusCode}', status: r.statusCode);
   }
   final declared = r.contentLength;
-  if (declared != null && declared > limit) {
-    unawaited(r.stream.listen(null).cancel()); // don't download what won't be kept
+  if ((want != null && !want(r.headers)) || (declared != null && declared > budget.left)) {
+    drop();
     return null;
   }
   final b = BytesBuilder(copy: false);
-  await for (final chunk in r.stream.timeout(idle)) {
-    b.add(chunk);
-    if (b.length > limit) return null; // leaving the loop cancels the download
+  try {
+    await for (final chunk in r.stream.timeout(idle)) {
+      if (stopped?.call() ?? false) throw const SamPublicException('stopped');
+      if (chunk.length > budget.left) {
+        budget.left += b.length;
+        return null; // leaving the loop cancels the download
+      }
+      budget.left -= chunk.length;
+      b.add(chunk);
+    }
+  } catch (_) {
+    budget.left += b.length;
+    rethrow;
   }
   return (b.takeBytes(), r.headers);
 }

@@ -23,7 +23,7 @@ Return only a JSON object:
 }
 Give 3 to 5 findings, when the notice states them: site visit, scope and size, what it takes to bid
 (references, insurance, licenses, clearance, bonding), how the winner is picked, and wage rules.
-Every finding needs a quote copied word for word from the notice text or the notice fields.
+Every finding needs a quote copied word for word from the notice text, the notice fields or an attachment.
 If you can't quote it, leave the finding out.
 Give 3 actions with dates on or before the response deadline. Today is {today}.
 BID if it fits the profile and nothing blocks it, PASS if something rules the business out, otherwise MAYBE.
@@ -45,13 +45,14 @@ const kMaxAttachmentTokens = SamPublic.kMaxTotal ~/ 62;
 String briefPriceLabel(Notice n, {int? knownTokens, bool canFetch = false, bool short = false}) {
   if (knownTokens != null || !canFetch || n.demo) {
     final usd = estimateBriefUsd(n, attachmentTokens: knownTokens ?? 0);
-    return short ? _centsShort(usd) : (usd * 100 < 1 ? 'under 1¢' : 'about ${(usd * 100).round()}¢');
+    return short ? centsShort(usd) : (usd * 100 < 1 ? 'under 1¢' : 'about ${(usd * 100).round()}¢');
   }
   final most = estimateBriefUsd(n, attachmentTokens: kMaxAttachmentTokens);
-  return 'up to ${_centsShort(most)}';
+  return 'up to ${centsShort(most)}';
 }
 
-String _centsShort(double usd) {
+/// "under 1¢", "4¢", "$1.20": a price short enough for a button.
+String centsShort(double usd) {
   final c = usd * 100;
   if (c > 0 && c < 1) return 'under 1¢';
   return usd >= 1 ? '\$${usd.toStringAsFixed(2)}' : '${c.round()}¢';
@@ -83,42 +84,42 @@ class BriefService {
     // The attachments may already be here (Ask fetched them); else fetch them now.
     final bundle = attachments ?? await fetchAttachments(n, pub: samPublic, sam: sam, progress: progress);
     final notes = [...bundle.notes];
-    final sourceText = bundle.sourceText;
-    final pdfs = bundle.pdfs;
+    // Quotes are checked against exactly the text that was sent.
+    final sentText = _clip(bundle.sourceText, 60000);
 
     final system = kBriefSystem.replaceAll('{today}', today.toIso8601String().substring(0, 10));
     final userText = 'Business profile:\n$profile\n\n'
         'Notice fields:\n${jsonEncode(n.toPromptJson())}\n\n'
-        'Notice text:\n${_clip(sourceText, 60000)}';
+        'Notice text:\n$sentText';
 
-    progress?.call(pdfs.isEmpty ? 'Reading the notice' : 'Reading the notice and ${pdfs.length} attachment${pdfs.length == 1 ? '' : 's'}');
-    late EmberResult result;
-    var sentPdfs = false;
-    if (pdfs.isEmpty) {
-      result = await e.json(system: system, user: userText, maxTokens: 6000, cacheKey: 'notice-${n.id}', cancel: cancel);
-    } else {
-      final parts = <Map<String, dynamic>>[
-        {'type': 'text', 'text': userText},
-        ...bundle.pdfParts,
-      ];
-      try {
-        result = await e.json(system: system, user: parts, maxTokens: 6000, cacheKey: 'notice-${n.id}', cancel: cancel, timeout: bundle.emberTimeout);
-        sentPdfs = true;
-        notes.add('Read ${pdfs.length} PDF attachment(s). Quotes from PDFs can\'t be checked on the phone; they say "from the attachment".');
-      } on EmberException catch (err) {
-        final code = err.statusCode ?? 0;
-        if (err.canceled || code < 400 || code >= 500 || err.isAuth || err.isRateLimit || err.isFiltered) rethrow;
-        notes.add('Ember wouldn\'t take the PDF files, so this brief uses the description only.');
-        result = await e.json(system: system, user: userText, maxTokens: 6000, cacheKey: 'notice-${n.id}', cancel: cancel);
-      }
-    }
+    final first = bundle.sendPdfs.length;
+    progress?.call(first == 0 ? 'Reading the notice' : 'Reading the notice and $first attachment${first == 1 ? '' : 's'}');
+    // With the PDFs, best first; with fewer, or none, if Ember refuses them for size.
+    final (result, sent) = await callWithFiles(
+      bundle,
+      (pdfs) => pdfs.isEmpty
+          ? e.json(system: system, user: userText, maxTokens: 6000, cacheKey: 'notice-${n.id}', cancel: cancel)
+          : e.json(
+              system: system,
+              user: [
+                {'type': 'text', 'text': userText},
+                ...AttachmentBundle.filesFor(pdfs),
+              ],
+              maxTokens: 6000,
+              cacheKey: 'notice-${n.id}',
+              cancel: cancel,
+              timeout: AttachmentBundle.timeoutFor(pdfs),
+            ),
+    );
+    if (bundle.refusalNote(sent) case final note?) notes.add(note);
+    if (sent.isNotEmpty) notes.add('Read ${sent.length} PDF attachment(s). Quotes from PDFs can\'t be checked on the phone; they say "from the attachment".');
 
     return Brief.fromEmber(
       result.data,
-      sourceText: '$sourceText\n${noticeFieldsText(n)}',
+      sourceText: '$sentText\n${noticeFieldsText(n)}',
       due: n.due,
       today: today,
-      attachmentsSent: sentPdfs,
+      attachmentsSent: sent.isNotEmpty,
       costUsd: result.usage.usd,
       notes: notes,
     );
