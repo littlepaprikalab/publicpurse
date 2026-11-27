@@ -104,9 +104,14 @@ What the real file taught us (Nov 25 CSV, 73,086 rows):
   with a state ("JANITORIAL SERVICES, NEGAUNEE, MI", "BREMERTON, WA 98314") and Ember said another (Negaunee,
   NY: no such place, so never on the map): with no place from SAM.gov the quote's state wins; when SAM.gov gave
   the state, its state stays and Ember's city goes with its quote (a contractor's facility or ship-to address in
-  another state isn't the place of work). A two-letter code counts only in capitals after a comma, before a ZIP
-  or at the end ("Hines VA Medical Center" is Veterans Affairs). Ember's state written out in full becomes its
-  code (it was cut to two letters: "Maryland" became MA). Nov 25 snapshot: 5 of 444 Ember places corrected.
+  another state isn't the place of work). The city must appear as a whole word; a two-letter code counts only in
+  capitals after a comma or before a ZIP, and a code or name must end the phrase ("Hines VA Medical Center" is
+  Veterans Affairs; "Arlington, Washington Boulevard" is a street). Quotes that name two states, or one that
+  agrees with Ember, change nothing. Ember's state written out in full becomes its code (it was cut to two
+  letters: "Maryland" became MA); the enrich cache keeps cleaned fields, so this reaches new reads only.
+  Nov 25 snapshot: 5 of 444 Ember places corrected (26 ms for all 10,257 notices).
+- Past awards are looked up for each (trade, state) the notices have, zero results included. A state with no
+  entry was never looked up (a territory, a short code), and the app says so rather than "0 awards".
 - Counts are as of the data date. The app takes out notices that have closed since (`Snapshot.recountAsOf`,
   redone when the day changes, also with the app left open), so counts, state tiles and lists agree on a
   later day. The week change stays the data date's against 7 days before it.

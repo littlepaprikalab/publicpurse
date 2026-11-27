@@ -406,29 +406,37 @@ def city_quoted(fields: dict | None) -> bool:
 
 
 # A state written right after a city: "NEGAUNEE, MI", "Bremerton, WA 98314", "Silver Spring, MD, is",
-# "Fairport Ohio.", "Bremerton, Washington". A capital two-letter code needs a comma before it and, after it,
-# the end, punctuation, a ZIP or a lowercase word, so "Hines VA Medical Center" (Veterans Affairs) and
-# all-caps prose ("FORT X, IN ACCORDANCE WITH") name no state.
-_AFTER_CODE = r"(?=\s*$|\s*[.,;:)\]]|\s+\d{5}|\s+[a-z])"
+# "Fairport Ohio.", "Bremerton, Washington". After a comma, a capital two-letter code or a state's name
+# must be followed by the end, punctuation, a ZIP or a lowercase word; with only a space before it, a
+# code needs a ZIP and a name needs the end, punctuation or a ZIP. So "Hines VA Medical Center"
+# (Veterans Affairs), all-caps prose ("FORT X, IN ACCORDANCE WITH") and "Arlington, Washington
+# Boulevard" name no state.
+_END = r"\s*$|\s*[.,;:)\]]|\s+\d{5}"
 _STATE_ALT = "|".join(re.escape(v) for v in sorted(STATE_NAMES.values(), key=len, reverse=True))
 _QUOTED_STATE = re.compile(
-    rf",\s*(?P<c1>[A-Z]{{2}}){_AFTER_CODE}|\s+(?P<c2>[A-Z]{{2}})\s+\d{{5}}"
-    rf"|,\s*(?P<n1>(?i:{_STATE_ALT}))(?![A-Za-z])|\s+(?P<n2>(?i:{_STATE_ALT}))(?=\s*$|\s*[.,;:)]|\s+\d{{5}})"
+    rf",\s*(?:(?P<c1>[A-Z]{{2}})|(?P<n1>(?i:{_STATE_ALT})))(?={_END}|\s+[a-z])"
+    rf"|\s+(?:(?P<c2>[A-Z]{{2}})(?=\s+\d{{5}})|(?P<n2>(?i:{_STATE_ALT}))(?={_END}))"
 )
 
 
-def quoted_state(city: str, quote: str) -> str:
-    """The state a quote writes right after [city] (at any of its mentions), or "" when it names none."""
-    if not city:
-        return ""
-    for hit in re.finditer(re.escape(city), quote, re.IGNORECASE):
+def quoted_states(city: str, quote) -> set[str]:
+    """Every state a quote writes right after [city], at any of its mentions (as a whole word)."""
+    if not city or not isinstance(quote, str):
+        return set()
+    out = set()
+    for hit in re.finditer(rf"(?<!\w){re.escape(city)}(?!\w)", quote, re.IGNORECASE):
         m = _QUOTED_STATE.match(quote, hit.end())
         if m:
-            code = m.group("c1") or m.group("c2")
-            st = code if code else _CODE_OF[(m.group("n1") or m.group("n2")).lower()]
+            st = m.group("c1") or m.group("c2") or _CODE_OF[(m.group("n1") or m.group("n2")).lower()]
             if st in STATE_NAMES:
-                return st
-    return ""
+                out.add(st)
+    return out
+
+
+def quoted_state(city: str, quote) -> str:
+    """The one state a quote writes right after [city], or "" when it names none or several."""
+    got = quoted_states(city, quote)
+    return next(iter(got)) if len(got) == 1 else ""
 
 
 def check_quoted_place(fields: dict | None, row: dict) -> dict | None:
@@ -441,12 +449,13 @@ def check_quoted_place(fields: dict | None, row: dict) -> dict | None:
     SAM.gov's own city, and work abroad, are left alone."""
     if not city_quoted(fields) or row.get("city") or row.get("country"):
         return fields
-    quotes = [e.get("quote", "") for e in fields.get("evidence", []) if e.get("field") == "city"]
-    st = next((q for q in (quoted_state(fields["city"], x) for x in quotes) if q), "")
-    if not st or st == fields.get("state"):
-        return fields
+    named = set().union(*(quoted_states(fields["city"], e.get("quote")) for e in fields.get("evidence", [])
+                           if isinstance(e, dict) and e.get("field") == "city"))
+    if len(named) != 1 or fields.get("state") in named:
+        return fields  # no state named, one that agrees, or quotes that disagree with each other
+    st = named.pop()
     if row.get("state"):
-        return {**fields, "city": "", "evidence": [e for e in fields.get("evidence", []) if e.get("field") != "city"]}
+        return {**fields, "city": "", "evidence": [e for e in fields.get("evidence", []) if not (isinstance(e, dict) and e.get("field") == "city")]}
     return {**fields, "state": st}
 
 
