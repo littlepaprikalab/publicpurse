@@ -103,7 +103,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     // The masthead reads as one line after the "Public Purse" heading, carried by the edition row
     // (a zero-size node is dropped by Flutter, so it can't sit on an empty box).
     final masthead =
-        'The Morning Bulletin. ${edition[0]}${edition.substring(1).toLowerCase()} edition, data from ${dateLong(snap.dataDate)}${s.usingDemo ? ', made-up demo data' : ''}.';
+        'The Morning Bulletin. ${snap.allStates ? 'National' : snap.editionPlace} edition, data from ${dateLong(snap.dataDate)}${s.usingDemo ? ', made-up demo data' : ''}.';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const SizedBox(height: 12),
       Row(children: [

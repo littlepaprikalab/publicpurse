@@ -94,8 +94,10 @@ Every chart needs a `Semantics` label that states the numbers ("Deadlines by wee
   `MergeSemantics` (it swallows the field's own buttons). Give a chart one described stop and hide its axis
   words. Don't put a label on a zero-size box (Flutter drops the node); put it on the visible row it
   describes. Don't use `SelectableText` (the web reads it as an empty edit box); use `Text` in a
-  `SelectionArea`. screens_smoke_test fails on any heading that wraps a button, or any stop of 700+
-  characters, on every screen; "Screen reader" in flows_test checks each screen's headings and stops.
+  `SelectionArea`. Each plain-words note is its own stop, and "Ember marked: …" shortens long quotes (the
+  passage was just read). Length alone is not a problem: a long sentence of a notice is still one passage.
+  screens_smoke_test checks structure on every screen (no heading wraps a button; a heading is a title, not
+  a block of parts); "Screen reader" in flows_test checks each screen's headings and stops.
 
 ## Copy voice
 

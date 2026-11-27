@@ -474,32 +474,36 @@ class _NoticeScreenState extends State<NoticeScreen> {
   Widget _excerpt(Excerpt e, String? note) {
     final t = context.t;
     final labelColor = e.hasCatch ? t.warn : t.muted;
-    return Semantics(
-      container: true,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(
-        t.isPro ? e.label.toUpperCase() : e.label,
-        style: t.isPro ? t.label(size: 11, color: labelColor) : t.body(14, weight: FontWeight.w700, color: labelColor),
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      // One stop: what it is, the notice's words, what Ember marked, Ember's note.
+      Semantics(
+        container: true,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(
+            t.isPro ? e.label.toUpperCase() : e.label,
+            style: t.isPro ? t.label(size: 11, color: labelColor) : t.body(14, weight: FontWeight.w700, color: labelColor),
+          ),
+          const SizedBox(height: 6),
+          MarkedText(
+            text: e.text,
+            style: t.isPro ? t.display(17, weight: FontWeight.w400, height: 1.55, color: t.ink) : t.body(17, weight: FontWeight.w500, height: 1.45),
+            marks: [for (final s in e.spans) markFor(s)],
+            semanticsNote: spokenMarks(e.spans.map((s) => s.quote)),
+          ),
+          if (note != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 2, left: 24),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const PencilArrow(size: Size(30, 26)),
+                const SizedBox(width: 10),
+                Expanded(child: HandNote(note, size: 22, angle: -2)),
+              ]),
+            ),
+        ]),
       ),
-      const SizedBox(height: 6),
-      MarkedText(
-        text: e.text,
-        style: t.isPro ? t.display(17, weight: FontWeight.w400, height: 1.55, color: t.ink) : t.body(17, weight: FontWeight.w500, height: 1.45),
-        marks: [for (final s in e.spans) markFor(s)],
-        semanticsNote: 'Ember marked: ${e.spans.map((s) => '“${s.quote}”').join('; ')}',
-      ),
-      if (note != null)
-        Padding(
-          padding: const EdgeInsets.only(top: 2, left: 24),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const PencilArrow(size: Size(30, 26)),
-            const SizedBox(width: 10),
-            Expanded(child: HandNote(note, size: 22, angle: -2)),
-          ]),
-        ),
-      for (final g in e.glosses) Padding(padding: const EdgeInsets.only(top: 10), child: _GlossNote(g)),
-      ]),
-    );
+      // Each plain-words note is its own stop, as it is its own box.
+      for (final g in e.glosses) Padding(padding: const EdgeInsets.only(top: 10), child: Semantics(container: true, child: _GlossNote(g))),
+    ]);
   }
 
   /// The notice text with every mark, folded away unless it's short and unmarked.
@@ -538,7 +542,7 @@ class _NoticeScreenState extends State<NoticeScreen> {
                 text: cut ? '${v.text}…' : v.text,
                 style: t.isPro ? t.display(17, weight: FontWeight.w400, height: 1.62, color: t.ink) : t.body(16, height: 1.55),
                 marks: [for (final s in spans) markFor(s)],
-                semanticsNote: spans.isEmpty ? '' : 'Ember marked: ${spans.map((s) => '“${s.quote}”').join('; ')}',
+                semanticsNote: spokenMarks(spans.map((s) => s.quote), max: 6),
               ),
               if (cut)
                 Padding(

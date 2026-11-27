@@ -52,6 +52,22 @@ class Excerpt {
   bool get hasCatch => spans.any((s) => isCatchField(s.field));
 }
 
+/// What a screen reader says after a passage: "Ember marked: “attendance is mandatory”". The passage itself
+/// was just read, so a long quote is shortened to its first words, and a long list ends "and 3 more".
+String spokenMarks(Iterable<String> quotes, {int max = 3, int quoteChars = 60}) {
+  final qs = quotes.where((q) => q.trim().isNotEmpty).toList();
+  if (qs.isEmpty) return '';
+  String short(String q) {
+    final t = q.trim();
+    if (t.length <= quoteChars) return t;
+    final cut = t.lastIndexOf(' ', quoteChars - 10);
+    return '${t.substring(0, cut < quoteChars ~/ 3 ? quoteChars - 10 : cut)}…';
+  }
+
+  final shown = [for (final q in qs.take(max)) '“${short(q)}”'].join('; ');
+  return 'Ember marked: $shown${qs.length > max ? ' and ${qs.length - max} more' : ''}';
+}
+
 /// Hurdles first: they decide whether to bid at all.
 const _fieldOrder = ['barriers', 'needs_clearance', 'site_visit_date', 'scale', 'value', 'questions_due', 'city', 'state'];
 

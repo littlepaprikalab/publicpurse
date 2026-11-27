@@ -46,6 +46,7 @@ void main() {
           for (final e in noticeExcerpts(n.description, n.evidence)) {
             // Only the "…" the passage added at its ends; the notice may use the character itself.
             expect(n.description.contains(e.text.replaceAll(RegExp(r'^…|…$'), '')), isTrue, reason: '${n.id}: the notice\'s own words');
+            // The passage on screen stays short: that is the point of the section (no wall of text).
             expect(e.text.length, lessThanOrEqualTo(4 * kExcerptMax), reason: n.id);
             for (final s in e.spans) {
               expect(normalizeForMatch(e.text.substring(s.start, s.end)), normalizeForMatch(s.quote), reason: '${n.id} ${s.field}');

@@ -1,7 +1,8 @@
 // Opens every screen in both skins with the demo data and fails on any
 // layout or build exception. Quiet: no output unless something breaks.
-// Also the screen-reader basics on every screen: no heading wraps a button
-// (the web build then drops the heading), and no screen reads as one long stop.
+// Also the screen-reader basics on every screen, by structure, not by length (a long passage
+// of a notice is still one passage): no heading wraps a button (the web build then drops the
+// heading), and every heading is a title, not a merged block (those ran 5 to 40 parts).
 import 'package:flutter/semantics.dart' show SemanticsAction, SemanticsNode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:public_purse/main.dart';
@@ -69,8 +70,11 @@ void main() {
 
           void check(SemanticsNode n) {
             final d = n.getSemanticsData();
-            if (d.flagsCollection.isHeader) expect(hasButton(n), isFalse, reason: 'a heading wraps a button: "${d.label}"');
-            if (d.label.length >= 700) fail('one long stop (${d.label.length} chars): "${d.label.substring(0, 60)}..."');
+            if (d.flagsCollection.isHeader) {
+              expect(hasButton(n), isFalse, reason: 'a heading wraps a button: "${d.label}"');
+              final parts = d.label.split('\n').length;
+              if (parts > 4) fail('a heading reads as a block ($parts parts): "${d.label.replaceAll('\n', ' / ')}"');
+            }
             n.visitChildren((c) {
               check(c);
               return true;

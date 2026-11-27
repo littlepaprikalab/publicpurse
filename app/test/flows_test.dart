@@ -281,13 +281,14 @@ void main() {
       expect(find.text('in the notice\'s own words'), findsOneWidget);
       final watch = tester.getTopLeft(find.text('WATCH OUT')).dy;
       expect(watch, lessThan(tester.getTopLeft(find.text('SIZE')).dy), reason: 'hurdles before size');
-      // One screen-reader stop per passage: what it is, the notice's words, Ember's note, the plain words.
+      // One screen-reader stop per passage (what it is, the notice's words, what Ember marked, Ember's note),
+      // then the plain-words note as its own stop.
       expect(
           find.bySemanticsLabel(RegExp(r"^WATCH OUT\nA site visit will be held on December 3, 2026; attendance is mandatory\.\n"
-              r"Ember marked: “attendance is mandatory”\nEmber's note: This is the catch\.[\s\S]*\n"
-              r'Site visit, in plain words: a scheduled tour')),
+              r"Ember marked: “attendance is mandatory”\nEmber's note: This is the catch\.\nBook Dec 3 today\.$")),
           findsOneWidget,
           reason: 'the passage is the whole sentence, with what Ember marked');
+      expect(find.bySemanticsLabel(RegExp(r'^Site visit, in plain words: a scheduled tour')), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp(r'^SIZE\nThe contractor shall provide')), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp('Award will be made')), findsNothing, reason: 'unmarked sentences stay folded');
 
@@ -305,7 +306,8 @@ void main() {
       await settle(tester);
       expect(find.text('Receipts from Ember'), findsOneWidget);
       expect(find.text('Watch out'), findsOneWidget);
-      expect(find.bySemanticsLabel(RegExp(r'^Watch out\nA site visit[\s\S]*\nSite visit, in plain words')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'^Watch out\nA site visit[\s\S]*Ember marked: “attendance is mandatory”$')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'^Site visit, in plain words')), findsOneWidget);
       expect(find.textContaining('Read the whole notice ('), findsOneWidget);
       sem.dispose();
     });

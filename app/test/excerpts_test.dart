@@ -84,6 +84,17 @@ void main() {
     }
   });
 
+  test('spoken marks: short quotes whole, long ones shortened, long lists counted', () {
+    expect(spokenMarks([]), '');
+    expect(spokenMarks(['attendance is mandatory']), 'Ember marked: “attendance is mandatory”');
+    final long = 'the small business prime must perform at least 50% of the work themselves in terms of the cost of performance';
+    final said = spokenMarks([long]);
+    expect(said, startsWith('Ember marked: “the small business prime must perform'));
+    expect(said, endsWith('…”'));
+    expect(said.length, lessThan(80), reason: 'the passage was just read; a long quote is not read twice');
+    expect(spokenMarks(['one a', 'two b', 'three c', 'four d', 'five e']), 'Ember marked: “one a”; “two b”; “three c” and 2 more');
+  });
+
   test('a description at the pipeline\'s limit was cut there', () {
     expect(descriptionWasCut('x' * kDescriptionLimit), isTrue);
     expect(descriptionWasCut('x' * (kDescriptionLimit - 1)), isFalse);
