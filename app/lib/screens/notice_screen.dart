@@ -235,7 +235,7 @@ class _NoticeScreenState extends State<NoticeScreen> {
             if (n.demo) Sticker('Made-up demo', color: t.pink, angle: 3, size: 12),
           ]),
           const SizedBox(height: 14),
-          Semantics(header: true, child: Text(n.summary, style: t.display(32, color: t.surface, height: 1.1))),
+          Semantics(header: true, child: WholeWords(n.summary, style: t.display(32, color: t.surface, height: 1.1))),
           const SizedBox(height: 10),
           Text('As posted: ${n.title}', style: t.mono(13, color: t.surface).copyWith(fontFamily: 'IBM Plex Mono')),
         ]),
@@ -249,74 +249,92 @@ class _NoticeScreenState extends State<NoticeScreen> {
     final t = context.t;
     final d = n.daysLeft(today);
     final can = canBid(n.setAside, s.profile.certs);
-    final cells = <(String, Widget, String)>[
-      ('Response due', Text(n.due == null ? 'Not listed' : '${dateShort(n.due)}, ${n.due!.year}', style: t.mono(17, color: t.ink)), 'Response due ${dateLong(n.due)}'),
-      (
-        'Time left',
-        d != null && d >= 0 && d <= 30
-            ? Align(alignment: Alignment.centerLeft, child: PencilCircle(padX: 8, padY: 6, child: Text(daysLeftText(d), style: t.mono(17, color: t.pencil))))
-            : Text(daysLeftText(d), style: t.mono(17, color: d != null && d < kMinDaysToPrep ? t.warn : t.ink)),
-        'Time left ${daysLeftText(d)}'
-      ),
-      ('Size', Text(n.scale.isEmpty ? 'Not stated' : scaleShort(n.scale), style: t.mono(16, color: n.scale.isEmpty ? t.muted : t.ink)), 'Size ${n.scale.isEmpty ? 'not stated' : n.scale}'),
-      ('Place', Text(n.place.isEmpty ? 'Not stated' : n.place + (n.placeNote == 'office' ? '\n(office)' : ''), style: t.mono(16, color: t.ink)), n.place.isEmpty ? 'Place not stated' : 'Place ${n.placeShown}'),
-      (
-        'Who can bid',
-        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(whoCanBid(n.setAside), style: t.mono(15, color: t.ink)),
-          if (!can) Padding(padding: const EdgeInsets.only(top: 4), child: Text('not one you hold', style: t.body(12, weight: FontWeight.w700, color: t.warn))),
-        ]),
-        'Who can bid: ${n.setAside.isEmpty ? 'anyone' : n.setAside}${can ? '' : ', not a set-aside you hold'}'
-      ),
-      (
-        'Clearance',
-        n.needsClearance
-            ? Text('Required', style: t.mono(16, weight: FontWeight.w600, color: t.warn))
-            // Wrap, not Row: at large text sizes on a small phone the check moves under "None".
-            : Wrap(spacing: 14, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                Text('None', style: t.mono(16, color: t.ink)),
-                if (n.enriched) const _PencilCheck(),
-              ]),
-        'Clearance: ${n.needsClearance ? 'required' : 'none found'}'
-      ),
-    ];
-    Widget cell(int i) {
-      final (label, value, sem) = cells[i];
-      return Semantics(
-        label: sem,
-        excludeSemantics: true,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 10, 14),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text.rich(TextSpan(children: [
-              TextSpan(text: '${i + 1}  ', style: t.mono(12, color: t.accentDark)),
-              TextSpan(text: label.toUpperCase(), style: t.label(size: 11)),
-            ])),
-            const SizedBox(height: 8),
-            value,
-          ]),
+    final due = (n.due == null ? 'Not listed' : '${dateShort(n.due)}, ${n.due!.year}', t.mono(17, color: t.ink));
+    final size = (n.scale.isEmpty ? 'Not stated' : scaleShort(n.scale), t.mono(16, color: n.scale.isEmpty ? t.muted : t.ink));
+    final place = (n.place.isEmpty ? 'Not stated' : n.place + (n.placeNote == 'office' ? '\n(office)' : ''), t.mono(16, color: t.ink));
+    final who = (whoCanBid(n.setAside), t.mono(15, color: t.ink));
+    final grid = LayoutBuilder(builder: (context, box) {
+      // Two cells per row. One per row, at full width, at large text or when a real value has
+      // a word wider than half a row ("Mechanicsburg,", "30,461-31,984"): it would break.
+      final half = (box.maxWidth - 3) / 2 - 22;
+      final one = largeText(context) || ![due, size, place, who].every((v) => wordsFit(context, v.$1, v.$2, half));
+      Widget words((String, TextStyle) v) => one ? WholeWords(v.$1, style: v.$2) : Text(v.$1, style: v.$2);
+      final cells = <(String, Widget, String)>[
+        ('Response due', words(due), 'Response due ${dateLong(n.due)}'),
+        (
+          'Time left',
+          d != null && d >= 0 && d <= 30
+              ? Align(alignment: Alignment.centerLeft, child: PencilCircle(padX: 8, padY: 6, child: Text(daysLeftText(d), style: t.mono(17, color: t.pencil))))
+              : Text(daysLeftText(d), style: t.mono(17, color: d != null && d < kMinDaysToPrep ? t.warn : t.ink)),
+          'Time left ${daysLeftText(d)}'
         ),
-      );
-    }
+        ('Size', words(size), 'Size ${n.scale.isEmpty ? 'not stated' : n.scale}'),
+        ('Place', words(place), n.place.isEmpty ? 'Place not stated' : 'Place ${n.placeShown}'),
+        (
+          'Who can bid',
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            words(who),
+            if (!can) Padding(padding: const EdgeInsets.only(top: 4), child: Text('not one you hold', style: t.body(12, weight: FontWeight.w700, color: t.warn))),
+          ]),
+          'Who can bid: ${n.setAside.isEmpty ? 'anyone' : n.setAside}${can ? '' : ', not a set-aside you hold'}'
+        ),
+        (
+          'Clearance',
+          n.needsClearance
+              ? Text('Required', style: t.mono(16, weight: FontWeight.w600, color: t.warn))
+              // Wrap, not Row: at large text sizes on a small phone the check moves under "None".
+              : Wrap(spacing: 14, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  Text('None', style: t.mono(16, color: t.ink)),
+                  if (n.enriched) const _PencilCheck(),
+                ]),
+          'Clearance: ${n.needsClearance ? 'required' : 'none found'}'
+        ),
+      ];
+      Widget cell(int i) {
+        final (label, value, sem) = cells[i];
+        return Semantics(
+          label: sem,
+          excludeSemantics: true,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 10, 14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text.rich(TextSpan(children: [
+                TextSpan(text: '${i + 1}  ', style: t.mono(12, color: t.accentDark)),
+                TextSpan(text: label.toUpperCase(), style: t.label(size: 11)),
+              ])),
+              const SizedBox(height: 8),
+              value,
+            ]),
+          ),
+        );
+      }
 
+      return Container(
+        decoration: BoxDecoration(color: t.surface, border: Border.all(color: t.formLine)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (one)
+            for (var i = 0; i < cells.length; i++) ...[
+              if (i > 0) Container(height: 1, color: t.formLine),
+              cell(i),
+            ]
+          else
+            for (var r = 0; r < 3; r++) ...[
+              if (r > 0) Container(height: 1, color: t.formLine),
+              IntrinsicHeight(
+                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Expanded(child: cell(r * 2)),
+                  Container(width: 1, color: t.formLine),
+                  Expanded(child: cell(r * 2 + 1)),
+                ]),
+              ),
+            ],
+        ]),
+      );
+    });
     return [
       Semantics(header: true, child: Text('At a glance', style: t.display(22))),
       const SizedBox(height: 12),
-      Container(
-        decoration: BoxDecoration(color: t.surface, border: Border.all(color: t.formLine)),
-        child: Column(children: [
-          for (var r = 0; r < 3; r++) ...[
-            if (r > 0) Container(height: 1, color: t.formLine),
-            IntrinsicHeight(
-              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Expanded(child: cell(r * 2)),
-                Container(width: 1, color: t.formLine),
-                Expanded(child: cell(r * 2 + 1)),
-              ]),
-            ),
-          ],
-        ]),
-      ),
+      grid,
     ];
   }
 
@@ -325,21 +343,50 @@ class _NoticeScreenState extends State<NoticeScreen> {
     final d = n.daysLeft(today);
     final sv = n.siteVisit;
     final can = canBid(n.setAside, s.profile.certs);
-    Widget tile(IconData icon, String label, String value, Color color) => Expanded(
-          child: SkinCard(
-            color: color,
-            padding: const EdgeInsets.all(14),
-            semanticLabel: '$label: $value',
-            child: ExcludeSemantics(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Icon(icon, color: t.onColor(color)),
-                const SizedBox(height: 10),
-                Text(label, style: t.body(14, weight: FontWeight.w500, color: t.onColor(color))),
-                Text(value, style: t.display(19, color: t.onColor(color)), maxLines: 2, overflow: TextOverflow.ellipsis),
-              ]),
+    final values = [
+      n.scale.isEmpty ? 'Not stated' : scaleShort(n.scale),
+      n.city.isEmpty ? 'Not stated' : n.city + (n.placeNote == 'office' ? ' (office)' : ''),
+      whoCanBid(n.setAside).replaceFirst(' small business', '') + (can ? '' : ' (not you)'),
+      n.needsClearance ? 'Required' : 'None needed',
+    ];
+    final valueStyle = t.display(19);
+    // Two tiles per row. One per row, at full width, at large text or when a real value has
+    // a word wider than half a row ("Mechanicsburg (office)"): it would break in the middle.
+    Widget tiles(bool large) {
+      Widget tile(IconData icon, String label, String value, Color color) => _maybeExpanded(
+            !large,
+            SkinCard(
+              color: color,
+              padding: const EdgeInsets.all(14),
+              semanticLabel: '$label: $value',
+              child: ExcludeSemantics(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(icon, color: t.onColor(color)),
+                  const SizedBox(height: 10),
+                  Text(label, style: t.body(14, weight: FontWeight.w500, color: t.onColor(color))),
+                  large
+                      ? WholeWords(value, style: t.display(19, color: t.onColor(color)), maxLines: 2, overflow: TextOverflow.ellipsis)
+                      : Text(value, style: t.display(19, color: t.onColor(color)), maxLines: 2, overflow: TextOverflow.ellipsis),
+                ]),
+              ),
             ),
-          ),
-        );
+          );
+      Widget pair(Widget a, Widget b) => large
+          ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [a, const SizedBox(height: 14), b])
+          : IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [a, const SizedBox(width: 14), b]));
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        pair(
+          tile(Icons.grid_view, 'Size', values[0], t.lemon),
+          tile(Icons.place_outlined, 'Place', values[1], t.mint),
+        ),
+        const SizedBox(height: 14),
+        pair(
+          tile(Icons.star_border, 'Who can bid', values[2], t.pink),
+          tile(n.needsClearance ? Icons.lock_outline : Icons.check, 'Clearance', values[3], t.violet),
+        ),
+      ]);
+    }
+
     return [
       SkinCard(
         semanticLabel: d != null && d < 0
@@ -382,17 +429,11 @@ class _NoticeScreenState extends State<NoticeScreen> {
         ),
       ),
       const SizedBox(height: 18),
-      IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        tile(Icons.grid_view, 'Size', n.scale.isEmpty ? 'Not stated' : scaleShort(n.scale), t.lemon),
-        const SizedBox(width: 14),
-        tile(Icons.place_outlined, 'Place', n.city.isEmpty ? 'Not stated' : n.city + (n.placeNote == 'office' ? ' (office)' : ''), t.mint),
-      ])),
-      const SizedBox(height: 14),
-      IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        tile(Icons.star_border, 'Who can bid', whoCanBid(n.setAside).replaceFirst(' small business', '') + (can ? '' : ' (not you)'), t.pink),
-        const SizedBox(width: 14),
-        tile(n.needsClearance ? Icons.lock_outline : Icons.check, 'Clearance', n.needsClearance ? 'Required' : 'None needed', t.violet),
-      ])),
+      LayoutBuilder(builder: (context, box) {
+        // A tile's text is its half of the row less its padding and border.
+        final half = (box.maxWidth - 14) / 2 - 28 - 2 * t.borderWidth;
+        return tiles(largeText(context) || !values.every((v) => wordsFit(context, v, valueStyle, half)));
+      }),
     ];
   }
 
@@ -584,16 +625,16 @@ class _NoticeScreenState extends State<NoticeScreen> {
             MergeSemantics(
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 10),
-                // Large text: the name above its value, so the value gets the full width.
-                child: largeText(context)
-                    ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(r.$1, style: t.body(13, weight: FontWeight.w600, color: t.muted)),
-                        Text(r.$2, style: t.body(14)),
-                      ])
-                    : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        SizedBox(width: 130, child: Text(r.$1, style: t.body(13, weight: FontWeight.w600, color: t.muted))),
-                        Expanded(child: Text(r.$2, style: t.body(14))),
-                      ]),
+                // The name above its value (which then gets the full width) at large text, or
+                // when a word of the value is wider than its column: an agency in capitals,
+                // "TELECOMMUNICATIONS", broke in the middle on a small phone.
+                child: LayoutBuilder(builder: (context, box) {
+                  final name = Text(r.$1, style: t.body(13, weight: FontWeight.w600, color: t.muted));
+                  final value = Text(r.$2, style: t.body(14));
+                  return largeText(context) || !wordsFit(context, r.$2, t.body(14), box.maxWidth - 130)
+                      ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [name, value])
+                      : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [SizedBox(width: 130, child: name), Expanded(child: value)]);
+                }),
               ),
             ),
           ],
@@ -743,3 +784,5 @@ class _CheckPainter extends CustomPainter {
   @override
   bool shouldRepaint(_CheckPainter old) => old.color != color;
 }
+
+Widget _maybeExpanded(bool expand, Widget child) => expand ? Expanded(child: child) : child;

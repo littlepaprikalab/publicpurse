@@ -398,7 +398,7 @@ class Segmented<T> extends StatelessWidget {
     return LayoutBuilder(builder: (context, box) {
       final t = context.t;
       final cellWidth = box.maxWidth / options.length - (compact ? 12 : 32) - (t.isFun ? 10 : 2);
-      final fits = options.every((o) => longestWordWidth(context, o.$2, _style(t, true)) <= cellWidth);
+      final fits = options.every((o) => wordsFit(context, o.$2, _style(t, true), cellWidth));
       return _control(context, fill: true, vertical: !fits);
     });
   }
@@ -457,24 +457,113 @@ class Segmented<T> extends StatelessWidget {
 /// True when the reader's text size is above 115%. Rows laid out for one line (a big number
 /// beside its caption, a title beside a button) stack instead, so nothing runs off the screen.
 /// At the default size this is false, so those layouts are unchanged.
-bool largeText(BuildContext context) => MediaQuery.textScalerOf(context).scale(100) > 115;
+///
+/// Judged on body text (14), not on a big size: Android (14 and up) grows large type much
+/// less than small type, so at its 200% setting a 14 pt label nearly doubles while 100 pt
+/// text doesn't grow at all. The rows that need to stack are full of body-sized text.
+bool largeText(BuildContext context) => MediaQuery.textScalerOf(context).scale(14) > 14 * 1.15;
 
 /// True with large text or on a narrow phone (under 360 px wide): rows that only just fit on
 /// a normal phone (a title beside a sticker and a button, two buttons side by side) stack.
 bool tightRow(BuildContext context) => largeText(context) || MediaQuery.sizeOf(context).width < 360;
 
+/// Where a line may break: at spaces, and after a hyphen between letters ("Women-|owned").
+/// Not after a hyphen before a digit ("30,461-31,984" stays one piece, as it does on screen).
+final _space = RegExp(r'\s+|(?<=[A-Za-z]-)(?=[A-Za-z])');
+
+/// [style] as a Text here draws it: merged into the inherited default style (Material's
+/// adds letter spacing) and bold when the reader turned on bold text. Measure with this,
+/// or a word that "fits" by a pixel breaks anyway.
+TextStyle styleAsDrawn(BuildContext context, TextStyle style) {
+  var s = style.inherit ? DefaultTextStyle.of(context).style.merge(style) : style;
+  if (MediaQuery.boldTextOf(context)) s = s.merge(const TextStyle(fontWeight: FontWeight.bold));
+  return s;
+}
+
 /// How wide the longest word of [text] is in [style] at the reader's text size: a word wider
 /// than its space breaks in the middle ("Custod-ial"), so layouts use this to stack in time.
-double longestWordWidth(BuildContext context, String text, TextStyle style) {
+/// A hyphenated word counts as its parts ("Women-" and "owned"), since a line breaks there.
+/// [asText]: the style is resolved as a Text widget would (see [styleAsDrawn]); a painter
+/// that draws [style] as given passes false.
+double longestWordWidth(BuildContext context, String text, TextStyle style, {bool asText = true}) {
   final scaler = MediaQuery.textScalerOf(context);
+  final drawn = asText ? styleAsDrawn(context, style) : style;
   var widest = 0.0;
-  for (final word in text.split(RegExp(r'\s+'))) {
+  for (final word in text.split(_space)) {
     if (word.isEmpty) continue;
-    final tp = TextPainter(text: TextSpan(text: word, style: style), textDirection: TextDirection.ltr, textScaler: scaler)..layout();
+    final tp = TextPainter(text: TextSpan(text: word, style: drawn), textDirection: TextDirection.ltr, textScaler: scaler)..layout();
     if (tp.width > widest) widest = tp.width;
     tp.dispose();
   }
   return widest;
+}
+
+/// How wide [text] is on one line, as a Text draws it at the reader's text size.
+double textWidth(BuildContext context, String text, TextStyle style) {
+  final tp = TextPainter(text: TextSpan(text: text, style: styleAsDrawn(context, style)), textDirection: TextDirection.ltr, textScaler: MediaQuery.textScalerOf(context))
+    ..layout();
+  final w = tp.width;
+  tp.dispose();
+  return w;
+}
+
+/// Whether every word of [text] fits on a line [maxWidth] wide at the reader's text size.
+/// Short words pass without measuring (no letter is wider than 1.2 em), so this is cheap
+/// for the usual case; a long word is measured.
+bool wordsFit(BuildContext context, String text, TextStyle style, double maxWidth, {bool asText = true}) {
+  if (!maxWidth.isFinite) return true;
+  final drawn = asText ? styleAsDrawn(context, style) : style;
+  final scaler = MediaQuery.textScalerOf(context);
+  final em = scaler.scale(drawn.fontSize ?? 14) * 1.2 + (drawn.letterSpacing ?? 0);
+  for (final word in text.split(_space)) {
+    if (word.length * em <= maxWidth) continue; // can't be too wide: no need to measure
+    final tp = TextPainter(text: TextSpan(text: word, style: drawn), textDirection: TextDirection.ltr, textScaler: scaler)..layout();
+    final w = tp.width;
+    tp.dispose();
+    // Half a pixel to spare: a word exactly as wide as its line can still wrap.
+    if (w > maxWidth - 0.5) return false;
+  }
+  return true;
+}
+
+/// The text scaler that keeps every word of [text] whole on a line [maxWidth] wide. Null
+/// (the reader's own) when the longest word fits, as it does almost always. When it
+/// doesn't ("Telecommunications" in a title at large text on a small phone), a scaler just
+/// small enough for that word: big type can go down to body size at the reader's setting,
+/// body-sized text by at most 15%. Past that the word breaks, as it would anyway.
+TextScaler? wholeWordScaler(BuildContext context, String text, TextStyle style, double maxWidth, {bool asText = true}) {
+  if (!maxWidth.isFinite || maxWidth <= 0 || wordsFit(context, text, style, maxWidth, asText: asText)) return null;
+  final drawn = asText ? styleAsDrawn(context, style) : style;
+  final scaler = MediaQuery.textScalerOf(context);
+  final size = drawn.fontSize ?? 14;
+  final shown = scaler.scale(size);
+  final word = longestWordWidth(context, text, drawn, asText: false);
+  final floor = math.min(scaler.scale(16), shown * 0.85);
+  return TextScaler.linear(math.max(floor, shown * maxWidth / word * 0.98) / size);
+}
+
+/// A Text whose words stay whole (see [wholeWordScaler]): for titles and values that can
+/// hold a long word from a real notice. It measures its line with a LayoutBuilder, so it
+/// can't sit under IntrinsicHeight or IntrinsicWidth.
+class WholeWords extends StatelessWidget {
+  const WholeWords(this.text, {super.key, required this.style, this.maxLines, this.overflow, this.textAlign});
+  final String text;
+  final TextStyle style;
+  final int? maxLines;
+  final TextOverflow? overflow;
+  final TextAlign? textAlign;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, box) => Text(
+          text,
+          style: style,
+          maxLines: maxLines,
+          overflow: overflow,
+          textAlign: textAlign,
+          textScaler: wholeWordScaler(context, text, style, box.maxWidth),
+        ),
+      );
 }
 
 /// A 44px square (Pro) or round (Fun) icon button: back, alerts, edit.
@@ -565,16 +654,17 @@ class ScreenHeader extends StatelessWidget {
       decoration: null,
       child: LayoutBuilder(builder: (context, box) {
         // When the title's longest word can't fit beside the back button, the button goes above it.
-        final backAbove = canPop && longestWordWidth(context, title, titleStyle) > box.maxWidth - 58;
+        final backAbove = canPop && !wordsFit(context, title, titleStyle, box.maxWidth - 58);
         final titleColumn = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
             if (kicker != null && t.isPro)
               Text(kicker!.toUpperCase(), style: t.mono(11, color: t.muted).copyWith(letterSpacing: 1.2), maxLines: 1, overflow: TextOverflow.ellipsis),
+            // Whole words: beside a count or sticker, a long word ("Engineering") would break.
             Semantics(
               header: true,
-              child: Text(title, style: titleStyle, maxLines: 2, overflow: TextOverflow.ellipsis),
+              child: WholeWords(title, style: titleStyle, maxLines: 2, overflow: TextOverflow.ellipsis),
             ),
           ],
         );

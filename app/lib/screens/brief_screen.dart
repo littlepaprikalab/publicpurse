@@ -277,7 +277,7 @@ class _BriefScreenState extends State<BriefScreen> {
               const SizedBox(height: 12),
               _memoLine('TO', Text(to, style: t.body(16))),
               _memoLine('FROM', Wrap(spacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [Text('Ember, bid analyst (AI)', style: t.body(16)), const HandNote('Em', size: 26, angle: -4, semanticsPrefix: 'initialed ')])),
-              _memoLine('RE', Text(b.headline.isEmpty ? n.summary : b.headline, style: t.body(16))),
+              _memoLine('RE', WholeWords(b.headline.isEmpty ? n.summary : b.headline, style: t.body(16))),
               const SizedBox(height: 8),
               Container(height: 1, color: t.line),
               const SizedBox(height: 14),
@@ -338,13 +338,18 @@ class _BriefScreenState extends State<BriefScreen> {
   /// "TO  Maria, owner": one stop, the field and its value.
   Widget _memoLine(String k, Widget v) {
     final t = context.t;
+    final key = Text(k, style: t.mono(13, color: t.muted));
     return MergeSemantics(
       child: Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(width: 64, child: Padding(padding: const EdgeInsets.only(top: 3), child: Text(k, style: t.mono(13, color: t.muted)))),
-          Expanded(child: v),
-        ]),
+        // Large text: the key above its line, which gets the full width (beside a 64 px key,
+        // a long word in the title broke in the middle).
+        child: largeText(context)
+            ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [key, v])
+            : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                SizedBox(width: 64, child: Padding(padding: const EdgeInsets.only(top: 3), child: key)),
+                Expanded(child: v),
+              ]),
       ),
     );
   }
@@ -493,7 +498,7 @@ class _BriefScreenState extends State<BriefScreen> {
                 Column(children: [
                   _Stamp(verdict: b.verdict, date: b.createdAt ?? s.today, animate: _fresh, funColor: verdictColor),
                   const SizedBox(height: 16),
-                  Text(b.why.isEmpty ? b.headline : b.why, textAlign: TextAlign.center, style: t.display(22, height: 1.15)),
+                  WholeWords(b.why.isEmpty ? b.headline : b.why, textAlign: TextAlign.center, style: t.display(22, height: 1.15)),
                   const SizedBox(height: 10),
                   Text(sub, textAlign: TextAlign.center, style: t.body(15, weight: FontWeight.w500)),
                   if (b.saved || b.fromFields) ...[const SizedBox(height: 10), Sticker(b.saved ? 'Saved answer' : 'From saved fields', color: t.surface, angle: 2, size: 11)],

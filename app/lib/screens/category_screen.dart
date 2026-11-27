@@ -407,11 +407,17 @@ class _CategoryScreenState extends State<CategoryScreen> {
       if (!_valueMode) ...[
         SkinCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-              Expanded(child: Text('${widget.category} across the US', style: t.display(t.isPro ? 21 : 22))),
-              const SizedBox(width: 10),
+            // Large text: the count under the heading, which gets the full width (beside the
+            // count, "Engineering and architecture" broke in the middle).
+            if (largeText(context)) ...[
+              WholeWords('${widget.category} across the US', style: t.display(t.isPro ? 21 : 22)),
               Text('${commas(info.national ?? placed)} open', style: t.mono(13, color: t.muted)),
-            ]),
+            ] else
+              Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                Expanded(child: Text('${widget.category} across the US', style: t.display(t.isPro ? 21 : 22))),
+                const SizedBox(width: 10),
+                Text('${commas(info.national ?? placed)} open', style: t.mono(13, color: t.muted)),
+              ]),
             const SizedBox(height: 14),
             TileMap(counts: info.states, home: home, title: widget.category),
             const SizedBox(height: 8),

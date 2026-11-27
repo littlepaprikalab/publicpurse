@@ -329,7 +329,7 @@ void main() {
       sem.dispose();
     });
 
-    // A notice the pipeline cut at its limit, with hurdles and jargon, on a small phone at 200% text.
+    // A notice the pipeline cut at its limit, with hurdles and jargon, on a small phone set to 200% text (drawn at the app's 130%).
     final cutNotice = Notice.fromJson({
       'id': 'cut', 'title': 'Custodial', 'category': 'Custodial', 'state': 'WV',
       'barriers': ['Service Contract Act'],
@@ -345,7 +345,7 @@ void main() {
     });
 
     for (final skin in Skin.values) {
-      testWidgets('${skin.name}: a cut notice says so, and 200% text on a 320 px phone doesn\'t overflow', (tester) async {
+      testWidgets('${skin.name}: a cut notice says so, and a 320 px phone at 200% text doesn\'t overflow', (tester) async {
         tester.view.physicalSize = const Size(960, 9000);
         tester.platformDispatcher.textScaleFactorTestValue = 2;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);

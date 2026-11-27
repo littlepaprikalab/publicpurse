@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../models/notice.dart';
 import '../state/app_scope.dart';
 import '../state/app_state.dart';
@@ -241,7 +243,10 @@ class _BrowseAllScreenState extends State<BrowseAllScreen> {
       Wrap(spacing: 16, runSpacing: 16, children: [
         for (final (i, g) in rest.indexed)
           LayoutBuilder(builder: (context, c) {
-            final w = (MediaQuery.sizeOf(context).width.clamp(0, 480) - 40 - 16) / 2;
+            // Two per row; one at large text, where a real group name ("Professional
+            // services") broke in the middle of a half-width card.
+            final full = MediaQuery.sizeOf(context).width.clamp(0.0, 480.0) - 40;
+            final w = math.max(0.0, largeText(context) ? full : (full - 16) / 2);
             final color = colors[(i + 1) % colors.length];
             return SizedBox(
               width: w,
@@ -253,7 +258,7 @@ class _BrowseAllScreenState extends State<BrowseAllScreen> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(commas(_total(groups[g]!, count)), style: t.display(30, color: t.onColor(color))),
                     const SizedBox(height: 4),
-                    Text(g, style: t.display(16, weight: FontWeight.w700, color: t.onColor(color)), maxLines: 2),
+                    WholeWords(g, style: t.display(16, weight: FontWeight.w700, color: t.onColor(color)), maxLines: 2),
                   ]),
                 ),
               ),

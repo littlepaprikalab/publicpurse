@@ -98,13 +98,25 @@ Every chart needs a `Semantics` label that states the numbers ("Deadlines by wee
   passage was just read). Length alone is not a problem: a long sentence of a notice is still one passage.
   screens_smoke_test checks structure on every screen (no heading wraps a button; a heading is a title, not
   a block of parts); "Screen reader" in flows_test checks each screen's headings and stops.
-- Large text: nothing may overflow, and no word may break in the middle ("Newcome-r"), at 200% text on a
-  320 px phone (large_text_test opens every screen that way, with the app's real fonts; the test font's
-  square glyphs are about twice as wide as real type). Long emails and links may break. A title beside a count or link: `OverflowBar` (one line when it fits, stacked when it doesn't).
+- Large text: nothing may overflow, and no word may break in the middle ("Newcome-r"), with the phone at
+  200% text on a 320 px phone, which the app draws at its 130% cap (see Sizes). large_text_test opens
+  every screen that way, with the app's real fonts (the test font's square glyphs are about twice as
+  wide as real type). It does so twice: one factor for every size
+  (iPhone, web), and Android's curve (14 and up), which nearly doubles body text but barely grows big
+  type (`test/android_scaler.dart`). So `largeText(context)` asks how body text (14) grows, never a big
+  size. Real data is harder than the demo set ("Mechanicsburg, PA", "30,461-31,984 sq ft", agencies in
+  capitals, "Telecommunications" in a title, counts in the thousands): real_data_layout_test opens the
+  screens with the notices whose words are longest, at normal and large text, on 320 and 390 px. Long emails and links may break.
+  A title beside a count or link: `OverflowBar` (one line when it fits, stacked when it doesn't).
   A big number beside a wrapping caption, or buttons side by side: `largeText(context)` (above 115%) picks a
   stacked layout, so the default size is untouched; rows that only just fit on a normal phone use
   `tightRow(context)` (also under 360 px wide). Where a word must fit beside something (a title beside the
-  back button, a caption beside a number, a segmented label), measure it with `longestWordWidth`. On a
+  back button, a caption beside a number, a segmented label, a value in a two-column grid), check it with
+  `wordsFit` (cheap: short words pass unmeasured) and stack when it doesn't: the glance grids and "Also in
+  the file" go one per row only for the notice that needs it. A title or value that can hold a long real
+  word is `WholeWords`: when a word is wider than the line, the text draws just small enough for it (big
+  type down to body size, body text by at most 15%); Ember's marked text does the same. A count is one
+  word: in a narrow cell it shrinks to fit (`FittedBox`). On a
   narrow phone a header and its neighbor (count, sticker, buttons, "Mark read") use `OverflowBar`, so they
   stack only when they don't fit. A chart with fixed geometry caps its own words at 130% and leaves out an
   axis word that would overlap the one before it (its label, legend and lists carry the facts). Fixed-height boxes grow by what larger text adds (week

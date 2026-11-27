@@ -263,7 +263,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(10, 10, 8, 12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(commas(n), style: t.display(30)),
+              // A count is one word: in a third of the row it shrinks to fit ("10,257" across
+              // all states) rather than break across lines.
+              FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(commas(n), style: t.display(30))),
               const SizedBox(height: 2),
               Text(label, style: t.body(12, color: t.muted, height: 1.3)),
             ]),

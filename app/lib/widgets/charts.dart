@@ -38,7 +38,7 @@ class SweetSpotChart extends StatelessWidget {
     final shown = <(int, String)>[];
     var lastRight = double.negativeInfinity;
     for (final (d, l) in _xTicks) {
-      final tp = TextPainter(text: TextSpan(text: l, style: t.body(12)), textDirection: TextDirection.ltr, textScaler: scaler)..layout();
+      final tp = TextPainter(text: TextSpan(text: l, style: styleAsDrawn(context, t.body(12))), textDirection: TextDirection.ltr, textScaler: scaler)..layout();
       final left = x(d) - (d == 0 ? 0 : 16);
       if (left >= lastRight + 6) {
         shown.add((d, l));
@@ -276,6 +276,11 @@ class WeekBarsChart extends StatelessWidget {
   final double height;
   final bool markNext;
 
+  /// The count over a bar. Three digits ("123") can be wider than a narrow bar at large
+  /// text, so the number shrinks to fit rather than break across lines.
+  static Widget _count(int n, SkinTokens t) =>
+      FittedBox(fit: BoxFit.scaleDown, child: Text('$n', style: t.isPro ? t.body(15, weight: FontWeight.w700) : t.display(18)));
+
   String _label(WeekBin b) {
     if (b.from == 0) return 'This\nweek';
     if (b.from == 7) return 'Next\nweek';
@@ -306,7 +311,7 @@ class WeekBarsChart extends StatelessWidget {
         // text they can take more, so measure them at this width and make room (none by default).
         var labelH = 0.0;
         for (final b in bins) {
-          final tp = TextPainter(text: TextSpan(text: _label(b), style: labelStyle), textDirection: TextDirection.ltr, textScaler: scaler)
+          final tp = TextPainter(text: TextSpan(text: _label(b), style: styleAsDrawn(context, labelStyle)), textDirection: TextDirection.ltr, textScaler: scaler)
             ..layout(maxWidth: box.maxWidth / bins.length);
           labelH = math.max(labelH, tp.height);
           tp.dispose();
@@ -359,10 +364,10 @@ class WeekBarsChart extends StatelessWidget {
                                       PencilCircle(
                                         padX: 8,
                                         padY: 8,
-                                        child: Text('${b.count}', style: t.isPro ? t.body(15, weight: FontWeight.w700) : t.display(18)),
+                                        child: _count(b.count, t),
                                       )
                                     else
-                                      Text('${b.count}', style: t.isPro ? t.body(15, weight: FontWeight.w700) : t.display(18)),
+                                      _count(b.count, t),
                                     const SizedBox(height: 8),
                                     Container(
                                       height: math.max(4, (height - 140) * b.count / max),

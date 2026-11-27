@@ -295,22 +295,33 @@ class _SavedScreenState extends State<SavedScreen> {
             onLongPress: () => s.unsave(item.id),
             child: Padding(
               padding: const EdgeInsets.all(14),
-              child: Row(children: [
-                SizedBox(width: 74, child: Center(child: _days(d))),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(item.summary, style: t.isPro ? t.body(17, weight: FontWeight.w500, height: 1.25) : t.display(17, weight: FontWeight.w700), maxLines: 3, overflow: TextOverflow.ellipsis),
-                    const SizedBox(height: 6),
-                    Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                      for (final (label, tone) in tags) Tag(label, tone: tone, mono: t.isPro),
-                      Text(place, style: t.body(14, color: t.muted)),
-                    ]),
+              child: LayoutBuilder(builder: (context, box) {
+                final titleStyle = t.isPro ? t.body(17, weight: FontWeight.w500, height: 1.25) : t.display(17, weight: FontWeight.w700);
+                final text = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  WholeWords(item.summary, style: titleStyle, maxLines: 3, overflow: TextOverflow.ellipsis),
+                  const SizedBox(height: 6),
+                  Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                    for (final (label, tone) in tags) Tag(label, tone: tone, mono: t.isPro),
+                    Text(place, style: t.body(14, color: t.muted)),
                   ]),
-                ),
-                if (!listed)
-                  IconButton(tooltip: 'Remove', onPressed: () => s.unsave(item.id), icon: Icon(Icons.close, color: t.muted)),
-              ]),
+                ]);
+                final remove = IconButton(tooltip: 'Remove', onPressed: () => s.unsave(item.id), icon: Icon(Icons.close, color: t.muted));
+                // The days on top, the title across the card, at large text or when a word of
+                // the title is wider than the room beside the days ("Telecommunications").
+                if (largeText(context) || !wordsFit(context, item.summary, titleStyle, box.maxWidth - 86 - (listed ? 0 : 48))) {
+                  return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [_days(d), const Spacer(), if (!listed) remove]),
+                    const SizedBox(height: 8),
+                    text,
+                  ]);
+                }
+                return Row(children: [
+                  SizedBox(width: 74, child: Center(child: _days(d))),
+                  const SizedBox(width: 12),
+                  Expanded(child: text),
+                  if (!listed) remove,
+                ]);
+              }),
             ),
           ),
         ),
