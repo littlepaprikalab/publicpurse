@@ -393,9 +393,9 @@ void main() {
 
     const headers = {
       Skin.pro: ['Nightly cleaning of a 42,000 sq ft federal office', 'At a glance', "What Ember marked\nin the notice's own words",
-        'Past awards like this', 'MOST RECENT', 'Also in the file'],
+        'Past awards like this', 'MOST RECENT', 'Also in the file', 'Attachments\nfrom SAM.gov, newest first'],
       Skin.fun: ['Nightly cleaning of a 42,000 sq ft federal office', "Receipts from Ember\nin the notice's own words",
-        'Who won before', 'Most recent', 'More details'],
+        'Who won before', 'Most recent', 'More details', 'Files on SAM.gov'],
     };
 
     for (final skin in Skin.values) {

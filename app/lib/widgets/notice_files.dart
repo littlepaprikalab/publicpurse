@@ -68,13 +68,18 @@ class _NoticeFilesState extends State<NoticeFiles> {
     final t = context.t;
     final s = AppScope.of(context);
     final n = widget.notice;
+    // As the Notice screen's other titles: the note sits beside the title, or under it
+    // when they don't fit (narrow phone, large text), and both read as one heading.
     final header = t.isPro
-        ? Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-            Semantics(header: true, child: Text('Attachments', style: t.display(20))),
-            const SizedBox(width: 12),
-            Expanded(child: Text('from SAM.gov, newest first', style: t.body(14, color: t.muted), textAlign: TextAlign.right)),
-          ])
-        : Semantics(header: true, child: Text('Files on SAM.gov', style: t.display(22)));
+        ? Semantics(
+            container: true,
+            header: true,
+            child: Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.end, spacing: 12, children: [
+              Text('Attachments', style: t.display(20)),
+              Padding(padding: const EdgeInsets.only(bottom: 2), child: Text('from SAM.gov, newest first', style: t.body(14, color: t.muted))),
+            ]),
+          )
+        : Semantics(container: true, header: true, child: Text('Files on SAM.gov', style: t.display(22)));
 
     Widget body;
     final known = s.attachmentsKnown(n.id);

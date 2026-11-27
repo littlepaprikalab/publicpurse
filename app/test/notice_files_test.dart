@@ -22,6 +22,9 @@ import 'package:public_purse/ui.dart';
 import 'package:public_purse/widgets/format.dart';
 import 'package:public_purse/widgets/notice_files.dart';
 
+import 'android_scaler.dart';
+import 'app_fonts.dart';
+
 const notice = Notice(
   id: 's-1',
   noticeId: 'abc123',
@@ -435,6 +438,33 @@ void main() {
       expect(find.textContaining('Ember reads it when'), findsNothing);
       expect(find.textContaining('Tap a file'), findsNothing, reason: 'no public links for these');
     });
+
+    // As main's large-text tests: real fonts, a 320 px phone, 200% text and Android's scaling.
+    for (final skin in Skin.values) {
+      for (final (name, scaler) in [('200%', const TextScaler.linear(2)), ('Android', const AndroidLikeScaler())]) {
+        testWidgets('${skin.name}: file rows, the not-found line and Try again fit a 320 px phone at $name text', (tester) async {
+          await tester.runAsync(loadAppFonts);
+          tester.view.physicalSize = const Size(960, 30000);
+          tester.view.devicePixelRatio = 3;
+          addTearDown(tester.view.reset);
+          for (final (sam, shows) in [
+            (Sam(), 'Amendment_02.pdf'),
+            (Sam(failList: 1, listStatus: 400), "doesn't know this notice"),
+            (Sam(failList: 1), 'Try again'),
+          ]) {
+            final s = state(sam);
+            await tester.pumpWidget(MediaQuery(
+              key: ObjectKey(sam), // a fresh screen for each case
+              data: MediaQueryData(size: const Size(320, 10000), textScaler: scaler),
+              child: AppScope(state: s, child: MaterialApp(theme: buildTheme(skin), home: const NoticeScreen(notice: notice))),
+            ));
+            await settle(tester);
+            expect(tester.takeException(), isNull, reason: shows);
+            expect(find.textContaining(shows), findsOneWidget);
+          }
+        });
+      }
+    }
 
     testWidgets('no public files', (tester) async {
       await open(tester, Sam(files: const []));
