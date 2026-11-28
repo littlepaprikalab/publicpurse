@@ -100,6 +100,18 @@ What the real file taught us (Nov 25 CSV, 73,086 rows):
 - Ember's city fills a blank SAM city, or names the place for a notice SAM leaves blank, only with a
   verified quote and a U.S. state (`place_source: "ember"`). Ember is never told an office's city is the
   place of work: the prompt sends `place: null` and `contracting_office_city`.
+- Ember's state is checked against its own city quote (`check_quoted_place`). When the quote writes the city
+  with a state ("JANITORIAL SERVICES, NEGAUNEE, MI", "BREMERTON, WA 98314") and Ember said another (Negaunee,
+  NY: no such place, so never on the map): with no place from SAM.gov the quote's state wins; when SAM.gov gave
+  the state, its state stays and Ember's city goes with its quote (a contractor's facility or ship-to address in
+  another state isn't the place of work). The city must appear as a whole word; a two-letter code counts only in
+  capitals after a comma or before a ZIP, and a code or name must end the phrase ("Hines VA Medical Center" is
+  Veterans Affairs; "Arlington, Washington Boulevard" is a street). Quotes that name two states, or one that
+  agrees with Ember, change nothing. Ember's state written out in full becomes its code (it was cut to two
+  letters: "Maryland" became MA); the enrich cache keeps cleaned fields, so this reaches new reads only.
+  Nov 25 snapshot: 5 of 444 Ember places corrected (26 ms for all 10,257 notices).
+- Past awards are looked up for each (trade, state) the notices have, zero results included. A state with no
+  entry was never looked up (a territory, a short code), and the app says so rather than "0 awards".
 - Counts are as of the data date. The app takes out notices that have closed since (`Snapshot.recountAsOf`,
   redone when the day changes, also with the app left open), so counts, state tiles and lists agree on a
   later day. The week change stays the data date's against 7 days before it.
@@ -160,8 +172,8 @@ and warns when it's more than 2 days old.
 | Near you | distance from the profile city to the notice city, using an offline Census gazetteer lookup (city, state → lat/long) for every U.S. place (`assets/places.json`, about 32,150 entries, 1.1 MB, parsed off the UI thread alongside the data). Strict: a city counts only with its state, picked from the suggestions or typed with it ("Dayton, OH", "Dayton Ohio"); a name alone is never filled in, even in the data's state or when only one state has it, and the app asks for the state ("Springfield" is in 22 states; "Kalamazoo" needs its state: pick "Kalamazoo, MI"). Any common way of writing the state works ("Dayton, OH", "Dayton, Ohio", "Dayton Ohio", "Washington, D.C.", "…, USA"); accents and apostrophes fold ("Canon City" = "Cañon City", "OFallon" = "O'Fallon"); a Census name with another in parentheses keeps both ("Paso Robles"), and Boise and Barrow are aliases; Puerto Rico counts as a state. Set up's Finish waits for the city and stays put with the note (scrolled into view, focused, read out) whenever a typed city isn't on the map: a known name without its state, or a name the list doesn't have (pick the nearest listed town, or leave the city blank). A city with no position would fail every radius check, so it never saves. A saved city with its state but no position is placed once the table loads. Prompts to Ember carry the location only when it's on the map, plus the distance to the notice computed by code. Consolidated city-counties keep the city's name (Nashville, Louisville, Indianapolis, Honolulu, Lexington, Athens, Augusta) |
 | Explore: your area | the line under the lead count is the business's city and radius (the profile, same as Set up); changing it saves and good fits recount from it |
 | Search: where | only the where bar: a city with its state (picked from the national city table) and 25 / 50 / 100 mi or any distance. The search box reads the work only (what, clearance, newcomer, deadline): no city, state or "near me" is read from the words, by keywords or by Ember (its prompt says to ignore places, and code drops any it names). The bar starts at the business's city, any distance, closest first by 25 / 50 / 100 / 200 mi bands. Within a radius: place of work only (an office's city doesn't count), sorted by best fit, with counts and one-tap links for those farther out and those that don't say where. Near you's "Around <city>" uses the same picker |
-| Due when | count by week from today; week 1 is "too soon to prep" |
-| Across US / Where | count by state, 5 bins (under 10, 10–24, 25–49, 50–79, 80+) when the busiest state has 80+; smaller data gets proportional bins so differences still show, and the legend prints the real ranges |
+| Due when | count by week from today; week 1 is "too soon to prep". Each bar's notices are the list its tap opens, soonest first |
+| Across US / Where | count by state, 5 bins (under 10, 10–24, 25–49, 50–79, 80+) when the busiest state has 80+; smaller data gets proportional bins so differences still show, and the legend prints the real ranges. Where the data holds a state's notices (every state in an all-states file, the edition's own state in a state edition), its count is computed from those notices (`stateCounts`), so a tile or bar and the list it opens always agree; other states keep the file's count and a tap says it's a count only. A state's list: easiest to win first, then closest |
 | Weekly change | this snapshot vs. the one 7 days earlier, per category |
 | Past awards like this | from the pipeline's `awards` block: count in the notice's state since the start date, middle half and median of a year's worth (state, else nationwide), typical length, 5 most recent with links; never a suggested price |
 | Possible incumbent (Notice, Brief risk) | the notice's `incumbent` (rule above), shown as "similar work running nearby" |

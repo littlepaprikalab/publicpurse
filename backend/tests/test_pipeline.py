@@ -599,3 +599,111 @@ def test_sam_state_without_a_city_takes_only_a_quoted_city():
     n = pipeline.to_app_notice(r, "Custodial", quoted)
     assert (n["city"], n["place_source"]) == ("Fort Hood", "ember")
     assert pipeline.ember_named_place({**quoted, "state": "JP"}) is False, "Ember's place must be in a U.S. state"
+
+
+def test_a_state_comes_from_the_words_right_after_the_city():
+    q = pipeline.quoted_state
+    cases = [
+        ("Negaunee", "JANITORIAL SERVICES, NEGAUNEE, MI", "MI"),
+        ("Bremerton", "1400 FARRAGUT AVE BREMERTON, WA 98314-5001", "WA"),
+        ("Bremerton", "Bremerton WA 98314", "WA"),
+        ("Silver Spring", "located in Silver Spring, MD, is conducting", "MD"),
+        ("Silver Spring", "Silver Spring, MD is conducting", "MD"),
+        ("Bremerton", "Naval Base Kitsap (NBK) Bremerton, Washington", "WA"),
+        ("Fairport", "Fairport Moorings Project in Fairport Ohio.", "OH"),  # the second mention names it
+        ("Charleston", "Charleston, West Virginia", "WV"),
+        # Not a state: Veterans Affairs, an all-caps word, an AFB, lowercase letters, no state at all.
+        ("Hines", "the Hines VA Medical Center in Illinois", ""),
+        ("Fort X", "SERVICES AT FORT X, IN ACCORDANCE WITH", ""),
+        ("Ellsworth", "at Ellsworth, AFB, South Dakota.", ""),
+        ("Tracy", "Tracy, ca", ""),
+        ("Silver Spring", "Silver Spring Washington Adventist Hospital", ""),
+        ("Oklahoma", "Deliver To: DLA DISTRIBUTION DEPOT OKLAHOMA", ""),
+        ("Hines", "repair of machines, MI facility", ""),  # whole words only
+        ("Arlington", "Arlington, Washington Boulevard entrance", ""),  # a street, not the state
+        ("Portland", "Portland, OR and Portland, ME", ""),  # two states: neither
+        ("Bremerton", None, ""),
+    ]
+    assert [q(c, quote) for c, quote, _ in cases] == [want for _, _, want in cases]
+
+
+def test_a_state_name_is_never_cut_to_two_letters():
+    """Cutting "Maryland" to its first letters made it Massachusetts, "Virginia" the Virgin Islands."""
+    row = {"title": "T", "city": "", "state": ""}
+    got = [pipeline.clean_fields({"state": s}, row, ["Custodial"], "Custodial")["state"] for s in ("Maryland", "virginia", "New  York", "tx", "Narnia", None)]
+    assert got == ["MD", "VA", "NY", "TX", "", ""]
+    assert pipeline.clean_fields({"state": "Maryland"}, {**row, "state": "TX"}, ["Custodial"], "Custodial")["state"] == "TX", "SAM's state stays"
+
+
+def test_a_quoted_city_brings_its_state_or_goes():
+    """"JANITORIAL SERVICES, NEGAUNEE, MI" came back as Negaunee, NY (no such place, so never on the map)."""
+    r = {"id": "s-9", "notice_id": "m1", "sol_number": "", "title": "JANITORIAL SERVICES, NEGAUNEE, MI", "agency": "", "type": "",
+         "set_aside": "", "naics": "", "city": "", "state": "", "deadline": None, "posted": None, "link": "", "description": ""}
+    f = {"city": "Negaunee", "state": "NY", "evidence": [{"field": "city", "quote": "JANITORIAL SERVICES, NEGAUNEE, MI"}], "unverified": []}
+    n = pipeline.to_app_notice(r, "Custodial", pipeline.check_quoted_place(f, r))
+    assert (n["city"], n["state"], n["place_source"]) == ("Negaunee", "MI", "ember"), "no place from SAM: the quote's state wins"
+
+    # SAM gave the state; Ember's city is the contractor's, in another state: not the place of work.
+    r2 = {**r, "state": "WA"}
+    f2 = {"city": "Highland Heights", "state": "WA", "unverified": [], "evidence": [
+        {"field": "city", "quote": "contractor's facility in Highland Heights, KY"}, {"field": "scale", "quote": "one machine"}]}
+    n = pipeline.to_app_notice(r2, "Custodial", pipeline.check_quoted_place(f2, r2))
+    assert (n["city"], n["state"], n["place_source"]) == ("", "WA", "sam")
+    assert [e["field"] for e in n["evidence"]] == ["scale"], "the city's quote goes with it"
+
+    portland = {"city": "Portland", "state": "ME", "unverified": [], "evidence": [
+        {"field": "city", "quote": "Portland, OR 97201"}, {"field": "city", "quote": "Portland, ME 04101"}]}
+    agrees = {**f, "state": "MI"}
+    for fields, row in ((agrees, r), (f, {**r, "city": "Marquette"}), (f, {**r, "country": "CAN"}), ({**f, "unverified": ["city"]}, r),
+                        (portland, r), ({**portland, "state": "WA"}, r)):
+        assert pipeline.check_quoted_place(fields, row) is fields, \
+            "agreeing, SAM's own city, abroad, an unchecked quote, or quotes naming two states: unchanged"
+
+
+def test_build_takes_the_state_from_the_city_quote(tmp_path, monkeypatch):
+    monkeypatch.setattr(pipeline, "DATA", tmp_path / "data")
+    desc = "Janitorial services, approximately 42,000 square feet."
+    rows = ROWS[:1] + [
+        ["m1", "S--JANITORIAL SERVICES, NEGAUNEE, MI", "M1", "NOAA", "", "2026-11-18", "Solicitation", "", "2026-12-12",
+         "561720", "", "", "Yes", "", "JANITORIAL SERVICES, NEGAUNEE, MI. " + desc],
+        ["m2", "S--JANITORIAL RENTAL", "M2", "NAVY", "", "2026-11-18", "Solicitation", "", "2026-12-12", "561720", "", "WA", "Yes", "",
+         desc + " Return it to the contractor's facility in Highland Heights, KY."],
+    ]
+
+    class Places(FakeEmber):
+        def json(self, system, user, max_tokens=2000, **kw):
+            reply = super().json(system, user, max_tokens, **kw)
+            if "fill in fields" in system and "NEGAUNEE" in user:
+                reply.update(city="Negaunee", state="NY", evidence=[{"field": "city", "quote": "JANITORIAL SERVICES, NEGAUNEE, MI"}])
+            if "fill in fields" in system and "Highland Heights" in user:
+                reply.update(city="Highland Heights", state="KY", evidence=[{"field": "city", "quote": "facility in Highland Heights, KY"}])
+            return reply
+
+    out = pipeline.cmd_build(_build_args(tmp_path, write_csv(tmp_path / "f.csv", rows), national=True),
+                             ember_factory=lambda ledger: Places(ledger))
+    got = {n["notice_id"]: n for n in out["notices"]}
+    assert (got["m1"]["city"], got["m1"]["state"], got["m1"]["place_source"]) == ("Negaunee", "MI", "ember")
+    assert (got["m2"]["city"], got["m2"]["state"], got["m2"]["place_source"]) == ("", "WA", "sam")
+    custodial = next(c for c in out["categories"] if c["name"] == "Custodial")
+    assert custodial["states"] == {"TX": 1, "MI": 1, "WA": 1}, "each counts in the state it's shown in"
+
+
+def test_a_state_edition_keeps_a_notice_its_quote_puts_there(tmp_path, monkeypatch):
+    """The edition drops a notice Ember places in another state; a wrong state from Ember dropped one
+    whose own words put it in the edition's state."""
+    monkeypatch.setattr(pipeline, "DATA", tmp_path / "data")
+    rows = ROWS + [["t1", "S--JANITORIAL NOAA", "T1", "NOAA", "", "2026-11-20", "Solicitation", "", "2026-12-20", "561720", "", "", "Yes", "",
+                    "Janitorial services in Austin, TX. approximately 42,000 square feet"]]
+
+    class Places(FakeEmber):
+        def json(self, system, user, max_tokens=2000, **kw):
+            reply = super().json(system, user, max_tokens, **kw)
+            if "fill in fields" in system and "Austin, TX" in user:
+                reply.update(city="Austin", state="NY", evidence=[{"field": "city", "quote": "Janitorial services in Austin, TX"}])
+            return reply
+
+    monkeypatch.setattr(pipeline, "home_slice", lambda rows, st: [dict(r, place_from_office=True, office_city="San Antonio", office_state="TX") if r["notice_id"] == "t1" else r for r in rows if r["state"] == "TX" or r["notice_id"] == "t1"])
+    out = pipeline.cmd_build(_build_args(tmp_path, write_csv(tmp_path / "f.csv", rows), state="TX"), ember_factory=lambda ledger: Places(ledger))
+    got = {n["notice_id"]: n for n in out["notices"]}
+    assert (got["t1"]["city"], got["t1"]["state"], got["t1"]["place_source"]) == ("Austin", "TX", "ember")
+    assert "place_note" not in got["t1"], "the notice named its place: not the office's"

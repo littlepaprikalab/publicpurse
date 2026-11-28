@@ -62,8 +62,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
-  void _list(String title, List<Notice> notices, {String? note}) =>
-      Navigator.of(context).push(page(NoticeListScreen(title: title, notices: notices, note: note)));
+  void _list(String title, List<Notice> notices, {String? note}) => openNoticeList(context, title, notices, note: note);
 
   @override
   Widget build(BuildContext context) {
@@ -678,20 +677,30 @@ Future<void> showMatchingRules(BuildContext context) {
 
 /// A titled list of notices (shelves, "Review the 7").
 class NoticeListScreen extends StatelessWidget {
-  const NoticeListScreen({super.key, required this.title, required this.notices, this.note, this.header});
+  const NoticeListScreen({super.key, required this.title, required this.notices, this.note, this.header, this.kicker, this.profile, this.trailing});
   final String title;
   final List<Notice> notices;
   final String? note;
   final Widget? header;
 
+  /// Above the title, before the count: "Custodial" reads "Custodial · 31 notices".
+  final String? kicker;
+
+  /// Miles are measured from this profile's place (default: the business's).
+  final Profile? profile;
+
+  /// Replaces each row's due date on the right (e.g. a stated value).
+  final Widget Function(Notice n)? trailing;
+
   @override
   Widget build(BuildContext context) {
     final t = context.t;
     final s = AppScope.of(context);
+    final count = '${notices.length} ${notices.length == 1 ? 'notice' : 'notices'}';
     return Scaffold(
       backgroundColor: t.bg,
       body: Column(children: [
-        ScreenHeader(title: title, kicker: '${notices.length} notices', trailing: t.isFun ? Sticker('${notices.length}', angle: 3) : null),
+        ScreenHeader(title: title, kicker: kicker == null ? count : '$kicker · $count', trailing: t.isFun ? Sticker('${notices.length}', angle: 3) : null),
         if (t.isPro) Container(height: 1, color: t.line),
         Expanded(
           // Built lazily: a search with no filters can list thousands of notices.
@@ -710,7 +719,7 @@ class NoticeListScreen extends StatelessWidget {
                 );
               }
               final n = notices[i - 1];
-              final row = NoticeRow(notice: n, today: s.today, profile: s.profile, onTap: () => openNotice(context, n));
+              final row = NoticeRow(notice: n, today: s.today, profile: profile ?? s.profile, trailing: trailing?.call(n), onTap: () => openNotice(context, n));
               if (t.isFun) return MaxWidth(child: row);
               // Pro: rows read as one card, with hairlines between.
               final first = i == 1, last = i == notices.length;
