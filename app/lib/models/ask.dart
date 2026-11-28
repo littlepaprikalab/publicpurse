@@ -31,6 +31,7 @@ class AskTurn {
     this.followUps = const [],
     this.officerDraft = '',
     this.droppedQuotes = 0,
+    this.note = '',
     this.costUsd = 0,
     this.at,
     this.saved = false,
@@ -57,6 +58,9 @@ class AskTurn {
 
   /// Quotes Ember gave that weren't in the notice: dropped.
   final int droppedQuotes;
+
+  /// What Ember didn't get, e.g. "Ember wouldn't take all 12 PDFs at once…".
+  final String note;
   final double costUsd;
   final DateTime? at;
 
@@ -78,6 +82,7 @@ class AskTurn {
         followUps: followUps,
         officerDraft: draft,
         droppedQuotes: droppedQuotes,
+        note: note,
         costUsd: costUsd + cost,
         at: at,
         saved: saved,
@@ -94,6 +99,7 @@ class AskTurn {
         'follow_ups': followUps,
         'officer_draft': officerDraft,
         'dropped': droppedQuotes,
+        if (note.isNotEmpty) 'note': note,
         'cost_usd': costUsd,
         'at': at?.toIso8601String(),
         'template': templateDraft,
@@ -114,6 +120,7 @@ class AskTurn {
       followUps: [for (final f in (j['follow_ups'] is List ? j['follow_ups'] as List : const [])) '$f'],
       officerDraft: '${j['officer_draft'] ?? ''}',
       droppedQuotes: j['dropped'] is num ? (j['dropped'] as num).toInt() : 0,
+      note: '${j['note'] ?? ''}',
       costUsd: j['cost_usd'] is num ? (j['cost_usd'] as num).toDouble() : 0,
       at: DateTime.tryParse('${j['at'] ?? ''}'),
       saved: saved,

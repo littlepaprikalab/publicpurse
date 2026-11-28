@@ -49,7 +49,7 @@ count, rank, distance, chart and match.
 | Read a notice: summary, size, value, place, barriers, site visit, newcomer score, with quotes | pipeline | low | ~$0.0006 each |
 | Category one-liner and themes (Ember lists which notices fit each theme; code counts them) | pipeline | low | tiny |
 | Turn a search into filters (keywords without a key) | on search | minimal | under 0.1¢ |
-| Bid brief: BID / MAYBE / PASS, quoted findings, risks, dated moves, with up to 4 attachments from SAM.gov | on "Get bid brief" | low | under 1¢ (a 3.4 MB PDF: 0.6¢) |
+| Bid brief: BID / MAYBE / PASS, quoted findings, risks, dated moves, with the notice's SAM.gov attachments (up to 60 MB, most useful first) | on "Get bid brief" | low | under 1¢ (a 3.4 MB PDF: 0.6¢); at most ~10¢ |
 | Answer a question about one notice, or draft a question for the contracting officer | on Ask | low / minimal | ~0.1¢ |
 
 **Receipts or it didn't happen.** Every quote Ember gives is checked against the notice text (and its

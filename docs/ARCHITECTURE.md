@@ -23,21 +23,43 @@ backend/pipeline.py  (runs on a laptop)
 Flutter app (no server)
   - computes every view from notices.json: counts, shelves, sweet spot, distances, week bins, tile map
   - Ember on user actions only: search → filters, Get bid brief, Ask Ember, officer question
-  - attachments at brief or ask time: up to 4 public files from SAM.gov's own listing, no key (phones only;
-    browsers are blocked by CORS), with the official API and the user's SAM.gov key as the fallback. Newest
-    first (amendments), PDFs and text only (Word/Excel aren't downloaded or counted against the 4). Downloaded
-    once per notice per session and shared by Brief and Ask; Cancel stops the wait at once and the download
-    finishes in the background for next time. Ask sends the notice and files first and the question last, so
-    follow-ups hit the prompt cache (measured: $0.0058 first question, $0.0006 the next); because the files
-    go with every question, Ask sends PDFs up to 6 MB (the brief reads up to 20 MB) and clips text like Brief.
-    Before the files are known, the brief button shows the most it could cost ("up to 4¢")
+  - attachments at brief or ask time: every public file from SAM.gov's own listing, up to 60 MB in all, no key
+    (phones only; browsers are blocked by CORS), with the official API and the user's SAM.gov key as the
+    fallback. PDFs and text only (Word/Excel aren't downloaded and don't count). 119 of 120 sampled notices
+    (Nov 27) had less than 60 MB; most have under 2 MB. When a notice has more, code ranks the files by name
+    (`fileRank` in `sam_client.dart`): what the work is first (statement of work, specs, floor plans, bid
+    schedules), then the solicitation, amendments, Q&A and unrecognized names, and last wage determinations,
+    clauses, forms and drawings; newest first within each. Ember gets them in that order.
+    - Downloads: four at a time from one shared byte budget (11 PDFs: 4.6 s one at a time, 1.4 s four at a
+      time). A file counts as stalled after 30 s with no bytes, and after two stalls the files not yet started
+      are marked failed instead of waited for. The key route turns Word/Excel/ZIP files away from their headers
+      and makes at most 10 file requests (its daily limit is low). Downloaded once per notice per session and
+      shared by Brief and Ask; Cancel stops the wait at once and the download finishes in the background for
+      next time. Files are kept for the last 3 notices and no more than 60 MB in all; letting a notice go
+      stops its download, and stale files are dropped on the next fetch.
+    - The Ember request streams: `EmberClient` writes each `EmberFile` as base64 a slice at a time with an
+      exact Content-Length, so only the raw bytes are held (no 80 MB base64 or JSON strings) and the screen
+      keeps drawing. A request with more than 8 MB of files isn't retried on its own; canceled or timed out
+      while still uploading, the upload stops (nothing billed); once fully sent, it finishes and its usage is
+      metered.
+    - Ember's context window and request limit are not measured. If Ember refuses the files (a 4xx other than a
+      bad key, rate limit or safety filter, or a dropped connection), Brief and Ask try again with the best
+      PDFs that fit in 6 MB, then with the text only. The refusal is remembered for the notice, so later
+      questions don't resend what was refused; the brief, the answer and the file list say what Ember got.
+    - Ask sends the same files as the brief: the notice and files first and the question last, so follow-ups
+      hit the prompt cache (measured: $0.0058 first question, $0.0006 the next). Brief and Ask use different
+      prompts, so each pays for the files once. At 60 MB (~1M tokens) a brief or a first question costs about
+      10¢ and a follow-up about 0.4¢; every question uploads the files again (~80 MB at 60 MB). Before the
+      files are known, the brief button and the Ask price show the most it could cost ("up to 10¢"), then an
+      estimate from the listing; a question counts as cached only within 5 minutes of the last.
+    - Quotes are checked against the text that was sent (the first 60,000 characters), not text past the cut.
   - the Notice screen lists the notice's files when it opens: SAM.gov's public listing only (names and sizes;
     no key, no download, no Ember), once per notice per session. Each row says whether Ember reads it or why not
-    (Word/Excel, over 8 MB or 20 MB in all, past the 4 newest, wouldn't download), by the same rule the download
+    (Word/Excel, over 60 MB or past 60 MB in all, wouldn't download, too much for Ember at once), by the same rule the download
     follows (`SamPublic.plan`), and opens the file from SAM.gov. Brief and Ask reuse the listing (even one still
     loading), and once it's known the brief's price is estimated from the listed PDF sizes. The listing and the
     downloads expire together after 30 minutes (amendments add files); lists are kept for the last 40 notices.
-    Listed sizes can be missing or wrong, so the 8 MB and 20 MB caps are enforced on the bytes as they stream in.
+    Listed sizes can be missing or wrong, so the 60 MB budget is enforced on the bytes as they stream in.
     If every chosen file fails to download (offline), the result isn't kept and the key route is tried.
     A listing arriving ticks `AppState.fileListings`, not `notifyListeners`, so screens below don't rebuild.
     Not on web (CORS) or for made-up demo notices

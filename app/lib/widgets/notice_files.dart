@@ -14,9 +14,9 @@ import 'skin_widgets.dart';
 String fileStatus(ListedFile f) => switch (f.skip) {
       null => 'Ember reads it',
       SkipReason.format => 'Not read: Ember reads PDFs and text',
-      SkipReason.tooBig => f.file.size > SamPublic.kMaxBytes ? 'Not read: over 8 MB' : 'Not read: past 20 MB in all',
-      SkipReason.older => 'Not read: Ember reads the ${SamPublic.kMaxFiles} newest',
+      SkipReason.tooBig => f.file.size > SamPublic.kMaxTotal ? 'Not read: over ${SamPublic.limitText}' : 'Not read: past ${SamPublic.limitText} in all',
       SkipReason.failed => 'Not read: it wouldn\'t download',
+      SkipReason.refused => 'Not read: too much for Ember at once',
     };
 
 /// The line under the list, counted from the files.
@@ -46,6 +46,10 @@ class _NoticeFilesState extends State<NoticeFiles> {
 
   /// Rows shown before "Show all": some notices list a hundred drawings.
   static const kShown = 8;
+
+  /// Collapsed, it shows rows down to the last file Ember reads, but no more
+  /// than this: Ember can read a hundred small PDFs.
+  static const kShownMost = 16;
 
   @override
   void didChangeDependencies() {
@@ -86,9 +90,10 @@ class _NoticeFilesState extends State<NoticeFiles> {
     if (n.demo) {
       body = _line('Made-up demo notices have no files. A real notice lists its SAM.gov files here.');
     } else if (known != null && known.listed.isNotEmpty) {
-      // Downloaded this session: say what really happened to each file.
-      final notForAsk = known.notSentToAskIds;
-      body = _rows(known.listed, askNote: (f) => notForAsk.contains(f.file.resourceId) ? 'Too big to send with questions' : null);
+      // Downloaded this session: say what really happened to each file,
+      // including any Ember wouldn't take.
+      final refused = known.refusedIds;
+      body = _rows([for (final f in known.listed) f.read && refused.contains(f.file.resourceId) ? ListedFile(f.file, SkipReason.refused) : f]);
     } else if (known != null && known.count > 0) {
       // They came by the key route: only what it downloaded is known (no full
       // list, no public links), so say that rather than "Ember reads all".
@@ -147,10 +152,10 @@ class _NoticeFilesState extends State<NoticeFiles> {
     );
   }
 
-  Widget _rows(List<ListedFile> files, {String? Function(ListedFile)? askNote, String? summary}) {
+  Widget _rows(List<ListedFile> files, {String? summary}) {
     final t = context.t;
-    // Collapsed, it still shows every file Ember reads.
-    final shown = _all ? files.length : math.max(kShown, files.lastIndexWhere((f) => f.read) + 1);
+    // Collapsed, it still shows the files Ember reads, up to [kShownMost] rows.
+    final shown = _all ? files.length : math.min(math.max(kShown, files.lastIndexWhere((f) => f.read) + 1), kShownMost);
     final divider = Container(height: 1, color: t.isPro ? t.line : t.ink.withValues(alpha: 0.15));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SkinCard(
@@ -162,7 +167,7 @@ class _NoticeFilesState extends State<NoticeFiles> {
           child: Column(children: [
             for (final (i, f) in files.take(shown).indexed) ...[
               if (i > 0) divider,
-              _row(f, askNote?.call(f)),
+              _row(f),
             ],
           ]),
         ),
@@ -176,7 +181,7 @@ class _NoticeFilesState extends State<NoticeFiles> {
     ]);
   }
 
-  Widget _row(ListedFile f, String? askNote) {
+  Widget _row(ListedFile f) {
     final t = context.t;
     final a = f.file;
     final size = bytesText(a.size);
@@ -204,13 +209,12 @@ class _NoticeFilesState extends State<NoticeFiles> {
               TextSpan(text: '$facts · ', style: t.isPro ? t.mono(12, color: t.muted) : t.body(13, color: t.muted)),
               TextSpan(text: status, style: t.body(13, weight: f.read ? FontWeight.w600 : FontWeight.w400, color: f.read ? t.good : t.muted)),
             ])),
-            if (askNote != null) Text(askNote, style: t.body(13, color: t.muted)),
           ]),
         ),
         if (canOpen) Padding(padding: const EdgeInsets.only(left: 8, top: 2), child: Icon(Icons.open_in_new, size: 18, color: t.muted)),
       ]),
     );
-    final label = '${a.name}. $facts. $status.${askNote == null ? '' : ' $askNote.'}';
+    final label = '${a.name}. $facts. $status.';
     if (!canOpen) return Semantics(label: label, excludeSemantics: true, container: true, child: row);
     return Semantics(
       button: true,

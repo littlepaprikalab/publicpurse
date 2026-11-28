@@ -15,16 +15,20 @@
 // - `response_format: {"type": "json_object"}` is accepted.
 // - PDF file parts work: {"type": "file", "file": {"filename", "file_data":
 //   "data:application/pdf;base64,..."}}. A one-line PDF cost ~2,500 input tokens.
+//   Callers pass [EmberFile]s; the base64 is streamed out with the request.
 // - Prompt caching works: with `prompt_cache_key`, a repeated 2,271-token
 //   prompt reported 2,164 `prompt_tokens_details.cached_tokens`.
 // - CORS: api.meta.ai answers preflight with `access-control-allow-origin: *`,
 //   so web builds can call it. api.sam.gov does not, so web skips SAM.gov.
 //
 // Still assumed: list prices ($0.10 / $0.004 cached / $0.50 per million
-// tokens) and rate limits. Keep every API detail in this file.
+// tokens), rate limits, the context window and the largest request accepted.
+// Keep every API detail in this file.
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -75,7 +79,7 @@ class EmberUsage {
 }
 
 class EmberException implements Exception {
-  EmberException(this.message, {this.statusCode, this.usage = const EmberUsage(), this.canceled = false});
+  EmberException(this.message, {this.statusCode, this.usage = const EmberUsage(), this.canceled = false, this.timedOut = false, this.unreachable = false});
 
   final String message;
   final int? statusCode;
@@ -84,8 +88,24 @@ class EmberException implements Exception {
   final EmberUsage usage;
   final bool canceled;
 
+  /// No answer in time. If the request had been sent, it's still running (and billed).
+  final bool timedOut;
+
+  /// The connection failed before any answer: offline, or a gateway that hung
+  /// up on a request too big for it.
+  final bool unreachable;
+
   bool get isAuth => statusCode == 401 || statusCode == 403;
   bool get isRateLimit => statusCode == 429;
+
+  /// Ember may have refused the request for its size: a 4xx other than a bad
+  /// key, the rate limit or the safety filter, or a dropped connection (some
+  /// gateways hang up on a body that's too big). A smaller request may work.
+  bool get mayBeTooBig {
+    if (canceled || timedOut || isAuth || isRateLimit || isFiltered) return false;
+    final code = statusCode;
+    return code == null ? unreachable : code >= 400 && code < 500;
+  }
 
   /// The API's safety filter declined the prompt (verified: HTTP 400,
   /// "filtered due to the prompt triggering our content management policy").
@@ -110,6 +130,16 @@ class EmberResult {
   final Map<String, dynamic> data;
   final EmberUsage usage;
   final String finishReason;
+}
+
+/// A file sent to Ember as a content part ({"type": "file"} with a base64 data
+/// URL). The base64 is made as the request streams out, a slice at a time, so
+/// a 60 MB PDF is never held twice and the screen keeps drawing.
+class EmberFile {
+  const EmberFile(this.name, this.bytes, {this.mime = 'application/pdf'});
+  final String name;
+  final List<int> bytes;
+  final String mime;
 }
 
 /// Lets a screen stop a call that is taking too long.
@@ -141,7 +171,7 @@ class EmberClient {
   final void Function(EmberUsage usage)? onUsage;
   final http.Client? _http;
 
-  /// [user] is a string, or a list of content parts (text and files).
+  /// [user] is a string, or a list of content parts: text maps and [EmberFile]s.
   /// [cacheKey] groups calls that share a long prefix (e.g. one notice), so
   /// follow-ups read it from the cache.
   Future<EmberResult> json({
@@ -153,7 +183,7 @@ class EmberClient {
     Duration timeout = const Duration(seconds: 90),
     EmberCancel? cancel,
   }) async {
-    final body = jsonEncode({
+    final body = _Body.of({
       'model': model,
       'max_tokens': maxTokens,
       'reasoning_effort': effort.name,
@@ -165,13 +195,14 @@ class EmberClient {
       ],
     });
 
-    // One retry for "busy" answers (429, 5xx). Never retry a bad key.
+    // One retry for "busy" answers (429, 5xx). Never retry a bad key, and never
+    // send big files twice on our own: the user can try again.
     for (var attempt = 0;; attempt++) {
-      final resp = await _post(body, timeout, cancel, attempt);
+      final resp = await _post(body, timeout, cancel);
       final text = utf8.decode(resp.bodyBytes, allowMalformed: true);
       final code = resp.statusCode;
       if (code >= 200 && code < 300) return _parse(text);
-      final retryable = code == 429 || code >= 500;
+      final retryable = (code == 429 || code >= 500) && body.fileBytes <= kRetryMaxFileBytes;
       if (retryable && attempt == 0 && !(cancel?.isCanceled ?? false)) {
         await Future<void>.delayed(const Duration(milliseconds: 1500));
         continue;
@@ -180,18 +211,21 @@ class EmberClient {
     }
   }
 
-  Future<http.Response> _post(String body, Duration timeout, EmberCancel? cancel, int attempt) async {
+  /// Above this much file data a busy answer isn't retried automatically.
+  static const kRetryMaxFileBytes = 8 * 1024 * 1024;
+
+  Future<http.Response> _post(_Body body, Duration timeout, EmberCancel? cancel) async {
     // A private client per call, so a cancel or timeout can't disturb other calls.
     final client = _http ?? http.Client();
     final ownsClient = _http == null;
-    final request = client.post(
-      Uri.parse('$baseUrl/chat/completions'),
-      headers: {
+    var uploaded = false, stop = false;
+    final req = _StreamedBody('POST', Uri.parse('$baseUrl/chat/completions'), () => body.stream(stopped: () => stop, done: () => uploaded = true))
+      ..headers.addAll({
         'Authorization': 'Bearer $apiKey',
         'Content-Type': 'application/json',
-      },
-      body: body,
-    );
+      })
+      ..contentLength = body.length;
+    final request = client.send(req).then(http.Response.fromStream);
     const canceled = #canceled, timedOut = #timedOut;
     final first = Completer<Object?>();
     void settle(Object? v) {
@@ -209,7 +243,7 @@ class EmberClient {
       winner = await first.future;
     } catch (e) {
       if (ownsClient) client.close();
-      throw EmberException('Could not reach Ember: $e');
+      throw EmberException('Could not reach Ember: $e', unreachable: true);
     } finally {
       timer.cancel();
     }
@@ -217,23 +251,31 @@ class EmberClient {
       if (ownsClient) client.close();
       return winner;
     }
-    // Canceled or too slow: stop waiting, but let the request finish. The
-    // server bills it anyway, so whatever usage it reports reaches the meter.
-    unawaited(request.then((r) {
-      if (r.statusCode >= 200 && r.statusCode < 300) {
-        try {
-          final j = jsonDecode(utf8.decode(r.bodyBytes, allowMalformed: true));
-          if (j is Map && j['usage'] is Map) {
-            final u = EmberUsage.fromJson(Map<String, dynamic>.from(j['usage'] as Map));
-            if (!u.isEmpty) onUsage?.call(u);
-          }
-        } catch (_) {}
-      }
-    }, onError: (_) {}).whenComplete(() {
+    if (!uploaded) {
+      // Canceled or too slow while still uploading: stop sending. Ember never
+      // got the whole request, so nothing is billed.
+      stop = true;
       if (ownsClient) client.close();
-    }));
+      unawaited(request.then((_) {}, onError: (_) {}));
+    } else {
+      // Sent in full: Ember bills it anyway, so let it finish and put whatever
+      // usage it reports on the meter.
+      unawaited(request.then((r) {
+        if (r.statusCode >= 200 && r.statusCode < 300) {
+          try {
+            final j = jsonDecode(utf8.decode(r.bodyBytes, allowMalformed: true));
+            if (j is Map && j['usage'] is Map) {
+              final u = EmberUsage.fromJson(Map<String, dynamic>.from(j['usage'] as Map));
+              if (!u.isEmpty) onUsage?.call(u);
+            }
+          } catch (_) {}
+        }
+      }, onError: (_) {}).whenComplete(() {
+        if (ownsClient) client.close();
+      }));
+    }
     if (winner == canceled) throw EmberException('Canceled', canceled: true);
-    throw EmberException('Ember took too long to answer');
+    throw EmberException('Ember took too long to answer', timedOut: true);
   }
 
   EmberResult _parse(String text) {
@@ -321,4 +363,85 @@ Map<String, dynamic> extractJson(String text) {
     if (inner != null) return inner;
   }
   throw EmberException('Ember did not return valid JSON');
+}
+
+/// A request body that streams: the JSON text with each [EmberFile]'s data URL
+/// spliced in as base64, made a slice at a time while the request is sent.
+/// Its exact length is known up front, so the request has a Content-Length.
+class _Body {
+  _Body(this._texts, this._files);
+
+  /// Encodes [request]; each [EmberFile] becomes a file part whose file_data is
+  /// filled in while streaming.
+  factory _Body.of(Map<String, dynamic> request) {
+    final files = <EmberFile>[];
+    final mark = '@@ember-file-${math.Random().nextInt(1 << 32).toRadixString(36)}-';
+    final text = JsonEncoder((o) {
+      if (o is! EmberFile) throw JsonUnsupportedObjectError(o);
+      files.add(o);
+      return {'type': 'file', 'file': {'filename': o.name, 'file_data': '$mark${files.length - 1}@@'}};
+    }).convert(request);
+    final texts = <List<int>>[];
+    var from = 0;
+    for (var i = 0; i < files.length; i++) {
+      final m = '$mark$i@@';
+      final at = text.indexOf(m, from);
+      texts.add(utf8.encode(text.substring(from, at)));
+      from = at + m.length;
+    }
+    texts.add(utf8.encode(text.substring(from)));
+    return _Body(texts, files);
+  }
+
+  final List<List<int>> _texts;
+  final List<EmberFile> _files;
+
+  static String _prefix(EmberFile f) => 'data:${f.mime};base64,';
+  static int _base64Length(int n) => 4 * ((n + 2) ~/ 3);
+
+  int get length =>
+      _texts.fold<int>(0, (a, t) => a + t.length) + _files.fold<int>(0, (a, f) => a + _prefix(f).length + _base64Length(f.bytes.length));
+  int get fileBytes => _files.fold(0, (a, f) => a + f.bytes.length);
+
+  /// A multiple of 3, so only a file's last slice has base64 padding.
+  static const _slice = 3 * 64 * 1024;
+
+  /// The body. Ends with an error (which aborts the request) once [stopped]
+  /// says so; [done] is called when the last byte has been handed over.
+  Stream<List<int>> stream({required bool Function() stopped, required void Function() done}) async* {
+    for (var i = 0; i < _texts.length; i++) {
+      yield _texts[i];
+      if (i == _files.length) break;
+      final f = _files[i];
+      yield ascii.encode(_prefix(f));
+      final b = f.bytes;
+      for (var at = 0; at < b.length; at += _slice) {
+        if (stopped()) throw const _Stopped();
+        final end = math.min(at + _slice, b.length);
+        yield ascii.encode(base64Encode(b is Uint8List ? Uint8List.sublistView(b, at, end) : b.sublist(at, end)));
+        // Let the screen draw between megabytes, even on a fast connection.
+        if ((at ~/ _slice) % 5 == 4) await Future<void>.delayed(Duration.zero);
+      }
+    }
+    done();
+  }
+}
+
+class _Stopped implements Exception {
+  const _Stopped();
+  @override
+  String toString() => 'upload stopped';
+}
+
+/// A request whose body is a stream made on demand ([http.StreamedRequest]
+/// buffers everything added to it; this one is pulled as the socket takes it).
+class _StreamedBody extends http.BaseRequest {
+  _StreamedBody(super.method, super.url, this._open);
+  final Stream<List<int>> Function() _open;
+
+  @override
+  http.ByteStream finalize() {
+    super.finalize();
+    return http.ByteStream(_open());
+  }
 }

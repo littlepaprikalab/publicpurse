@@ -365,38 +365,64 @@ class AppState extends ChangeNotifier {
   /// the app alive for days, and an amendment can add files.
   static const kFilesFresh = Duration(minutes: 30);
 
-  // A notice's attachments, downloaded once and shared by Brief and Ask (the
-  // last 3 notices; PDFs can be up to 20 MB). A fetch that couldn't reach
+  // A notice's attachments, downloaded once and shared by Brief and Ask: the
+  // last 3 notices, and older ones are let go while the files kept pass
+  // [kFilesKeptBytes] (one notice can bring 60 MB). Letting a notice go stops
+  // its download if it's still running, and stale files are let go on the next
+  // fetch (phones keep the app alive for days). A fetch that couldn't reach
   // SAM.gov isn't kept, so the next try goes again.
+  static const kFilesKeptBytes = SamPublic.kMaxTotal;
   final Map<String, Future<AttachmentBundle>> _fetching = {};
   final Map<String, AttachmentBundle> _bundles = {};
   final Map<String, DateTime> _fetchedAt = {};
+  final Map<String, EmberCancel> _stops = {};
+
+  /// Lets a notice's downloaded files go, stopping a download still running.
+  void _dropFiles(String id) {
+    _stops.remove(id)?.cancel();
+    _fetching.remove(id);
+    _bundles.remove(id);
+    _fetchedAt.remove(id);
+  }
 
   Future<AttachmentBundle> attachmentsFor(Notice n, {void Function(String)? progress}) {
-    if (_bundles.containsKey(n.id) && _stale(_fetchedAt[n.id])) _forgetFiles(n.id);
+    for (final id in [..._bundles.keys]) {
+      if (!_stale(_fetchedAt[id])) continue;
+      // This notice's listing goes too, so the list and the brief agree on the files.
+      id == n.id ? _forgetFiles(id) : _dropFiles(id);
+    }
     final pending = _fetching[n.id];
     if (pending != null) return pending;
+    final stop = EmberCancel();
     // The Notice screen's listing, even while it's still loading: one request, not two.
-    final f = fetchAttachments(n, pub: samPublic, sam: sam, listing: listFiles(n), progress: progress);
+    final f = fetchAttachments(n, pub: samPublic, sam: sam, listing: listFiles(n), progress: progress, stopped: () => stop.isCanceled);
     _fetching[n.id] = f;
     _fetchedAt[n.id] = _clock();
+    _stops[n.id] = stop;
     while (_fetching.length > 3) {
-      final old = _fetching.keys.first;
-      _fetching.remove(old);
-      _bundles.remove(old);
-      _fetchedAt.remove(old);
+      _dropFiles(_fetching.keys.first);
     }
     f.then((b) {
       if (!identical(_fetching[n.id], f)) return; // forgotten or replaced meanwhile
+      _stops.remove(n.id);
       if (!b.reached) {
         _fetching.remove(n.id);
         return;
       }
       _bundles[n.id] = b;
+      // Oldest first; the one just fetched is always kept.
+      for (final id in [..._bundles.keys]) {
+        if (_bundles.values.fold<int>(0, (a, x) => a + x.bytes) <= kFilesKeptBytes) break;
+        if (id != n.id) _dropFiles(id);
+      }
       notifyListeners();
     });
     return f;
   }
+
+  /// Bytes of downloaded files held for all notices.
+  @visibleForTesting
+  int get keptFileBytes => _bundles.values.fold(0, (a, b) => a + b.bytes);
 
   /// What's been fetched for a notice, if anything (and still fresh).
   AttachmentBundle? attachmentsKnown(String id) => _stale(_fetchedAt[id]) ? null : _bundles[id];
@@ -419,9 +445,7 @@ class AppState extends ChangeNotifier {
     _listing.remove(id);
     _listed.remove(id);
     _listedAt.remove(id);
-    _fetching.remove(id);
-    _bundles.remove(id);
-    _fetchedAt.remove(id);
+    _dropFiles(id);
   }
 
   /// Null where there's nothing to ask: the web build (no CORS) and made-up demo notices.

@@ -6,6 +6,7 @@ import '../models/states.dart';
 import 'attachments.dart';
 import 'ember_client.dart';
 import 'quote_check.dart';
+import 'sam_client.dart' show SamAttachment;
 
 const String kAskSystem = '''
 You answer a small-business owner's question about one U.S. federal contract notice.
@@ -61,16 +62,14 @@ String _md(DateTime d) => '${const ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'J
 
 /// The same leading context every time, so follow-ups read it from the cache.
 /// With [attachments], the text includes plain-text files and names the PDFs
-/// that follow as file parts.
-String askContext(Notice n, String profile, [AttachmentBundle? attachments]) {
+/// that follow as file parts ([pdfs], or the ones the bundle sends now).
+String askContext(Notice n, String profile, [AttachmentBundle? attachments, List<SamAttachment>? pdfs]) {
   final text = _clip(attachments?.sourceText ?? n.description, 60000);
-  final pdfs = attachments?.askPdfs ?? const [];
-  final notSent = attachments?.notSentToAsk ?? const [];
+  pdfs ??= attachments?.sendPdfs ?? const [];
   return 'Business profile:\n$profile\n\n'
       'Notice fields:\n${jsonEncode(n.toPromptJson())}\n\n'
       'Notice text (description):\n${text.isEmpty ? '(no description saved)' : text}'
-      '${pdfs.isEmpty ? '' : '\n\nAttached files: ${pdfs.map((f) => f.name).join(', ')}. For quotes from a file, use its name as the source.'}'
-      '${notSent.isEmpty ? '' : '\n\nNot attached here (too large to send with each question): ${notSent.join(', ')}.'}';
+      '${pdfs.isEmpty ? '' : '\n\nAttached files: ${pdfs.map((f) => f.name).join(', ')}. For quotes from a file, use its name as the source.'}';
 }
 
 /// The same cut as the brief's, so a huge text attachment can't blow up every question.
@@ -102,6 +101,7 @@ AskTurn parseAnswer(
   required String sourceText,
   String fieldsText = '',
   List<String> attachmentNames = const [],
+  String note = '',
   double costUsd = 0,
   DateTime? at,
 }) {
@@ -136,6 +136,7 @@ AskTurn parseAnswer(
     estimate: '${j['estimate'] ?? ''}'.trim(),
     followUps: [for (final f in (j['follow_ups'] is List ? j['follow_ups'] as List : const [])) '$f'.trim()].where((f) => f.isNotEmpty).take(3).toList(),
     droppedQuotes: dropped,
+    note: note,
     costUsd: costUsd,
     at: at,
   );
@@ -145,11 +146,10 @@ class AskService {
   const AskService(this.ember);
   final EmberClient ember;
 
-  /// [attachments] (from fetchAttachments) go first, the question last, so every
-  /// question about this notice shares one cached prefix.
+  /// [attachments] (from fetchAttachments; the same files the brief reads) go
+  /// first, the question last, so every question about this notice shares one
+  /// cached prefix.
   Future<AskTurn> ask(Notice n, String question, {required String profile, DateTime? now, EmberCancel? cancel, AttachmentBundle? attachments}) async {
-    final context = askContext(n, profile, attachments);
-    final pdfs = attachments?.askPdfs ?? const [];
     Future<EmberResult> call(Object user, {Duration timeout = const Duration(seconds: 90)}) => ember.json(
           system: kAskSystem,
           user: user,
@@ -159,40 +159,39 @@ class AskService {
           cancel: cancel,
           timeout: timeout,
         );
-    EmberResult r;
-    var sentPdfs = false;
-    if (pdfs.isEmpty) {
-      r = await call('$context\n\nQuestion: $question');
-    } else {
-      try {
-        r = await call([
-          {'type': 'text', 'text': context},
-          ...attachments!.askPdfParts,
-          {'type': 'text', 'text': 'Question: $question'},
-        ], timeout: const Duration(seconds: 150));
-        sentPdfs = true;
-      } on EmberException catch (e) {
-        final code = e.statusCode ?? 0;
-        if (e.canceled || code < 400 || code >= 500 || e.isAuth || e.isRateLimit || e.isFiltered) rethrow;
-        // Ember wouldn't take the files: answer from the text alone.
-        r = await call('$context\n\nQuestion: $question');
-      }
-    }
+    // With the PDFs, best first; with fewer, or none, if Ember refuses them for size.
+    final (r, sent) = await callWithFiles(attachments, (pdfs) {
+      final context = askContext(n, profile, attachments, pdfs);
+      if (pdfs.isEmpty) return call('$context\n\nQuestion: $question');
+      return call([
+        {'type': 'text', 'text': context},
+        ...AttachmentBundle.filesFor(pdfs),
+        {'type': 'text', 'text': 'Question: $question'},
+      ], timeout: AttachmentBundle.timeoutFor(pdfs));
+    });
     return parseAnswer(
       r.data,
       question: question,
-      sourceText: attachments?.sourceText ?? n.description,
+      // Quotes are checked against exactly the text that was sent.
+      sourceText: _clip(attachments?.sourceText ?? n.description, 60000),
       fieldsText: noticeFieldsText(n),
-      attachmentNames: sentPdfs ? [for (final f in pdfs) f.name] : const [],
+      attachmentNames: [for (final f in sent) f.name],
+      note: attachments?.refusalNote(sent) ?? '',
       costUsd: r.usage.usd,
       at: now,
     );
   }
 
+  /// How long Ember keeps a notice's files in its prompt cache, as the price
+  /// estimate assumes (not measured; a guess on the cautious side).
+  static const kCacheFresh = Duration(minutes: 5);
+
   /// A rough cost for the next question: the whole context the first time,
   /// mostly cached after that.
-  static double estimateUsd(Notice n, AttachmentBundle? a, {required bool first}) {
-    final input = 900 + _clip(a?.sourceText ?? n.description, 60000).length ~/ 4 + (a?.askPdfTokens ?? 0);
+  /// [pdfTokens] stands in for the files before they're downloaded (from the
+  /// listing, or the most they could be).
+  static double estimateUsd(Notice n, AttachmentBundle? a, {required bool first, int? pdfTokens}) {
+    final input = 900 + _clip(a?.sourceText ?? n.description, 60000).length ~/ 4 + (pdfTokens ?? a?.pdfTokens ?? 0);
     // After the first question only the new question is uncached; the rest is read from the cache.
     return (first ? input * kPriceInput : 150 * kPriceInput + input * kPriceCachedInput) + 900 * kPriceOutput;
   }
