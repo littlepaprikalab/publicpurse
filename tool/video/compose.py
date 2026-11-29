@@ -193,13 +193,14 @@ def bezel():
       border:{BEZEL}px solid #070F1A;border-radius:58px;box-shadow:0 0 0 2px #2B4566,0 30px 80px rgba(0,0,0,.45)"></div>""")
 
 
-def card(kind, spend):
+def card(kind, spend, by=""):
     dark = "body{background:" + C["navy"] + ";color:#fff}"
     if kind == "title":
         return page(f"""<div class="dark" style="padding:0 150px;height:1080px;display:flex;flex-direction:column;justify-content:center">
           <div class="mono" style="color:{C['gold']};font-size:26px;letter-spacing:.14em">MUSE EMBER HACKATHON · BUILT NOV 23 – DEC 2, 2026</div>
           <div class="serif" style="font-size:150px;font-weight:700;margin-top:24px;line-height:1">Public Purse</div>
           <div style="font-size:46px;margin-top:30px;color:{C['on_navy']}">Find your share of federal work.</div>
+          {f'<div style="margin-top:64px;padding-top:28px;border-top:2px solid #2B4566;width:720px;font-size:40px;font-weight:600">{html.escape(by)}</div><div class="mono" style="font-size:22px;margin-top:10px;color:{C["on_navy"]};letter-spacing:.08em">SOLO BUILD</div>' if by else ''}
           <div class="mono" style="position:absolute;bottom:60px;font-size:18px;color:{C['on_navy']}">An independent tool, not affiliated with SAM.gov or any agency.</div></div>""", dark)
     if kind == "stakes":
         stat = lambda n, t: f"""<div style="flex:1"><div class="serif" style="font-size:150px;font-weight:700;color:{C['navy']};line-height:1">{n}</div>
@@ -281,6 +282,7 @@ def main():
     ap.add_argument("--rec", required=True, type=Path, help="folder with the scene recordings (record.js)")
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--live", type=Path, help="your phone recording for 1:45-2:25 (40 s used)")
+    ap.add_argument("--by", default="Samantha Chan", help="the builder's name on the title card")
     ap.add_argument("--spend", default="$6.25 of $10 spent (the ledger, at list prices)",
                     help='e.g. "$6.31 of $10 spent" from the Usage page')
     a = ap.parse_args()
@@ -296,7 +298,7 @@ def main():
         jobs.append({"html": str(cards / f"{name}.html"), "png": str(cards / f"{name}.png"), "transparent": transparent})
         return cards / f"{name}.png"
 
-    pngs = {k: add(k, card(k, a.spend)) for k in ("title", "stakes", "end")}
+    pngs = {k: add(k, card(k, a.spend, a.by)) for k in ("title", "stakes", "end")}
     pngs["bezel"] = add("bezel", bezel(), transparent=True)
     for k, p in PANELS.items():
         pngs[k] = add(k, split_bg(p))
