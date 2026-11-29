@@ -1,0 +1,344 @@
+"""Builds the 3-minute demo video: the app on the left in a phone frame, the matching
+explanation on the right, title and summary cards full width (plan: docs/DEMO_VIDEO.md).
+
+    node tool/video/record.js OUT/rec                    # record the app scenes (web build)
+    python3 tool/video/compose.py --rec OUT/rec --out OUT  [--live phone.mp4] [--spend "$6.31 of $10"]
+
+Writes OUT/public_purse_demo.mp4 (1920x1080, 30 fps, silent audio track for your voice-over)
+and OUT/narration.srt (the draft narration from docs/DEMO_VIDEO.md, timed to the video).
+Without --live, 1:45-2:25 shows a marked placeholder where your phone recording goes.
+
+Every number on the cards comes from the repo (sources in docs/DEMO_VIDEO.md); the terminal
+lines are an excerpt of the real pipeline log from the national read on Nov 26, 2026.
+"""
+import argparse
+import html
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+FONTS = ROOT / "app" / "assets" / "fonts"
+
+# Phone screen on the left (the 390x844 recording at 780x1688, scaled to fit).
+SCR_X, SCR_Y, SCR_W, SCR_H, BEZEL = 258, 80, 425, 920, 14
+
+C = dict(navy="#0E2A47", bg="#F3F5F8", ink="#14202E", muted="#4D5A6A", line="#D6DDE6", gold="#D6AE45",
+         gold_dark="#7D5C0F", gold_tint="#F8EFD6", green="#17694A", green_tint="#E5F3EC", on_navy="#BFCADB",
+         term="#0A1626")
+
+CRITERIA = ["Impact", "Muse Ember", "Technical depth", "Demo"]
+
+# ---------------------------------------------------------------- the story, segment by segment
+# rail: (done, now) indexes into CRITERIA.
+
+PANELS = {
+    "scale": dict(
+        rail=({0}, 1), tag="Muse Ember · cheap enough to run on everything",
+        big="$5.72", head="Every open federal notice in the US, read end to end",
+        body=["10,229 notices read by Ember: the key facts, a plain summary and an exact quote for each claim.",
+              "Code sorts them into 34 lines of work and maps them.",
+              "Reads are cached, so a refresh pays only for new or changed notices."],
+        chips=["Real SAM.gov data", "Nov 25, 2026 snapshot"],
+        src="README → How Ember is used · backend/data/ledger.json"),
+    "impact": dict(
+        rail=({1}, 0), tag="Impact · for a business that's never won one",
+        head="Maria's evening, cut to the 15 notices worth it",
+        body=["Maria runs a small cleaning company in San Antonio (labeled made-up demo data: it works with no key).",
+              "Best bets: easy to win, with time to prepare, in the top right.",
+              "Code does every count and ranking. Ember only reads."],
+        chips=["No account", "Any state", "Runs on her phone", "Her key stays on it"],
+        src="Demo data is made up and labeled in the app"),
+    "receipts": dict(
+        rail=({0, 1}, 2), tag="Technical depth · receipts",
+        head="Every mark is a quote, checked by code before it's drawn",
+        body=["Ember's red pencil finds the catch: “attendance is mandatory.”",
+              "If the quote isn't in the notice word for word, the pencil doesn't draw it.",
+              "Past awards like it, with a possible incumbent. In real data they come from USAspending.gov and SAM.gov (made up here)."],
+        src="app/lib/services/quote_check.dart · verify_evidence in backend/pipeline.py"),
+    "decide": dict(
+        rail=({1, 2}, 0), tag="Impact · decide",
+        head="A go/no-go memo with dated next steps",
+        body=["MAYBE: check references and insurance first.",
+              "Every finding carries its quote from the notice.",
+              "Three dated moves, starting with the Dec 3 site visit."],
+        chips=["You decide, price and submit"],
+        src="Bid brief: BID, MAYBE or PASS"),
+    "live": dict(
+        rail=({0, 1, 2}, 3), tag="Demo · live on a real notice",
+        head="Live, with its real cost on screen",
+        body=["On a phone the brief reads the notice's PDF attachments: beyond text.",
+              "The price shows before the tap and the cost after.",
+              "Follow-ups reuse Ember's prompt cache (measured: $0.0058 for a first question, $0.0006 for the next).",
+              "When the notice doesn't say, Ember says so and drafts a question for the contracting officer."],
+        src="docs/ARCHITECTURE.md → attachments and caching"),
+    "checkthis": dict(
+        rail=({0, 1, 3}, 2), tag="Technical depth · what we measured about Ember",
+        big="96%", head="of Ember's quoted claims were found word for word in the notice",
+        body=["18,943 quoted claims in the national read. The other 757 say “Check this” and are never shown as fact.",
+              "Each job sets its own reasoning effort (minimal to sort, low to read); replies are JSON; quotes are checked twice, in Python and Dart."],
+        term=["$ tool/check.sh", "ok    flutter analyze", "ok    flutter test", "ok    pytest"],
+        src="README → How Ember is used · tool/check.sh"),
+    "fun": dict(
+        rail=({0, 1, 2}, 3), tag="Demo · second skin",
+        head="Same app, same data, a second personality",
+        body=["Pro reads like a memo with Ember's red pencil. Fun has stickers and bright colors."],
+        src="Settings → Look"),
+}
+
+TERM_LINES = [
+    "73,086 rows -> 10,257 open solicitations",
+    "  read 10,000 of 10,066; spend this run $5.6582",
+    "Filled fields for 10,225 notices (739 had a quote that didn't check out). Spend this run $5.6848",
+    "Wrote data/notices_us.json: 10,257 notices, 13 Unclear, 32 category summaries. "
+    "Spend this run $5.7134, all runs $6.2409 over 10475 calls (ledger in data/ledger.json)",
+]
+
+
+def segments(live_clip):
+    """(seconds, kind, details). Adds up to 180 s."""
+    return [
+        (5, "card", "title"),
+        (13, "card", "stakes"),
+        (12, "term", None),
+        (15, "split", ("scale", [("browse", 0, 7.5), ("where", 0, 7.5)])),
+        (20, "split", ("impact", [("explore", 0, 20)])),
+        (25, "split", ("receipts", [("explore", 20, 25)])),
+        (15, "split", ("decide", [("brief", 0, 15)])),
+        (40, "live", live_clip),
+        (20, "split", ("checkthis", [("checkthis", 0, 20)])),
+        (7, "split", ("fun", [("fun", 0, 7)])),
+        (8, "card", "end"),
+    ]
+
+
+# ---------------------------------------------------------------- HTML
+def css():
+    faces = [("Source Serif 4", "SourceSerif4-600.ttf", 600), ("Source Serif 4", "SourceSerif4-700.ttf", 700),
+             ("Public Sans", "PublicSans-400.ttf", 400), ("Public Sans", "PublicSans-600.ttf", 600),
+             ("Public Sans", "PublicSans-700.ttf", 700), ("IBM Plex Mono", "IBMPlexMono-400.ttf", 400),
+             ("IBM Plex Mono", "IBMPlexMono-600.ttf", 600)]
+    ff = "".join(f"@font-face{{font-family:'{n}';src:url('file://{FONTS / f}');font-weight:{w}}}" for n, f, w in faces)
+    return ff + f"""
+*{{box-sizing:border-box;margin:0;padding:0}}
+html,body{{width:1920px;height:1080px;overflow:hidden;background:transparent}}
+body{{font-family:'Public Sans';color:{C['ink']}}}
+.serif{{font-family:'Source Serif 4'}} .mono{{font-family:'IBM Plex Mono'}}
+.rail{{display:flex;gap:12px;flex-wrap:wrap}}
+.chip{{font-family:'IBM Plex Mono';font-size:19px;letter-spacing:.06em;text-transform:uppercase;padding:7px 16px;border-radius:999px;border:2px solid {C['line']};color:{C['muted']}}}
+.chip.done{{background:{C['green_tint']};border-color:{C['green_tint']};color:{C['green']}}}
+.chip.now{{background:{C['navy']};border-color:{C['navy']};color:#fff}}
+.dark .chip{{border-color:#2B4566;color:{C['on_navy']}}}
+.dark .chip.done{{background:#1E4A3A;border-color:#1E4A3A;color:#BFE8D3}}
+.dark .chip.now{{background:{C['gold']};border-color:{C['gold']};color:{C['navy']}}}
+"""
+
+
+def rail_html(done, now):
+    out = []
+    for i, name in enumerate(CRITERIA):
+        cls = "now" if i == now else "done" if i in done else ""
+        mark = "✓ " if i in done and i != now else ""
+        out.append(f'<span class="chip {cls}">{mark}{html.escape(name)}</span>')
+    return f'<div class="rail">{"".join(out)}</div>'
+
+
+def page(body, extra=""):
+    return f"<!doctype html><html><head><meta charset='utf-8'><style>{css()}{extra}</style></head><body>{body}</body></html>"
+
+
+def split_bg(p, label="Recorded from the app's web build", placeholder=False):
+    done, now = p["rail"]
+    big = f'<div class="big serif">{html.escape(p["big"])}</div>' if p.get("big") else ""
+    body = "".join(f"<li>{html.escape(t)}</li>" for t in p["body"])
+    chips = "".join(f'<span class="tag">{html.escape(t)}</span>' for t in p.get("chips", []))
+    term = ""
+    if p.get("term"):
+        term = '<pre class="mini mono">' + "\n".join(html.escape(t) for t in p["term"]) + "</pre>"
+    ph = ""
+    if placeholder:
+        ph = f"""<div class="ph" style="left:{SCR_X}px;top:{SCR_Y}px;width:{SCR_W}px;height:{SCR_H}px">
+          <div class="mono" style="color:{C['gold']};font-size:20px;letter-spacing:.1em">YOUR PHONE RECORDING</div>
+          <div class="serif" style="font-size:40px;margin:18px 0">40 seconds, live</div>
+          <div style="font-size:21px;line-height:1.45;color:{C['on_navy']}">Real notice · Get bid brief · a follow-up question · one the notice doesn't answer.<br><br>Re-run compose.py with --live clip.mp4</div></div>"""
+    extra = f"""
+.left{{position:absolute;left:0;top:0;width:940px;height:1080px;background:{C['navy']}}}
+.cap{{position:absolute;left:0;width:940px;top:1030px;text-align:center;font-family:'IBM Plex Mono';font-size:17px;color:{C['on_navy']};letter-spacing:.04em}}
+.right{{position:absolute;left:940px;top:0;width:980px;height:1080px;background:{C['bg']};padding:72px 80px 0 76px}}
+.kicker{{font-family:'IBM Plex Mono';font-size:22px;letter-spacing:.1em;text-transform:uppercase;color:{C['gold_dark']};margin-top:58px}}
+.big{{font-size:132px;font-weight:700;color:{C['navy']};line-height:1;margin-top:18px}}
+.head{{font-family:'Source Serif 4';font-weight:600;font-size:54px;line-height:1.12;margin-top:16px;color:{C['ink']}}}
+ul{{list-style:none;margin-top:30px}}
+li{{font-size:29px;line-height:1.42;margin-top:16px;padding-left:34px;position:relative}}
+li:before{{content:'';position:absolute;left:0;top:15px;width:12px;height:12px;background:{C['gold']}}}
+.tags{{margin-top:30px;display:flex;flex-wrap:wrap;gap:10px}}
+.tag{{font-family:'IBM Plex Mono';font-size:20px;padding:8px 14px;background:#E7EDF5;color:{C['navy']};border-radius:6px}}
+.mini{{margin-top:26px;background:{C['term']};color:#D6DDE6;font-size:21px;line-height:1.5;padding:18px 24px;border-radius:10px;width:560px}}
+.src{{position:absolute;left:76px;right:80px;bottom:48px;font-family:'IBM Plex Mono';font-size:18px;color:{C['muted']};border-top:2px solid {C['line']};padding-top:16px;display:flex;justify-content:space-between}}
+.src span:last-child{{white-space:nowrap;padding-left:24px}}
+.ph{{position:absolute;background:#0A1626;color:#fff;padding:60px 40px;display:flex;flex-direction:column;justify-content:center;text-align:left}}
+"""
+    body_html = f"""<div class="left"></div>{ph}<div class="cap">{html.escape(label)}</div>
+<div class="right">{rail_html(done, now)}<div class="kicker">{html.escape(p['tag'])}</div>{big}
+<div class="head">{html.escape(p['head'])}</div><ul>{body}</ul>{'<div class="tags">' + chips + '</div>' if chips else ''}{term}
+<div class="src"><span>{html.escape(p['src'])}</span><span>Public Purse</span></div></div>"""
+    return page(body_html, extra)
+
+
+def bezel():
+    x, y = SCR_X - BEZEL, SCR_Y - BEZEL
+    return page(f"""<div style="position:absolute;left:{x}px;top:{y}px;width:{SCR_W + 2 * BEZEL}px;height:{SCR_H + 2 * BEZEL}px;
+      border:{BEZEL}px solid #070F1A;border-radius:58px;box-shadow:0 0 0 2px #2B4566,0 30px 80px rgba(0,0,0,.45)"></div>""")
+
+
+def card(kind, spend):
+    dark = "body{background:" + C["navy"] + ";color:#fff}"
+    if kind == "title":
+        return page(f"""<div class="dark" style="padding:0 150px;height:1080px;display:flex;flex-direction:column;justify-content:center">
+          <div class="mono" style="color:{C['gold']};font-size:26px;letter-spacing:.14em">MUSE EMBER HACKATHON · BUILT NOV 23 – DEC 2, 2026</div>
+          <div class="serif" style="font-size:150px;font-weight:700;margin-top:24px;line-height:1">Public Purse</div>
+          <div style="font-size:46px;margin-top:30px;color:{C['on_navy']}">Find your share of federal work.</div>
+          <div class="mono" style="position:absolute;bottom:60px;font-size:18px;color:{C['on_navy']}">An independent tool, not affiliated with SAM.gov or any agency.</div></div>""", dark)
+    if kind == "stakes":
+        stat = lambda n, t: f"""<div style="flex:1"><div class="serif" style="font-size:150px;font-weight:700;color:{C['navy']};line-height:1">{n}</div>
+          <div style="font-size:36px;line-height:1.3;margin-top:18px;max-width:640px">{t}</div></div>"""
+        return page(f"""<div style="background:{C['bg']};height:1080px;padding:80px 150px">{rail_html(set(), 0)}
+          <div class="mono" style="font-size:24px;letter-spacing:.1em;color:{C['gold_dark']};margin-top:70px">THE STAKES</div>
+          <div style="display:flex;gap:80px;margin-top:30px">{stat('3,583', 'open federal notices are set aside for small businesses')}
+          {stat('~9,300', 'janitorial contracts alone were awarded in the last three years')}</div>
+          <div class="serif" style="font-size:44px;font-weight:600;line-height:1.25;margin-top:70px;max-width:1500px">But what decides whether you can bid (a mandatory site visit, a clearance, bonding) is buried in long notices and PDFs.</div>
+          <div class="mono" style="position:absolute;bottom:56px;font-size:19px;color:{C['muted']}">SAM.gov Contract Opportunities, Nov 25, 2026 · USAspending.gov and SAM.gov award notices since Nov 26, 2023 (NAICS 561720)</div></div>""")
+    if kind == "end":
+        rows = [("Impact", "3,583 open federal notices set aside for small businesses. From notice to go/no-go in one tap."),
+                ("Muse Ember", "10,257 notices read for $5.72 · PDF attachments read natively · prompt cache for follow-ups"),
+                ("Technical depth", "96% of quoted claims found word for word; the rest flagged, never shown as fact"),
+                ("Demo", "Live on a real notice, with its real cost")]
+        r = "".join(f"""<div style="display:flex;gap:40px;padding:24px 0;border-top:2px solid #2B4566">
+          <div class="mono" style="width:330px;color:{C['gold']};font-size:24px;letter-spacing:.08em;text-transform:uppercase;padding-top:6px">✓ {html.escape(a)}</div>
+          <div style="flex:1;font-size:34px;line-height:1.3">{html.escape(b)}</div></div>""" for a, b in rows)
+        return page(f"""<div class="dark" style="height:1080px;padding:80px 150px">{rail_html({0, 1, 2, 3}, -1)}
+          <div class="serif" style="font-size:84px;font-weight:700;margin:40px 0 30px">Public Purse</div>{r}
+          <div class="mono" style="position:absolute;bottom:60px;left:150px;right:150px;font-size:22px;color:{C['on_navy']};line-height:1.6">
+          Built Nov 23 – Dec 2, 2026 · {html.escape(spend)}<br>github.com/littlepaprikalab/publicpurse · You decide, price and submit.</div></div>""", dark)
+    raise ValueError(kind)
+
+
+def term_card(n_lines, final):
+    lines = "\n".join(html.escape(t) for t in TERM_LINES[:n_lines])
+    caret = "" if final else '<span style="background:#D6DDE6">&nbsp;</span>'
+    stat = f"""<div class="serif" style="font-size:64px;font-weight:700;color:{C['gold']};margin-top:40px">10,257 notices · $5.72 · under 0.1¢ each</div>""" if final else ""
+    return page(f"""<div class="dark" style="height:1080px;padding:80px 150px">{rail_html({0}, 1)}
+      <div class="serif" style="font-size:60px;font-weight:700;margin-top:44px">Muse Ember read every open notice in the US.</div>
+      <div style="margin-top:36px;background:{C['term']};border:2px solid #22344D;border-radius:16px;overflow:hidden">
+        <div class="mono" style="background:#12233A;color:{C['on_navy']};font-size:18px;padding:12px 24px">backend/pipeline.py · national read · Nov 26, 2026, 06:52 UTC · excerpt of the real log</div>
+        <pre class="mono" style="white-space:pre-wrap;color:#D6DDE6;font-size:25px;line-height:1.55;padding:24px 28px;min-height:300px">{lines}{caret}</pre></div>{stat}</div>""",
+                "body{background:" + C["navy"] + ";color:#fff}")
+
+
+# ---------------------------------------------------------------- video
+def run(*args):
+    subprocess.run(["ffmpeg", "-v", "error", "-y", *map(str, args)], check=True)
+
+
+ENC = ["-r", "30", "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p"]
+
+
+def still(png, dur, out, fade_in=0.0, fade_out=0.0):
+    vf = ["format=yuv420p"]
+    if fade_in:
+        vf.append(f"fade=t=in:st=0:d={fade_in}")
+    if fade_out:
+        vf.append(f"fade=t=out:st={dur - fade_out}:d={fade_out}")
+    run("-loop", "1", "-framerate", "30", "-t", dur, "-i", png, "-vf", ",".join(vf), *ENC, "-t", dur, out)
+
+
+def split(bg, bez, clip, start, dur, out):
+    """The phone clip from `start` for `dur` seconds (last frame held if short), framed on bg."""
+    run("-loop", "1", "-framerate", "30", "-t", dur, "-i", bg, "-i", clip, "-loop", "1", "-framerate", "30", "-t", dur, "-i", bez,
+        "-filter_complex",
+        f"[1:v]trim=start={start},setpts=PTS-STARTPTS,scale={SCR_W}:{SCR_H}:force_original_aspect_ratio=decrease:flags=lanczos,crop=min(iw\\,{SCR_W}):min(ih\\,{SCR_H}),"
+        f"pad={SCR_W}:{SCR_H}:(ow-iw)/2:(oh-ih)/2:color=black,fps=30,tpad=stop_mode=clone:stop_duration={dur},trim=duration={dur},setpts=PTS-STARTPTS[ph];"
+        f"[0:v][ph]overlay={SCR_X}:{SCR_Y}[a];[a][2:v]overlay=0:0,format=yuv420p",
+        *ENC, "-t", dur, out)
+
+
+def srt(out):
+    """Narration rows of docs/DEMO_VIDEO.md as subtitles, for recording the voice-over."""
+    rows = [l for l in (ROOT / "docs" / "DEMO_VIDEO.md").read_text().splitlines() if re.match(r"\| \d:\d\d–\d:\d\d \|", l)]
+    ts = lambda m: f"00:{int(m.split(':')[0]):02d}:{int(m.split(':')[1]):02d},000"
+    blocks = []
+    for i, l in enumerate(rows, 1):
+        cols = [c.strip() for c in l.split("|")]
+        a, b = cols[1].split("–")
+        blocks.append(f"{i}\n{ts(a)} --> {ts(b)}\n{cols[4].strip(chr(34) + '“”')}\n")
+    out.write_text("\n".join(blocks))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--rec", required=True, type=Path, help="folder with the scene recordings (record.js)")
+    ap.add_argument("--out", required=True, type=Path)
+    ap.add_argument("--live", type=Path, help="your phone recording for 1:45-2:25 (40 s used)")
+    ap.add_argument("--spend", default="$6.25 of $10 spent (the ledger, at list prices)",
+                    help='e.g. "$6.31 of $10 spent" from the Usage page')
+    a = ap.parse_args()
+    out, cards, segs = a.out, a.out / "cards", a.out / "segments"
+    for d in (cards, segs):
+        shutil.rmtree(d, ignore_errors=True)
+        d.mkdir(parents=True)
+
+    jobs = []
+
+    def add(name, text, transparent=False):
+        (cards / f"{name}.html").write_text(text)
+        jobs.append({"html": str(cards / f"{name}.html"), "png": str(cards / f"{name}.png"), "transparent": transparent})
+        return cards / f"{name}.png"
+
+    pngs = {k: add(k, card(k, a.spend)) for k in ("title", "stakes", "end")}
+    pngs["bezel"] = add("bezel", bezel(), transparent=True)
+    for k, p in PANELS.items():
+        pngs[k] = add(k, split_bg(p))
+    pngs["live"] = add("live", split_bg(PANELS["live"], "Recorded live on a phone", placeholder=not a.live))
+    for n in range(1, len(TERM_LINES) + 1):
+        pngs[f"term{n}"] = add(f"term{n}", term_card(n, False))
+    pngs["termend"] = add("termend", term_card(len(TERM_LINES), True))
+    (cards / "jobs.json").write_text(json.dumps(jobs))
+    subprocess.run(["node", str(ROOT / "tool" / "video" / "render_cards.js"), str(cards / "jobs.json")], check=True)
+
+    parts, total = [], 0.0
+
+    def part(name):
+        parts.append(segs / f"{len(parts):02d}-{name}.mp4")
+        return parts[-1]
+
+    for dur, kind, d in segments(a.live):
+        total += dur
+        if kind == "card":
+            still(pngs[d], dur, part(d), fade_in=0.6 if d == "title" else 0, fade_out=0.8 if d == "end" else 0)
+        elif kind == "term":
+            for n, s in zip(range(1, len(TERM_LINES) + 1), (1.2, 1.5, 2.0, 2.3)):
+                still(pngs[f"term{n}"], s, part(f"term{n}"))
+            still(pngs["termend"], dur - 7.0, part("termend"))
+        elif kind == "split":
+            panel, clips = d
+            for name, start, length in clips:
+                split(pngs[panel], pngs["bezel"], a.rec / f"{name}.mp4", start, length, part(f"{panel}-{name}"))
+        elif kind == "live":
+            if d:
+                split(pngs["live"], pngs["bezel"], d, 0, dur, part("live"))
+            else:
+                run("-loop", "1", "-framerate", "30", "-t", dur, "-i", pngs["live"], "-loop", "1", "-framerate", "30", "-t", dur,
+                    "-i", pngs["bezel"], "-filter_complex", "[0:v][1:v]overlay=0:0,format=yuv420p", *ENC, "-t", dur, part("live"))
+    lst = segs / "list.txt"
+    lst.write_text("".join(f"file '{p}'\n" for p in parts))
+    final = out / "public_purse_demo.mp4"
+    run("-f", "concat", "-safe", "0", "-i", lst, "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
+        "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart", final)
+    srt(out / "narration.srt")
+    print(f"wrote {final} ({total:.0f} s planned) and {out / 'narration.srt'}")
+
+
+if __name__ == "__main__":
+    main()
