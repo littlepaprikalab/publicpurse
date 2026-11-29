@@ -6,7 +6,7 @@ explanation on the right, title and summary cards full width (plan: docs/DEMO_VI
 
 Writes OUT/public_purse_demo.mp4 (1920x1080, 30 fps, silent audio track for your voice-over)
 and OUT/narration.srt (the draft narration from docs/DEMO_VIDEO.md, timed to the video).
-Without --live, 1:45-2:25 shows a marked placeholder where your phone recording goes.
+Without --live, 1:48-2:28 shows a marked placeholder where your phone recording goes.
 
 Every number on the cards comes from the repo (sources in docs/DEMO_VIDEO.md); the terminal
 lines are an excerpt of the real pipeline log from the national read on Nov 26, 2026.
@@ -100,16 +100,17 @@ TERM_LINES = [
 def segments(live_clip):
     """(seconds, kind, details). Adds up to 180 s."""
     return [
-        (5, "card", "title"),
-        (13, "card", "stakes"),
-        (12, "term", None),
-        (15, "split", ("scale", [("browse", 0, 7.5), ("where", 0, 7.5)])),
+        (4, "card", "title"),
+        (8, "card", "stakes"),
+        (14, "card", "why"),
+        (10, "term", None),
+        (12, "split", ("scale", [("browse", 0, 6), ("where", 0, 6)])),
         (20, "split", ("impact", [("explore", 0, 20)])),
         (25, "split", ("receipts", [("explore", 20, 25)])),
         (15, "split", ("decide", [("brief", 0, 15)])),
         (40, "live", live_clip),
         (20, "split", ("checkthis", [("checkthis", 0, 20)])),
-        (7, "split", ("fun", [("fun", 0, 7)])),
+        (4, "split", ("fun", [("fun", 0, 4)])),
         (8, "card", "end"),
     ]
 
@@ -209,8 +210,19 @@ def card(kind, spend, by=""):
           <div class="mono" style="font-size:24px;letter-spacing:.1em;color:{C['gold_dark']};margin-top:70px">THE STAKES</div>
           <div style="display:flex;gap:80px;margin-top:30px">{stat('3,583', 'open federal notices are set aside for small businesses')}
           {stat('~9,300', 'janitorial contracts alone were awarded in the last three years')}</div>
-          <div class="serif" style="font-size:44px;font-weight:600;line-height:1.25;margin-top:70px;max-width:1500px">But what decides whether you can bid (a mandatory site visit, a clearance, bonding) is buried in long notices and PDFs.</div>
+          <div class="serif" style="font-size:60px;font-weight:600;margin-top:110px;color:{C['ink']}">But finding yours is hard.</div>
           <div class="mono" style="position:absolute;bottom:56px;font-size:19px;color:{C['muted']}">SAM.gov Contract Opportunities, Nov 25, 2026 · USAspending.gov and SAM.gov award notices since Nov 26, 2023 (NAICS 561720)</div></div>""")
+    if kind == "why":
+        row = lambda head, body: f"""<div style="display:flex;gap:56px;padding:30px 0;border-top:2px solid {C['line']}">
+          <div class="serif" style="width:560px;font-size:46px;font-weight:600;line-height:1.15;color:{C['navy']}">{head}</div>
+          <div style="flex:1;font-size:30px;line-height:1.4">{body}</div></div>"""
+        code = lambda t: f'<div class="mono" style="font-size:25px;background:#E7EDF5;color:{C["ink"]};padding:6px 12px;margin:4px 0;display:inline-block">{html.escape(t)}</div>'
+        return page(f"""<div style="background:{C['bg']};height:1080px;padding:80px 150px">{rail_html(set(), 0)}
+          <div class="mono" style="font-size:24px;letter-spacing:.1em;color:{C['gold_dark']};margin:56px 0 18px">WHY FINDING YOUR SHARE IS HARD</div>
+          {row('Titles read like codes', code('S201--36C24127Q0017 Windows Washing Service Amendment 0002') + '<br>' + code('S--CFO JANITORIAL SERVICES (5 YEAR)'))}
+          {row('2 in 3 don’t say where the work is', '6,614 of the 10,257 open notices give only the contracting office’s city.')}
+          {row('The deal-breakers are buried', 'A mandatory site visit, a clearance, bonding, a set-aside written as ' + code('SDVOSB Set-Aside (FAR 19.14)') + ' : in long notices and their PDF attachments.')}
+          <div class="mono" style="position:absolute;bottom:56px;font-size:19px;color:{C['muted']}">Real SAM.gov notices, Nov 25, 2026 snapshot · app/assets/notices.json</div></div>""")
     if kind == "end":
         rows = [("Impact", "3,583 open federal notices set aside for small businesses. From notice to go/no-go in one tap."),
                 ("Muse Ember", "10,257 notices read for $5.72 · PDF attachments read natively · prompt cache for follow-ups"),
@@ -281,7 +293,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--rec", required=True, type=Path, help="folder with the scene recordings (record.js)")
     ap.add_argument("--out", required=True, type=Path)
-    ap.add_argument("--live", type=Path, help="your phone recording for 1:45-2:25 (40 s used)")
+    ap.add_argument("--live", type=Path, help="your phone recording for 1:48-2:28 (40 s used)")
     ap.add_argument("--by", default="Samantha Chan", help="the builder's name on the title card")
     ap.add_argument("--spend", default="$6.25 of $10 spent (the ledger, at list prices)",
                     help='e.g. "$6.31 of $10 spent" from the Usage page')
@@ -298,7 +310,7 @@ def main():
         jobs.append({"html": str(cards / f"{name}.html"), "png": str(cards / f"{name}.png"), "transparent": transparent})
         return cards / f"{name}.png"
 
-    pngs = {k: add(k, card(k, a.spend, a.by)) for k in ("title", "stakes", "end")}
+    pngs = {k: add(k, card(k, a.spend, a.by)) for k in ("title", "stakes", "why", "end")}
     pngs["bezel"] = add("bezel", bezel(), transparent=True)
     for k, p in PANELS.items():
         pngs[k] = add(k, split_bg(p))
