@@ -81,11 +81,6 @@ PANELS = {
               "Each job sets its own reasoning effort (minimal to sort, low to read); replies are JSON; quotes are checked twice, in Python and Dart."],
         term=["$ tool/check.sh", "ok    flutter analyze", "ok    flutter test", "ok    pytest"],
         src="README → How Ember is used · tool/check.sh"),
-    "fun": dict(
-        rail=({0, 1, 2}, 3), tag="Demo · second skin",
-        head="Same app, same data, a second personality",
-        body=["Pro reads like a memo with Ember's red pencil. Fun has stickers and bright colors."],
-        src="Settings → Look"),
 }
 
 TERM_LINES = [
@@ -110,8 +105,7 @@ def segments(live_clip):
         (15, "split", ("decide", [("brief", 0, 15)])),
         (40, "live", live_clip),
         (20, "split", ("checkthis", [("checkthis", 0, 20)])),
-        (4, "split", ("fun", [("fun", 0, 4)])),
-        (8, "card", "end"),
+        (12, "card", "end"),
     ]
 
 

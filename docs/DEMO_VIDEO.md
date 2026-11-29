@@ -19,7 +19,7 @@ something they can see on screen, and keep the narration in plain words.
 | **Impact** (30%) | Who benefits, how much does it matter, could people really use it, does it fit a problem statement? | 3,583 open notices are set aside for small businesses, and about 9,300 janitorial contracts alone were awarded in the last three years (the stakes). A "Why it's hard" card shows the problem with real notices: titles that read like codes, two in three with no place of work, deal-breakers buried in the text. A caption says it needs no account, works in any state and runs on a phone (could people really use it). Maria goes from a pile of notices to a go/no-go memo with dated next steps. It fits **both** problem statements (the guide asks for one): "Cheap enough to run on everything" (every open notice, read end to end) and "Beyond text" (it reads the PDF attachments and turns them into a brief and action items) | 0:00, 0:12, 0:26, 1:33, 1:48 |
 | **Use of Meta AI tooling** (25%) | Creative? Beyond a basic integration? Anything that surprised them? | Volume: 10,257 notices for $5.72. Native PDF reading. The prompt cache made visible: a follow-up question's cost next to the first one's. Reasoning effort set per job. A measured result about Ember itself: 96% of its quoted claims matched the notice word for word | 0:26, 1:48, 2:28 |
 | **Technical depth** (20%) | Is the engineering sound, refined, made with craft? | Code checks every quote before the red pencil draws it, and flags the 4% that fail: shown with a real flagged finding on screen, not just described. Code ranks and counts, Ember only reads. Cached reads. Cost shown before and after each action. The test suite passing | 1:08, 2:28 |
-| **Demo** (25%) | Does it work, does it hold up live, is it cool to watch? | One continuous live take on a real notice with its real cost. Ember's red pencil. The Fun skin flip. On-screen captions so it reads even with the sound off | 1:48, 2:48 |
+| **Demo** (25%) | Does it work, does it hold up live, is it cool to watch? | One continuous live take on a real notice with its real cost. Ember's red pencil. On-screen captions so it reads even with the sound off | 1:48, 2:48 |
 
 **Ways to go past the bar:**
 - **Fit both problem statements.** The guide asks whether it fits one of them; it fits both. Say which
@@ -49,9 +49,9 @@ the narration doesn't have to. The "Rehearse" column opens that screen in the we
 | 1:33–1:48 | Get bid brief: the MAYBE stamp, findings with quotes, three dated action items | "Go / no-go, with dated next steps" | "Her bid brief says Maybe: check references and insurance first. Every finding has its quote, and she gets three dated next steps, starting with the December third site visit." | `screen=brief&id=demo-01&data=demo` |
 | 1:48–2:28 | **Live, one continuous take.** Settings → Data → Real snapshot (key already saved, off camera). Open a real cleaning notice (candidates below). The button shows the estimated price before the tap; tap it and hold on the real cost. Ask Ember a question, then a follow-up (its cost is much lower), then one the notice doesn't answer → "The notice doesn't say" + a draft question for the contracting officer | "LIVE · real notice · real cost", "Beyond text: Ember reads the PDF attachments", "Follow-up from the prompt cache: [Z]¢" | "Now live, on a real notice. On a phone, the brief also reads the notice's PDF attachments, where the details usually are. The app shows the price before I tap, and the cost after. Follow-up questions reuse Ember's prompt cache, so they cost a fraction of the first. And when I ask something the notice doesn't answer, Ember says so instead of guessing, and drafts a question for the contracting officer." | |
 | 2:28–2:48 | Quick cuts: the demo-06 bid brief, finding 5, "Check this: quote not found in the notice" (a real Ember reply whose quote the app couldn't find); `tool/check.sh` passing; Settings → Spend | "96% of Ember's quoted claims found word for word · 757 flagged 'Check this'", then "Reasoning effort per job · JSON · quotes checked twice (Python and Dart)", then "How it works: README → How Ember is used · Spend" | "Across the national run, ninety-six percent of Ember's quoted claims matched the notice word for word. The rest say 'Check this' instead of being shown as fact. Each job sets its own reasoning effort, and every reply is JSON the app checks." | `screen=brief&id=demo-06&data=demo`, `screen=settings&data=demo` |
-| 2:48–3:00 | Settings → Look → Fun: the same notice in the Fun skin (3 seconds). Then the end card (below) | | "Same app, second skin. All of it cost me about six and a quarter dollars of my ten. Public Purse: find your share of federal work." | `screen=notice&id=demo-01&skin=fun&data=demo` |
+| 2:48–3:00 | The end card (below), held for the last 12 seconds | | "All of it cost me about six and a quarter dollars of my ten. Public Purse: find your share of federal work." | |
 
-**End card** (hold for about 7 seconds; it's the last thing judges see before they score, so it follows
+**End card** (hold for 12 seconds; it's the last thing judges see before they score, so it follows
 the guide's order):
 
 ```
@@ -63,7 +63,7 @@ Built Nov 23 – Dec 2, 2026 · $[Y] of $10 spent
 Code, costs and how it works: github.com/littlepaprikalab/publicpurse (start at the README)
 ```
 
-If a take runs long, cut in this order: the Fun flip, the past-awards line, then the Where map. Never cut
+If a take runs long, cut in this order: the past-awards line, then the Where map. Never cut
 the live segment, the quote check or the end card: they carry the Demo, Technical depth and Impact scores.
 
 ## Links: where judges find the depth and the costs

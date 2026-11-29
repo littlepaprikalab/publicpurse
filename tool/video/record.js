@@ -48,8 +48,6 @@ const SCENES = {
   checkthis: { link: 'skin=pro&screen=brief&id=demo-06&data=demo', run: async (h) => {
     await h.hold(2.5); await h.scrollTo(/Check this: quote/, 430, 420, 5); await h.until(20.5);
   } },
-  // 2:45-2:52: the same notice in the Fun skin.
-  fun: { link: 'skin=fun&screen=notice&id=demo-01&data=demo', run: async (h) => { await h.hold(2.5); await h.scroll(220, 2); await h.until(7.5); } },
 };
 
 function serve() {
