@@ -8,7 +8,8 @@ four headings, in the same order, as the judging criteria and the video's end ca
 - Fill in `[VIDEO]`, `[Y]` (total spend from the Usage page) and `[LEFT]` (= $10 − `[Y]`).
 - If the Usage page total is far from the ledger's $6.25, the assumed list prices were off. Then write
   "about" before $5.72, or scale it.
-- Make the repo public first, so the link works when signed out.
+- Make the repo public first, so the links work when signed out. The file links point at `main`, so merge
+  this branch first.
 - If the form has a length limit, use the short description and keep the headings in the long one.
 
 ---
@@ -51,6 +52,8 @@ who runs a small cleaning company in San Antonio.
 
 ### Impact
 
+- The stakes: in janitorial work alone, about 9,300 federal contracts were awarded in the last three
+  years (USAspending.gov and SAM.gov award notices).
 - It covers every open notice in the US, not a sample, and works the same for any state and any line of
   work.
 - No account and no server: it runs on the phone, and the user's key stays in the phone's secure storage.
@@ -110,6 +113,17 @@ key. Paste a Meta Model API key in Settings for live briefs and questions.
 Everything was built during the build window (Nov 23 – Dec 2, 2026); the first commit is Nov 25. Total
 Muse Ember spend: $[Y] of $10 (Usage page screenshot attached). Reading every open notice in the US was the
 biggest item, and $[LEFT] was left.
+
+### Where to look
+
+- How Ember is used, with the cost of each job: [README → How Ember is used](https://github.com/littlepaprikalab/publicpurse#how-ember-is-used)
+- Every dollar spent: [README → Spend](https://github.com/littlepaprikalab/publicpurse#spend)
+- Data flow, and what Ember does versus what code does: [docs/ARCHITECTURE.md](https://github.com/littlepaprikalab/publicpurse/blob/main/docs/ARCHITECTURE.md)
+- The quote check: [app/lib/services/quote_check.dart](https://github.com/littlepaprikalab/publicpurse/blob/main/app/lib/services/quote_check.dart) and
+  `verify_evidence` in [backend/pipeline.py](https://github.com/littlepaprikalab/publicpurse/blob/main/backend/pipeline.py)
+- The Ember clients: [app/lib/services/ember_client.dart](https://github.com/littlepaprikalab/publicpurse/blob/main/app/lib/services/ember_client.dart) and
+  [backend/ember.py](https://github.com/littlepaprikalab/publicpurse/blob/main/backend/ember.py)
+- All checks in one command: [tool/check.sh](https://github.com/littlepaprikalab/publicpurse/blob/main/tool/check.sh)
 
 Public Purse is an independent tool, not affiliated with SAM.gov or any agency. It isn't legal or pricing
 advice: you decide, price and submit.

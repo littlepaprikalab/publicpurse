@@ -16,9 +16,9 @@ something they can see on screen, and keep the narration in plain words.
 
 | Criterion | What the guide asks | What the video shows | When |
 |---|---|---|---|
-| **Impact** (30%) | Who benefits, how much does it matter, could people really use it, does it fit a problem statement? | 3,583 open notices are set aside for small businesses. Maria goes from a pile of notices to a go/no-go memo with dated next steps. It fits **both** problem statements (the guide asks for one): "Cheap enough to run on everything" (every open notice, read end to end) and "Beyond text" (it reads the PDF attachments and turns them into a brief and action items) | 0:00, 0:15, 1:30, 1:45 |
+| **Impact** (30%) | Who benefits, how much does it matter, could people really use it, does it fit a problem statement? | 3,583 open notices are set aside for small businesses, and about 9,300 janitorial contracts alone were awarded in the last three years (the stakes). A caption says it needs no account, works in any state and runs on a phone (could people really use it). Maria goes from a pile of notices to a go/no-go memo with dated next steps. It fits **both** problem statements (the guide asks for one): "Cheap enough to run on everything" (every open notice, read end to end) and "Beyond text" (it reads the PDF attachments and turns them into a brief and action items) | 0:00, 0:15, 1:30, 1:45 |
 | **Use of Meta AI tooling** (25%) | Creative? Beyond a basic integration? Anything that surprised them? | Volume: 10,257 notices for $5.72. Native PDF reading. The prompt cache made visible: a follow-up question's cost next to the first one's. Reasoning effort set per job. A measured result about Ember itself: 96% of its quoted claims matched the notice word for word | 0:15, 1:45, 2:25 |
-| **Technical depth** (20%) | Is the engineering sound, refined, made with craft? | Code checks every quote before the red pencil draws it, and flags the 4% that fail. Code ranks and counts, Ember only reads. Cached reads. Cost shown before and after each action. The test suite passing | 1:05, 2:25 |
+| **Technical depth** (20%) | Is the engineering sound, refined, made with craft? | Code checks every quote before the red pencil draws it, and flags the 4% that fail: shown with a real flagged finding on screen, not just described. Code ranks and counts, Ember only reads. Cached reads. Cost shown before and after each action. The test suite passing | 1:05, 2:25 |
 | **Demo** (25%) | Does it work, does it hold up live, is it cool to watch? | One continuous live take on a real notice with its real cost. Ember's red pencil. The Fun skin flip. On-screen captions so it reads even with the sound off | 1:45, 2:45 |
 
 **Ways to go past the bar:**
@@ -43,13 +43,13 @@ the narration doesn't have to. The "Rehearse" column opens that screen in the we
 
 | Time | On screen | Caption | Narration (draft) | Rehearse |
 |---|---|---|---|---|
-| 0:00–0:15 | Title card, then the SAM.gov bulk CSV scrolling in a terminal or spreadsheet | "Public Purse · built Nov 23 – Dec 2, 2026 for the Muse Ember Hackathon", then "3,583 open federal notices are set aside for small businesses" | "Right now, 3,583 open federal contracts are set aside for small businesses. But for an owner who's never won one, what decides whether she can bid, like a mandatory site visit or a clearance, is buried in long notices and PDFs." | |
-| 0:15–0:45 | Terminal: `python pipeline.py build --csv … --national --dry-run` (free; prints the estimate). Then the app on the **real snapshot**: Browse all (34 lines of work), then Where (the U.S. map) | "Cheap enough to run on everything: 10,257 notices read · $5.72", then "Cached by content: a refresh pays only for new or changed notices" | "So Muse Ember read all of them. On November 25, SAM.gov's bulk file had 73,086 rows, which came down to 10,257 open notices. Ember read every one, pulling out the key facts with an exact quote for each, for $5.72 in total, under a tenth of a cent a notice. Reads are cached, so a nightly refresh only pays for new or changed notices." | `screen=browse&data=live`, `screen=where&data=live` |
-| 0:45–1:05 | Settings → Data → Made-up demo. Explore: "15 notices worth your evening" with the red circle. Custodial → Best bets chart, the sweet spot | "Made-up demo data: works with no key", then "Code ranks. Ember reads." | "Meet Maria, who runs a small cleaning company in San Antonio. This part uses labeled made-up notices, so it works without a key. 15 notices are worth her evening, and the chart puts the easy-to-win ones with time to prepare in the top right. Code does the counting and ranking; Ember only reads." | `screen=explore&data=demo`, `screen=category&cat=Custodial&data=demo` |
+| 0:00–0:18 | Title card, then the SAM.gov bulk CSV scrolling in a terminal or spreadsheet | "Public Purse · built Nov 23 – Dec 2, 2026 for the Muse Ember Hackathon", then "3,583 open federal notices are set aside for small businesses", then "~9,300 janitorial contracts awarded in 3 years (USAspending.gov, SAM.gov)" | "Right now, 3,583 open federal contracts are set aside for small businesses, and in janitorial work alone, about 9,300 were awarded in the last three years. But for an owner who's never won one, what decides whether she can bid, like a mandatory site visit or a clearance, is buried in long notices and PDFs." | |
+| 0:18–0:45 | Terminal: `python pipeline.py build --csv … --national --dry-run` (free; prints the estimate). Then the app on the **real snapshot**: Browse all (34 lines of work), then Where (the U.S. map) | "Cheap enough to run on everything: 10,257 notices read · $5.72", then "Cached by content: a refresh pays only for new or changed notices" | "So Muse Ember read all of them. On November 25, SAM.gov's bulk file had 73,086 rows, which came down to 10,257 open notices. Ember read every one, pulling out the key facts with an exact quote for each, for $5.72 in total, under a tenth of a cent a notice. Reads are cached, so a nightly refresh only pays for new or changed notices." | `screen=browse&data=live`, `screen=where&data=live` |
+| 0:45–1:05 | Settings → Data → Made-up demo. Explore: "15 notices worth your evening" with the red circle. Custodial → Best bets chart, the sweet spot | "Made-up demo data: works with no key", "No account · any state · runs on her phone · her key stays on it", then "Code ranks. Ember reads." | "Meet Maria, who runs a small cleaning company in San Antonio. This part uses labeled made-up notices, so it works without a key. 15 notices are worth her evening, and the chart puts the easy-to-win ones with time to prepare in the top right. Code does the counting and ranking; Ember only reads." | `screen=explore&data=demo`, `screen=category&cat=Custodial&data=demo` |
 | 1:05–1:30 | "See all 11 in the sweet spot" → "Nightly cleaning of a 42,000 sq ft federal office". Hold on **What Ember marked**: the red pencil circles "attendance is mandatory", with the margin note "This is the catch. Book Dec 3 today." Scroll to **Past awards like this** | "Every mark is a quote, checked by code before it's drawn" | "She opens a 42,000-square-foot federal office. Ember's red pencil marks the catch: the site visit is mandatory. Every mark uses the notice's own words, and the app checks each quote against the text before drawing it. Below are past awards like it. With real data they come from USAspending.gov, and here a company already does similar work a mile away." | `screen=notice&id=demo-01&data=demo` |
 | 1:30–1:45 | Get bid brief: the MAYBE stamp, findings with quotes, three dated action items | "Go / no-go, with dated next steps" | "Her bid brief says Maybe: check references and insurance first. Every finding has its quote, and she gets three dated next steps, starting with the December 3 site visit." | `screen=brief&id=demo-01&data=demo` |
 | 1:45–2:25 | **Live, one continuous take.** Settings → Data → Real snapshot (key already saved, off camera). Open a real cleaning notice (candidates below). The button shows the estimated price before the tap; tap it and hold on the real cost. Ask Ember a question, then a follow-up (its cost is much lower), then one the notice doesn't answer → "The notice doesn't say" + a draft question for the contracting officer | "LIVE · real notice · real cost", "Beyond text: Ember reads the PDF attachments", "Follow-up from the prompt cache: [Z]¢" | "Now live, on a real notice. On a phone, the brief also reads the notice's PDF attachments, where the details often are. It cost [X] cents, shown before and after. Her follow-up reuses Ember's prompt cache, so it costs [Z]. And when she asks something the notice doesn't answer, Ember says so instead of guessing, and drafts a question for the contracting officer." | |
-| 2:25–2:45 | Quick cuts: a finding with its quote; `tool/check.sh` passing; Settings → Spend | "96% of Ember's quoted claims found word for word · 757 flagged 'Check this'", then "Reasoning effort per job · JSON · quotes checked twice (Python and Dart)" | "Across the national run, Ember backed 18,943 claims with quotes. Code found 96% of them word for word in the notice; the other 757 say 'Check this' instead. Each job sets its own reasoning effort, minimal for sorting and low for reading, and every reply is JSON that the app checks." | `screen=settings&data=demo` |
+| 2:25–2:45 | Quick cuts: the demo-06 bid brief, finding 5, "Check this: quote not found in the notice" (a real Ember reply whose quote the app couldn't find); `tool/check.sh` passing; Settings → Spend | "96% of Ember's quoted claims found word for word · 757 flagged 'Check this'", then "Reasoning effort per job · JSON · quotes checked twice (Python and Dart)", then "How it works: README → Receipts · Spend" | "Across the national run, Ember backed 18,943 claims with quotes. Code found 96% of them word for word in the notice; the other 757 say 'Check this' instead. Each job sets its own reasoning effort, minimal for sorting and low for reading, and every reply is JSON that the app checks." | `screen=brief&id=demo-06&data=demo`, `screen=settings&data=demo` |
 | 2:45–3:00 | Settings → Look → Fun: the same notice in the Fun skin (3 seconds). Then the end card (below) | | "Same app, second skin. Everything you've seen cost [Y] dollars of the ten. Public Purse: find your share of federal work." | `screen=notice&id=demo-01&skin=fun&data=demo` |
 
 **End card** (hold for about 7 seconds; it's the last thing judges see before they score, so it follows
@@ -60,17 +60,42 @@ IMPACT          3,583 open federal notices set aside for small businesses. Notic
 MUSE EMBER      10,257 notices read for $5.72 · PDF attachments read natively · prompt cache for follow-ups
 TECHNICAL DEPTH 96% of quoted claims found word for word; the rest flagged, never shown as fact
 DEMO            Live on a real notice: [X]¢
-Built Nov 23 – Dec 2, 2026 · $[Y] of $10 spent · github.com/littlepaprikalab/publicpurse
+Built Nov 23 – Dec 2, 2026 · $[Y] of $10 spent
+Code, costs and how it works: github.com/littlepaprikalab/publicpurse (start at the README)
 ```
 
 If a take runs long, cut in this order: the Fun flip, the past-awards line, then the Where map. Never cut
 the live segment, the quote check or the end card: they carry the Demo, Technical depth and Impact scores.
+
+## Links: where judges find the depth and the costs
+
+Nobody can click a link inside a video, so the video only points, and the clickable links go in the
+project description (`docs/SUBMISSION.md`) and the README.
+- **In the video:** show the repo URL on the end card and a short caption at the technical-depth moment
+  ("How it works: README → Receipts · Spend"). Don't show file paths for more than a second or two;
+  they're unreadable at video speed and eat time.
+- **In the description:** direct links to the README's Spend and "How Ember is used" sections, the
+  architecture doc, the quote check (`app/lib/services/quote_check.dart`, `verify_evidence` in
+  `backend/pipeline.py`) and the checks (`tool/check.sh`).
+- **One gap to fix first:** the README says all spend is logged in `backend/data/ledger.json`, but that
+  folder is git-ignored, so the file isn't in the repo. The ledger only holds token counts and dollars
+  (no keys or prompts). Either commit it from the laptop that ran the pipeline
+  (`git add -f backend/data/ledger.json`), or change the README line to point at the Usage screenshot.
+
+## The biggest risk: recording on a phone
+
+Two of the strongest Meta-tooling moments, Ember reading the PDF attachments and the prompt cache's
+cheaper follow-up, only happen on a phone; the web build can't download SAM.gov files. Without them,
+"Use of Meta AI tooling" rests on the $5.72 national read and a spoken line. Building the Android app
+needs a machine with the Android SDK (`flutter build apk`). If that isn't possible by Dec 1, record the
+web build and show the national read's terminal run and the cost table at more length instead.
 
 ## Numbers to say (and where they come from)
 
 | Number | Source |
 |---|---|
 | 73,086 rows → 10,257 open notices, 34 lines of work | `app/assets/notices.json` (`counts`, `categories`), from the Nov 25 bulk CSV |
+| About 9,300 janitorial contracts awarded in 3 years (9,269 since Nov 26, 2023, NAICS 561720, nationwide) | `awards.national["561720"].count` in `app/assets/notices.json`: USAspending.gov's count plus SAM.gov award notices it doesn't have, without duplicates (`backend/awards.py`) |
 | 3,583 set aside for small businesses | `set_aside` in `app/assets/notices.json`: every small-business program in SAM.gov's set-aside field (Total, Partial, SDVOSB, HUBZone, WOSB, 8(a), VOSB, the Indian small business set-aside, and 16 sole-source awards under those programs), but not Local Area, Buy Indian, Indian Economic Enterprise or "No set aside used". 5,426 notices name no set-aside, so the true count may be higher |
 | 10,229 read by Ember for $5.72 (16 declined by Ember's content filter, 12 had no text) | README → Spend |
 | 18,943 quoted claims: 18,186 (96%) with a quote found word for word, 757 flagged "Check this" | counted from `app/assets/notices.json` on Nov 29: each (notice, field) with a verified quote in `evidence`, against the fields listed in `unverified` |
