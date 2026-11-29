@@ -101,7 +101,7 @@ Check: the four test cases in `ASK_EMBER.md` pass.
 From the participant guide on the event's Details page (sign-in needed; read Nov 29). Submit at
 `https://cerebralvalley.ai/e/muse-ember-hackathon/hackathon/submit` before **Wed Dec 2, 9 PM ET**.
 
-- [ ] **3-minute demo video** at a link judges can open (script in `docs/PRODUCT.md`). Show only what was
+- [ ] **3-minute demo video** at a link judges can open (shot list and checklist in `docs/DEMO_VIDEO.md`). Show only what was
       built during the build window (Nov 23 – Dec 2). Judges must be able to tell what was made during the
       event, or the entry is disqualified. Everything here was (first commit Nov 25), so say so once in
       the video and in the description; the README says it too.
