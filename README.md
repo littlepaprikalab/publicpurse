@@ -7,7 +7,9 @@ SAM.gov notices overnight. The app shows the handful worth your evening, marks u
 decides whether you can bid, writes a go/no-go brief, and answers follow-up questions — each backed by
 quotes from the notice that the app checks itself.
 
-Built for the Muse Ember Hackathon (Cerebral Valley), November to December 2026.
+Built for the Muse Ember Hackathon (Cerebral Valley), November to December 2026. Everything in this
+repository was built during the hackathon's build window (Nov 23 – Dec 2, 2026); the first commit is
+Nov 25.
 
 Public Purse is an independent tool, not affiliated with SAM.gov or any government agency.
 Not legal or pricing advice: you decide, price and submit.

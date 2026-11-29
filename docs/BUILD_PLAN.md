@@ -103,7 +103,8 @@ From the participant guide on the event's Details page (sign-in needed; read Nov
 
 - [ ] **3-minute demo video** at a link judges can open (script in `docs/PRODUCT.md`). Show only what was
       built during the build window (Nov 23 – Dec 2). Judges must be able to tell what was made during the
-      event, or the entry is disqualified.
+      event, or the entry is disqualified. Everything here was (first commit Nov 25), so say so once in
+      the video and in the description; the README says it too.
 - [ ] **Public GitHub repository.** This repo is private today. Before making it public, check that no
       key is in the history (`.env` and `*.key` are git-ignored, and a quick pattern scan on Nov 29 found
       none). Then double-check that the repo opens while signed out.

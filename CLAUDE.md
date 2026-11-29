@@ -26,8 +26,9 @@ design/     tokens.json, screens/*.png (what each screen should look like), mock
 docs/       specs
 ```
 
-The code in `app/` and `backend/` is a working prototype from the design phase ("Opportunity Explorer").
-The backend tests pass. **The Flutter code has never been compiled**; expect to fix analyzer errors first.
+All of the code was written during the hackathon's build window (Nov 23 – Dec 2); the first commit is Nov 25.
+The kickoff commit's starter code was called "Opportunity Explorer"; it has since been compiled and built out
+through M7 (status in `docs/BUILD_PLAN.md`).
 
 ## Commands
 
