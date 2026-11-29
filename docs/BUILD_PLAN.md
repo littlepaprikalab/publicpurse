@@ -108,7 +108,7 @@ From the participant guide on the event's Details page (sign-in needed; read Nov
 - [ ] **Public GitHub repository.** This repo is private today. Before making it public, check that no
       key is in the history (`.env` and `*.key` are git-ignored, and a quick pattern scan on Nov 29 found
       none). Then double-check that the repo opens while signed out.
-- [ ] **Project description.**
+- [ ] **Project description:** drafted in `docs/SUBMISSION.md` (fill in the video link and the spend).
 - [ ] **Proof of usage:** on the Meta Model API Usage page (`dev.meta.ai/usage`), set the dates to
       Nov 23 – Dec 2, filter to Muse Ember, and take a screenshot showing total tokens and spend. (The
       Muse Code trajectory export applies only to projects built with Muse Code.)

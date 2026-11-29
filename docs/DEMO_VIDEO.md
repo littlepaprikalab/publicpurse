@@ -110,6 +110,5 @@ fixed at Nov 25.
 - Burn the captions into the video, since some judges watch with the sound off.
 - Upload the video somewhere judges can open without signing in (YouTube unlisted, Loom, or similar). Then
   open the link in a private window to check.
-- Give the project description the same four headings as the end card (Impact, Use of Meta AI tooling,
-  Technical depth, Demo), with the same numbers, plus "built Nov 23 – Dec 2" and the total spend from the
-  Usage screenshot.
+- Paste the project description from `docs/SUBMISSION.md`. It uses the same four headings and numbers
+  as the end card; fill in the video link and the total spend from the Usage screenshot.

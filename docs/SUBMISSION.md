@@ -1,0 +1,115 @@
+# Submission text
+
+Text to paste into the submission form
+(`https://cerebralvalley.ai/e/muse-ember-hackathon/hackathon/submit`). The description uses the same
+four headings, in the same order, as the judging criteria and the video's end card.
+
+**Before you paste:**
+- Fill in `[VIDEO]`, `[Y]` (total spend from the Usage page) and `[LEFT]` (= $10 − `[Y]`).
+- If the Usage page total is far from the ledger's $6.25, the assumed list prices were off. Then write
+  "about" before $5.72, or scale it.
+- Make the repo public first, so the link works when signed out.
+- If the form has a length limit, use the short description and keep the headings in the long one.
+
+---
+
+## Name
+
+Public Purse
+
+## Tagline
+
+Find your share of federal work. Muse Ember reads every open federal notice so a small business can find
+the few it can actually win.
+
+## Short description
+
+Public Purse helps a small business find federal contracts it can actually win. Muse Ember read all
+10,257 open SAM.gov notices for $5.72, pulling out the details that decide whether you can bid, each
+backed by a quote that code checks word for word. The app turns that into a short list, a go/no-go brief
+with dated next steps, and answers to follow-up questions, live on a phone, usually for under a cent each.
+
+## Description
+
+3,583 open federal notices on SAM.gov are set aside for small businesses. But for an owner who has never
+won a contract, what decides whether she can bid (a mandatory site visit, a clearance, bonding, a
+set-aside she qualifies for) is buried in long notices and PDF attachments.
+
+Public Purse is a phone app (Flutter: Android, iOS and web) for that owner. In the demo she's Maria,
+who runs a small cleaning company in San Antonio.
+
+- **Discover:** a morning bulletin of the notices worth her evening, a "sweet spot" chart of jobs that are
+  easy to win and still have time to prepare, a map, and search in plain English.
+- **Understand:** each notice as a case file. Ember's red pencil marks the catch in the notice's own
+  words and explains the jargon. Past awards like it come from USAspending.gov and SAM.gov award
+  notices, including a possible incumbent nearby (code only, no Ember, no cost).
+- **Decide:** a bid brief with BID, MAYBE or PASS, findings that each carry a quote, risks, and dated
+  action items. On a phone it also reads the notice's PDF attachments, up to 60 MB.
+- **Ask:** follow-up questions answered only from the notice, with checked quotes. When the notice doesn't
+  say, Ember says so and drafts a question for the contracting officer.
+- **Act:** save notices, tick off action items, and get an alert when a saved notice is amended.
+
+### Impact
+
+- It covers every open notice in the US, not a sample, and works the same for any state and any line of
+  work.
+- No account and no server: it runs on the phone, and the user's key stays in the phone's secure storage.
+  Demo mode works offline with no key, so anyone can try the whole flow.
+- It fits both of the hackathon's problem statements. "Cheap enough to run on everything": every open
+  notice, read end to end on real data. "Beyond text": Ember reads the PDF attachments and turns them into
+  a decision and dated action items.
+
+### Use of Meta AI tooling
+
+Every model call goes to Muse Ember through the Meta Model API.
+
+- **Volume.** On Nov 25, SAM.gov's bulk file had 73,086 rows, which came down to 10,257 open notices.
+  Ember read 10,229 of them for $5.72, under a tenth of a cent each; 16 were declined by its content
+  filter and 12 had no text. It sorted them into 34 lines of work and pulled out the key facts, each with
+  a quote. Reads are cached by content, so a refresh pays only for new or changed notices.
+- **PDFs, natively.** Briefs and answers send the notice's attachments as PDF file parts, most useful
+  first (statement of work before clauses and forms). They're streamed, so a 60 MB bundle doesn't stall
+  the phone.
+- **Prompt caching.** Ask sends the notice and its files first and the question last, with a prompt cache
+  key, so follow-ups hit the cache. Measured: $0.0058 for a first question and $0.0006 for the next.
+- **Reasoning effort per job:** minimal for sorting titles and turning a search into filters, low for
+  reading notices, briefs and answers. Every reply comes back in JSON mode.
+- **A finding about Ember:** Ember backed 18,943 claims with quotes, and code found 96% of those quotes
+  word for word in the notice.
+
+### Technical depth
+
+- **Ember reads, code counts.** Every count, rank, distance, chart, date difference and match score is
+  computed in Dart or Python. The model is never asked to count or rank.
+- **Receipts.** Every quote is checked against the source text, in Python in the pipeline and again in
+  Dart in the app. A quote that isn't found is dropped and its item says "Check this" (757 times in the
+  national run). The red pencil draws only on verified words, and saved briefs are re-checked when shown,
+  in case the notice was amended.
+- **Real data, handled with care.** Amendments arrive as new rows under the same solicitation number, so
+  the pipeline groups them. Two thirds of open notices name no place of work, and a contracting office's
+  city is never counted as the place of work.
+- **Cost guard.** Every action shows its price before and its cost after, Settings keeps a running spend
+  meter, and the pipeline has `--dry-run` and `--max-usd`.
+- **Built to hold up.** `flutter analyze` is clean, and the Flutter and Python test suites pass. They
+  cover the data contract (every bundled quote passes the app's own check), the Ember client (retries,
+  cancel, timeouts, billing), the four Ask Ember cases, a fabricated quote showing "Check this", and a
+  smoke test that opens every screen in both skins with both data sets. Accessible as built: 44 px touch targets, 4.5:1 contrast, screen-reader
+  labels on every chart and map, and no overflow at 200% text on a 320 px phone. A browser script walks
+  the main flow by accessible labels.
+
+### Demo
+
+Video: [VIDEO]. The first part uses labeled made-up notices, so it works without a key. The live part
+runs on a real notice, with its real cost on screen.
+
+Try it: https://github.com/littlepaprikalab/publicpurse. Run `cd app && flutter run`; demo mode needs no
+key. Paste a Meta Model API key in Settings for live briefs and questions.
+
+### Built during the hackathon, under budget
+
+Everything was built during the build window (Nov 23 – Dec 2, 2026); the first commit is Nov 25. Total
+Muse Ember spend: $[Y] of $10 (Usage page screenshot attached). Reading every open notice in the US was the
+biggest item, and $[LEFT] was left.
+
+Public Purse is an independent tool, not affiliated with SAM.gov or any agency. It isn't legal or pricing
+advice: you decide, price and submit.
