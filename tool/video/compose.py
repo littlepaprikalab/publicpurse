@@ -69,7 +69,7 @@ PANELS = {
     "live": dict(
         rail=({0, 1, 2}, 3), tag="Demo · live on a real notice",
         head="Live, with its real cost on screen",
-        body=["On a phone the brief reads the notice's PDF attachments: beyond text.",
+        body=["In the Android app the brief also reads the notice's PDF attachments: beyond text.",
               "The price shows before the tap and the cost after.",
               "Follow-ups reuse Ember's prompt cache (measured: $0.0058 for a first question, $0.0006 for the next).",
               "When the notice doesn't say, Ember says so and drafts a question for the contracting officer."],
@@ -309,6 +309,8 @@ def main():
     ap.add_argument("--rec", required=True, type=Path, help="folder with the scene recordings (record.js)")
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--live", type=Path, help="your phone recording for 1:48-2:28 (40 s used)")
+    ap.add_argument("--live-label", default="Recorded live in the Android emulator",
+                    help="the caption under the live clip (say where it was recorded)")
     ap.add_argument("--by", default="Samantha Chan", help="the builder's name on the title card")
     ap.add_argument("--spend", default="$6.25 of $10 spent (the ledger, at list prices)",
                     help='e.g. "$6.31 of $10 spent" from the Usage page')
@@ -329,7 +331,7 @@ def main():
     pngs["bezel"] = add("bezel", bezel(), transparent=True)
     for k, p in PANELS.items():
         pngs[k] = add(k, split_bg(p))
-    pngs["live"] = add("live", split_bg(PANELS["live"], "Recorded live on a phone", placeholder=not a.live))
+    pngs["live"] = add("live", split_bg(PANELS["live"], a.live_label, placeholder=not a.live))
     for n in range(1, len(TERM_LINES) + 1):
         pngs[f"term{n}"] = add(f"term{n}", term_card(n, False))
     pngs["termend"] = add("termend", term_card(len(TERM_LINES), True))
