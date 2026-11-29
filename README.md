@@ -26,7 +26,8 @@ flutter build web --no-web-resources-cdn      # web; works offline once loaded
 No key needed. The app opens on clearly labeled **made-up demo data** (72 notices around San Antonio)
 with saved Ember briefs and answers, so the whole flow works offline. One tap on Explore (or Settings →
 Data) switches to the **real national snapshot** from SAM.gov: all 10,257 open notices across the US on
-Nov 25, 2026, every one read by Ember (fields, a plain summary and quotes checked against the text). Paste a Meta
+Nov 25, 2026, read by Ember (10,229 of them; 16 were declined by its content filter and 12 had no text: fields,
+a plain summary and quotes checked against the text). Paste a Meta
 Model API key in Settings → Keys to run live briefs and questions; the key stays in the device's secure
 storage and is sent only to `api.meta.ai`. On phones, briefs also read a notice's attachments from SAM.gov's
 public listing, no SAM.gov key needed (a key is the backup), and Ask Ember answers from them too: the files

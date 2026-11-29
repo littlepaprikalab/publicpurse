@@ -37,8 +37,8 @@ CRITERIA = ["Impact", "Muse Ember", "Technical depth", "Demo"]
 PANELS = {
     "scale": dict(
         rail=({0}, 1), tag="Muse Ember · cheap enough to run on everything",
-        big="$5.72", head="Every open federal notice in the US, read end to end",
-        body=["10,229 notices read by Ember: the key facts, a plain summary and an exact quote for each claim.",
+        big="$5.72", head="Every open federal notice in the US, sorted and read",
+        body=["10,229 of the 10,257 read by Ember: the key facts, a plain summary and an exact quote for each claim. (16 were declined by its content filter; 12 had no text.)",
               "Code sorts them into 34 lines of work and maps them.",
               "Reads are cached, so a refresh pays only for new or changed notices."],
         chips=["Real SAM.gov data", "Nov 25, 2026 snapshot"],
@@ -83,13 +83,19 @@ PANELS = {
         src="README → How Ember is used · tool/check.sh"),
 }
 
+# Lines starting with "# " are our labels, drawn dimmer; the rest is the log, verbatim.
 TERM_LINES = [
+    "# the national read, 06:52 UTC",
     "73,086 rows -> 10,257 open solicitations",
     "  read 10,000 of 10,066; spend this run $5.6582",
-    "Filled fields for 10,225 notices (739 had a quote that didn't check out). Spend this run $5.6848",
     "Wrote data/notices_us.json: 10,257 notices, 13 Unclear, 32 category summaries. "
     "Spend this run $5.7134, all runs $6.2409 over 10475 calls (ledger in data/ledger.json)",
+    "# the final rebuild, after filling the gaps, 07:49 UTC",
+    "Filled fields for 10,229 notices (739 had a quote that didn't check out). Spend this run $0.0008",
+    "Wrote data/notices_us.json: 10,257 notices, 13 Unclear, 34 category summaries. "
+    "Spend this run $0.0008, all runs $6.2473 over 10483 calls (ledger in data/ledger.json)",
 ]
+TERM_TIMES = (0.6, 0.8, 0.9, 1.4, 0.7, 1.1, 1.5)  # seconds each line takes to appear; the rest holds
 
 
 def segments(live_clip):
@@ -101,10 +107,10 @@ def segments(live_clip):
         (10, "term", None),
         (12, "split", ("scale", [("browse", 0, 6), ("where", 0, 6)])),
         (20, "split", ("impact", [("explore", 0, 20)])),
-        (25, "split", ("receipts", [("explore", 20, 25)])),
+        (25, "split", ("receipts", [("explore", 20, 25, (6.5, 12.5, (30, 585, 720, 295)))])),  # zoom: the red pencil's catch
         (15, "split", ("decide", [("brief", 0, 15)])),
         (40, "live", live_clip),
-        (20, "split", ("checkthis", [("checkthis", 0, 20)])),
+        (20, "split", ("checkthis", [("checkthis", 0, 20, (7.0, 19.0, (30, 760, 720, 200)))])),  # zoom: "Check this"
         (12, "card", "end"),
     ]
 
@@ -219,7 +225,7 @@ def card(kind, spend, by=""):
           <div class="mono" style="position:absolute;bottom:56px;font-size:19px;color:{C['muted']}">Real SAM.gov notices, Nov 25, 2026 snapshot · app/assets/notices.json</div></div>""")
     if kind == "end":
         rows = [("Impact", "3,583 open federal notices set aside for small businesses. From notice to go/no-go in one tap."),
-                ("Muse Ember", "10,257 notices read for $5.72 · PDF attachments read natively · prompt cache for follow-ups"),
+                ("Muse Ember", "10,229 notices read for $5.72 · PDF attachments read natively · prompt cache for follow-ups"),
                 ("Technical depth", "96% of quoted claims found word for word; the rest flagged, never shown as fact"),
                 ("Demo", "Live on a real notice, with its real cost")]
         r = "".join(f"""<div style="display:flex;gap:40px;padding:24px 0;border-top:2px solid #2B4566">
@@ -233,14 +239,15 @@ def card(kind, spend, by=""):
 
 
 def term_card(n_lines, final):
-    lines = "\n".join(html.escape(t) for t in TERM_LINES[:n_lines])
+    lines = "\n".join(f'<span style="color:#8FA3BD;font-style:italic">{html.escape(t)}</span>' if t.startswith("# ")
+                      else html.escape(t) for t in TERM_LINES[:n_lines])
     caret = "" if final else '<span style="background:#D6DDE6">&nbsp;</span>'
-    stat = f"""<div class="serif" style="font-size:64px;font-weight:700;color:{C['gold']};margin-top:40px">10,257 notices · $5.72 · under 0.1¢ each</div>""" if final else ""
+    stat = f"""<div class="serif" style="font-size:60px;font-weight:700;color:{C['gold']};margin-top:30px">10,229 notices read · $5.72 · under 0.1¢ each</div>""" if final else ""
     return page(f"""<div class="dark" style="height:1080px;padding:80px 150px">{rail_html({0}, 1)}
-      <div class="serif" style="font-size:60px;font-weight:700;margin-top:44px">Muse Ember read every open notice in the US.</div>
-      <div style="margin-top:36px;background:{C['term']};border:2px solid #22344D;border-radius:16px;overflow:hidden">
-        <div class="mono" style="background:#12233A;color:{C['on_navy']};font-size:18px;padding:12px 24px">backend/pipeline.py · national read · Nov 26, 2026, 06:52 UTC · excerpt of the real log</div>
-        <pre class="mono" style="white-space:pre-wrap;color:#D6DDE6;font-size:25px;line-height:1.55;padding:24px 28px;min-height:300px">{lines}{caret}</pre></div>{stat}</div>""",
+      <div class="serif" style="font-size:60px;font-weight:700;margin-top:44px">Muse Ember read the open notices across the US.</div>
+      <div style="margin-top:28px;background:{C['term']};border:2px solid #22344D;border-radius:16px;overflow:hidden">
+        <div class="mono" style="background:#12233A;color:{C['on_navy']};font-size:18px;padding:12px 24px">backend/pipeline.py · Nov 26, 2026 · excerpts of the real log (labels in grey are ours)</div>
+        <pre class="mono" style="white-space:pre-wrap;color:#D6DDE6;font-size:23px;line-height:1.5;padding:22px 28px;min-height:420px">{lines}{caret}</pre></div>{stat}</div>""",
                 "body{background:" + C["navy"] + ";color:#fff}")
 
 
@@ -261,14 +268,28 @@ def still(png, dur, out, fade_in=0.0, fade_out=0.0):
     run("-loop", "1", "-framerate", "30", "-t", dur, "-i", png, "-vf", ",".join(vf), *ENC, "-t", dur, out)
 
 
-def split(bg, bez, clip, start, dur, out):
-    """The phone clip from `start` for `dur` seconds (last frame held if short), framed on bg."""
+ZOOM_W, ZOOM_Y = 860, 540  # a zoomed-in strip of the phone, centered on the left half
+
+
+def split(bg, bez, clip, start, dur, out, zoom=None):
+    """The phone clip from `start` for `dur` seconds (last frame held if short), framed on bg.
+    zoom = (from, to, (x, y, w, h)): between those seconds, a magnified strip of that part of the
+    recording (in its own 780x1688 pixels) fades in over the phone, with a gold edge."""
+    base = (f"[1:v]trim=start={start},setpts=PTS-STARTPTS,fps=30,tpad=stop_mode=clone:stop_duration={dur},"
+            f"trim=duration={dur},setpts=PTS-STARTPTS")
+    phone = (f"scale={SCR_W}:{SCR_H}:force_original_aspect_ratio=decrease:flags=lanczos,crop=min(iw\\,{SCR_W}):min(ih\\,{SCR_H}),"
+             f"pad={SCR_W}:{SCR_H}:(ow-iw)/2:(oh-ih)/2:color=black")
+    if zoom:
+        t0, t1, (x, y, w, h) = zoom
+        fc = (f"{base},split[s1][s2];[s1]{phone}[ph];"
+              f"[s2]crop={w}:{h}:{x}:{y},scale={ZOOM_W}:-2:flags=lanczos,pad=iw+16:ih+16:8:8:color={C['gold']},format=rgba,"
+              f"fade=t=in:st={t0}:d=0.35:alpha=1,fade=t=out:st={t1 - 0.35}:d=0.35:alpha=1[zm];"
+              f"[0:v][ph]overlay={SCR_X}:{SCR_Y}[a];[a][2:v]overlay=0:0[b];"
+              f"[b][zm]overlay=(940-w)/2:{ZOOM_Y}-h/2:enable='between(t,{t0},{t1})',format=yuv420p")
+    else:
+        fc = f"{base},{phone}[ph];[0:v][ph]overlay={SCR_X}:{SCR_Y}[a];[a][2:v]overlay=0:0,format=yuv420p"
     run("-loop", "1", "-framerate", "30", "-t", dur, "-i", bg, "-i", clip, "-loop", "1", "-framerate", "30", "-t", dur, "-i", bez,
-        "-filter_complex",
-        f"[1:v]trim=start={start},setpts=PTS-STARTPTS,scale={SCR_W}:{SCR_H}:force_original_aspect_ratio=decrease:flags=lanczos,crop=min(iw\\,{SCR_W}):min(ih\\,{SCR_H}),"
-        f"pad={SCR_W}:{SCR_H}:(ow-iw)/2:(oh-ih)/2:color=black,fps=30,tpad=stop_mode=clone:stop_duration={dur},trim=duration={dur},setpts=PTS-STARTPTS[ph];"
-        f"[0:v][ph]overlay={SCR_X}:{SCR_Y}[a];[a][2:v]overlay=0:0,format=yuv420p",
-        *ENC, "-t", dur, out)
+        "-filter_complex", fc, *ENC, "-t", dur, out)
 
 
 def srt(out):
@@ -326,13 +347,13 @@ def main():
         if kind == "card":
             still(pngs[d], dur, part(d), fade_in=0.6 if d == "title" else 0, fade_out=0.8 if d == "end" else 0)
         elif kind == "term":
-            for n, s in zip(range(1, len(TERM_LINES) + 1), (1.2, 1.5, 2.0, 2.3)):
+            for n, s in zip(range(1, len(TERM_LINES) + 1), TERM_TIMES):
                 still(pngs[f"term{n}"], s, part(f"term{n}"))
-            still(pngs["termend"], dur - 7.0, part("termend"))
+            still(pngs["termend"], dur - sum(TERM_TIMES), part("termend"))
         elif kind == "split":
             panel, clips = d
-            for name, start, length in clips:
-                split(pngs[panel], pngs["bezel"], a.rec / f"{name}.mp4", start, length, part(f"{panel}-{name}"))
+            for name, start, length, *zoom in clips:
+                split(pngs[panel], pngs["bezel"], a.rec / f"{name}.mp4", start, length, part(f"{panel}-{name}"), *zoom)
         elif kind == "live":
             if d:
                 split(pngs["live"], pngs["bezel"], d, 0, dur, part("live"))

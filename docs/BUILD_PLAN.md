@@ -13,7 +13,7 @@
 | M6 Saved and alerts | done | snapshot diff; the demo's amended notice raises an alert |
 | M7 Polish | done except the owner's steps | accessibility, states, airplane mode and README done; **the video, making the repo public, the usage screenshot and submitting** remain (checklist in M7) |
 | Extra: national city table | done | every U.S. place (32,109) for the business's city; ambiguous names ask for the state |
-| Extra: national edition | done | Ember read all 10,257 open notices across the US for $5.72 (34 category summaries); the bundled real snapshot. Notices with no place of work show their office's city, marked |
+| Extra: national edition | done | Ember read 10,229 of the 10,257 open notices across the US for $5.72 (34 category summaries); the bundled real snapshot. Notices with no place of work show their office's city, marked |
 | Extra: past awards | done | USAspending + SAM award notices per notice's trade and state, nationwide fallback, possible incumbents; no Ember, $0 |
 
 Nothing from the cut list was cut. Total Ember spend so far: $6.25 of $10 (ledger: `backend/data/ledger.json`).
@@ -118,7 +118,7 @@ From the participant guide on the event's Details page (sign-in needed; read Nov
 
 Judging: Impact 30%, Use of Meta AI tooling 25%, Technical depth 20%, Demo 25%. Prizes: Best Frontier
 Build and Scale the Real World ($2,500 each; one project can win both). Scale the Real World rewards work
-"at a scale, speed, or unit cost that only works because of Ember", and Ember reading all 10,257 open
+"at a scale, speed, or unit cost that only works because of Ember", and Ember reading 10,229 of the 10,257 open
 notices for $5.72 fits that.
 
 ## If time runs short, cut in this order

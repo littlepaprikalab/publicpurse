@@ -20,14 +20,14 @@ Public Purse
 
 ## Tagline
 
-Find your share of federal work. Muse Ember reads every open federal notice so a small business can find
+Find your share of federal work. Muse Ember reads the open federal notices so a small business can find
 the few it can actually win.
 
 ## Short description
 
-Public Purse helps a small business find federal contracts it can actually win. Muse Ember read all
-10,257 open SAM.gov notices for $5.72, pulling out the details that decide whether you can bid, each
-backed by a quote that code checks word for word. The app turns that into a short list, a go/no-go brief
+Public Purse helps a small business find federal contracts it can actually win. Muse Ember read
+10,229 of the 10,257 open SAM.gov notices for $5.72 (the rest were declined by its content filter or had
+no text), pulling out the details that decide whether you can bid, each backed by a quote that code checks word for word. The app turns that into a short list, a go/no-go brief
 with dated next steps, and answers to follow-up questions, live on a phone, usually for under a cent each.
 
 ## Description
@@ -58,7 +58,7 @@ who runs a small cleaning company in San Antonio.
   work.
 - No account and no server: it runs on the phone, and the user's key stays in the phone's secure storage.
   Demo mode works offline with no key, so anyone can try the whole flow.
-- It fits both of the hackathon's problem statements. "Cheap enough to run on everything": every open
+- It fits both of the hackathon's problem statements. "Cheap enough to run on everything": the open
   notice, read end to end on real data. "Beyond text": Ember reads the PDF attachments and turns them into
   a decision and dated action items.
 
@@ -111,7 +111,7 @@ key. Paste a Meta Model API key in Settings for live briefs and questions.
 ### Built during the hackathon, under budget
 
 Everything was built during the build window (Nov 23 – Dec 2, 2026); the first commit is Nov 25. Total
-Muse Ember spend: $[Y] of $10 (Usage page screenshot attached). Reading every open notice in the US was the
+Muse Ember spend: $[Y] of $10 (Usage page screenshot attached). Reading the open notices across the US was the
 biggest item, and $[LEFT] was left.
 
 ### Where to look
