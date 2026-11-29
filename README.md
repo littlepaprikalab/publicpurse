@@ -70,7 +70,14 @@ filter occasionally declines a notice; the app says so plainly and never invents
 
 ## Spend
 
-**$6.25 of the $10 credit** (10,483 calls), all of it logged in `backend/data/ledger.json`:
+**$6.25 of the $10 credit** (10,483 calls), counted by the pipeline's ledger,
+[`backend/data/ledger.json`](backend/data/ledger.json). The committed file is the ledger after the national read:
+10,482 calls, 10,730,010 input tokens (5,174,148 of them cached), 11,340,434 output tokens, $6.2465. The final
+rebuild on Nov 26 made one more call ($0.0008), for $6.2473 over 10,483 calls; that last version of the file
+wasn't kept, so its token counts aren't known. The ledger prices tokens at list rates; the Usage page
+screenshot in the submission shows what was billed.
+
+Where it went:
 
 | | |
 |---|---|

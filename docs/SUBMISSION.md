@@ -117,7 +117,8 @@ biggest item, and $[LEFT] was left.
 ### Where to look
 
 - How Ember is used, with the cost of each job: [README → How Ember is used](https://github.com/littlepaprikalab/publicpurse#how-ember-is-used)
-- Every dollar spent: [README → Spend](https://github.com/littlepaprikalab/publicpurse#spend)
+- Every dollar spent: [README → Spend](https://github.com/littlepaprikalab/publicpurse#spend) and the token ledger,
+  [backend/data/ledger.json](https://github.com/littlepaprikalab/publicpurse/blob/main/backend/data/ledger.json)
 - Data flow, and what Ember does versus what code does: [docs/ARCHITECTURE.md](https://github.com/littlepaprikalab/publicpurse/blob/main/docs/ARCHITECTURE.md)
 - The quote check: [app/lib/services/quote_check.dart](https://github.com/littlepaprikalab/publicpurse/blob/main/app/lib/services/quote_check.dart) and
   `verify_evidence` in [backend/pipeline.py](https://github.com/littlepaprikalab/publicpurse/blob/main/backend/pipeline.py)

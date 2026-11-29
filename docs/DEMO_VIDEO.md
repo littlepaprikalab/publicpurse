@@ -77,10 +77,8 @@ project description (`docs/SUBMISSION.md`) and the README.
 - **In the description:** direct links to the README's Spend and "How Ember is used" sections, the
   architecture doc, the quote check (`app/lib/services/quote_check.dart`, `verify_evidence` in
   `backend/pipeline.py`) and the checks (`tool/check.sh`).
-- **One gap to fix first:** the README says all spend is logged in `backend/data/ledger.json`, but that
-  folder is git-ignored, so the file isn't in the repo. The ledger only holds token counts and dollars
-  (no keys or prompts). Either commit it from the laptop that ran the pipeline
-  (`git add -f backend/data/ledger.json`), or change the README line to point at the Usage screenshot.
+- **The ledger is in the repo** (`backend/data/ledger.json`), recovered on Nov 29 from the session that
+  ran the national read: 10,482 calls with their token counts. The README explains the one later call.
 
 ## The biggest risk: recording on a phone
 
