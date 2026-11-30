@@ -318,6 +318,7 @@ def main():
     ap.add_argument("--live-label", default="Live Ember calls · the app's real screens",
                     help="the caption under the live clip (say where it was recorded)")
     ap.add_argument("--by", default="Samantha Chan", help="the builder's name on the title card")
+    ap.add_argument("--voice", type=Path, help="folder from tool/video/voice.py: lays each narration line in at its slot")
     ap.add_argument("--spend", default="about $6.34 of $10 spent (11.7M input and 11.4M output tokens on the usage page, at list prices)",
                     help="the spend line on the end card")
     a = ap.parse_args()
@@ -379,8 +380,23 @@ def main():
     lst = segs / "list.txt"
     lst.write_text("".join(f"file '{p}'\n" for p in parts))
     final = out / "public_purse_demo.mp4"
-    run("-f", "concat", "-safe", "0", "-i", lst, "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
-        "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart", final)
+    if a.voice:
+        lines = json.loads((a.voice / "lines.json").read_text())
+        ins, chains = [], []
+        for i, ln in enumerate(lines):
+            lead = 0.6 if ln["start"] == 0 else 0.35  # a breath after each cut (and after the title fades in)
+            room = ln["slot"] - lead - 0.25
+            tempo = min(1.12, max(1.0, ln["seconds"] / room))  # only ever a touch faster, never slower
+            ms = int((ln["start"] + lead) * 1000)
+            ins += ["-i", ln["file"]]
+            chains.append(f"[{i + 1}:a]atempo={tempo:.3f},aresample=48000,adelay={ms}|{ms}[v{i}]")
+        mix = "".join(f"[v{i}]" for i in range(len(lines)))
+        fc = ";".join(chains) + f";{mix}amix=inputs={len(lines)}:normalize=0,loudnorm=I=-16:TP=-1.5:LRA=11,apad[aud]"
+        run("-f", "concat", "-safe", "0", "-i", lst, *ins, "-filter_complex", fc, "-map", "0:v", "-map", "[aud]",
+            "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-shortest", "-movflags", "+faststart", final)
+    else:
+        run("-f", "concat", "-safe", "0", "-i", lst, "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
+            "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart", final)
     srt(out / "narration.srt")
     print(f"wrote {final} ({total:.0f} s planned) and {out / 'narration.srt'}")
 
