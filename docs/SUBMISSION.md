@@ -80,16 +80,15 @@ Every model call goes to Muse Ember through the Meta Model API.
   key, so follow-ups hit the cache. Measured: $0.0058 for a first question and $0.0006 for the next.
 - **Reasoning effort per job:** minimal for sorting titles and turning a search into filters, low for
   reading notices, briefs and answers. Every reply comes back in JSON mode.
-- **A finding about Ember:** Ember backed 18,943 claims with quotes, and code found 96% of those quotes
-  word for word in the notice.
+- **A safety net around Ember:** like any model, Ember can misquote, so every fact it pulls out must come
+  with the notice's exact words, and the app never takes its word for it (see Receipts below).
 
 ### Technical depth
 
 - **Ember reads, code counts.** Every count, rank, distance, chart, date difference and match score is
   computed in Dart or Python. The model is never asked to count or rank.
 - **Receipts.** Every quote is checked against the source text, in Python in the pipeline and again in
-  Dart in the app. A quote that isn't found is dropped and its item says "Check this" (757 times in the
-  national run). The red pencil draws only on verified words, and saved briefs are re-checked when shown,
+  Dart in the app. A quote that isn't found is dropped and its item says "Check this". The red pencil draws only on verified words, and saved briefs are re-checked when shown,
   in case the notice was amended.
 - **Real data, handled with care.** Amendments arrive as new rows under the same solicitation number, so
   the pipeline groups them. Two thirds of open notices name no place of work, and a contracting office's

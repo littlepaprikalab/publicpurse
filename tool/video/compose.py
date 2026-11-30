@@ -48,11 +48,11 @@ PANELS = {
         chips=["Real SAM.gov data", "Nov 25, 2026 snapshot"],
         src="README → How Ember is used · backend/data/ledger.json"),
     "impact": dict(
-        rail=({1}, 0), tag="Impact · for a business that's never won one",
+        rail=({1}, {0, 2}), tag="Impact · technical depth",
         head="Maria's evening: the real notices worth it",
         body=["Maria runs a small cleaning company in Boston. The business is made up; every notice is real (SAM.gov, Nov 25 snapshot).",
-              "Within 50 miles the app finds the ones worth her evening, and Ember says where to start.",
-              "Best bets: easy to win, with time to prepare, top right. Code does every count and ranking; Ember only reads."],
+              "What's new first, then everything within 50 miles, deadlines by week, the whole country, and the easy wins.",
+              "Every count, distance and ranking on these screens is computed in code from the data. Ember only reads."],
         chips=["No account", "Any state", "Runs on her phone", "Her key stays on it"],
         src="Real SAM.gov notices · app/assets/notices.json"),
     "receipts": dict(
@@ -78,10 +78,11 @@ PANELS = {
               "Follow-ups reuse Ember's prompt cache (measured: $0.0058 for a first question, $0.0006 for the next)."],
         src="docs/ARCHITECTURE.md → attachments and caching"),
     "checkthis": dict(
-        rail=({0, 1, 3}, 2), tag="Technical depth · what we measured about Ember",
-        big="96%", head="of Ember's quoted claims were found word for word in the notice",
-        body=["Of 18,943 quoted claims, 757 say “Check this”, like this real notice, and are never shown as fact.",
-              "Reasoning effort per job; JSON replies; quotes checked twice, in Python and Dart."],
+        rail=({0, 1, 3}, 2), tag="Technical depth · the safety net",
+        head="When Ember can't point to the exact words, the app says so",
+        body=["Every claim Ember makes must quote the notice. Code looks for those words, exactly, twice: in Python when the data is built, and in Dart on the phone.",
+              "No match: the claim is marked “Check this”, like on this real notice, and is never shown as fact.",
+              "The red pencil only ever draws on words the code found."],
         term=["$ tool/check.sh", "ok    flutter analyze", "ok    flutter test", "ok    pytest"],
         src="README → How Ember is used · tool/check.sh"),
 }
@@ -148,10 +149,11 @@ body{{font-family:'Public Sans';color:{C['ink']}}}
 
 
 def rail_html(done, now):
+    now = now if isinstance(now, (set, frozenset)) else {now}  # one criterion, or several at once
     out = []
     for i, name in enumerate(CRITERIA):
-        cls = "now" if i == now else "done" if i in done else ""
-        mark = "✓ " if i in done and i != now else ""
+        cls = "now" if i in now else "done" if i in done else ""
+        mark = "✓ " if i in done and i not in now else ""
         out.append(f'<span class="chip {cls}">{mark}{html.escape(name)}</span>')
     return f'<div class="rail">{"".join(out)}</div>'
 
@@ -237,7 +239,7 @@ def card(kind, spend, by=""):
     if kind == "end":
         rows = [("Impact", "3,583 open federal notices set aside for small businesses; from notice to go/no-go in one tap"),
                 ("Muse Ember", "10,229 notices read for $5.72 · PDF attachments read natively · prompt cache for follow-ups"),
-                ("Technical depth", "96% of quoted claims found word for word; the rest flagged, never shown as fact"),
+                ("Technical depth", "Every claim quotes the notice; code checks each quote, twice, and flags what it can't find"),
                 ("Demo", "Live on a real notice, with its real cost")]
         r = "".join(f"""<div style="display:flex;gap:36px;padding:14px 0;border-top:2px solid #2B4566">
           <div class="mono" style="width:300px;color:{C['gold']};font-size:21px;letter-spacing:.08em;text-transform:uppercase;padding-top:4px">✓ {html.escape(a)}</div>

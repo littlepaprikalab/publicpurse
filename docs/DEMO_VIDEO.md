@@ -17,16 +17,16 @@ something they can see on screen, and keep the narration in plain words.
 | Criterion | What the guide asks | What the video shows | When |
 |---|---|---|---|
 | **Impact** (30%) | Who benefits, how much does it matter, could people really use it, does it fit a problem statement? | 3,583 open notices are set aside for small businesses, and about 9,300 janitorial contracts alone were awarded in the last three years (the stakes). A "Why it's hard" card shows the problem with real notices: titles that read like codes, two in three with no place of work, deal-breakers buried in the text. A caption says it needs no account, works in any state and runs on a phone (could people really use it). Maria goes from a pile of notices to a go/no-go memo with dated next steps. It fits **both** problem statements (the guide asks for one): "Cheap enough to run on everything" (every open notice, read end to end) and "Beyond text" (it reads the PDF attachments and turns them into a brief and action items) | 0:00, 0:12, 0:26, 1:33, 1:48 |
-| **Use of Meta AI tooling** (25%) | Creative? Beyond a basic integration? Anything that surprised them? | Volume: 10,229 of the 10,257 open notices read for $5.72. Native PDF reading. The prompt cache made visible: a follow-up question's cost next to the first one's. Reasoning effort set per job. A measured result about Ember itself: 96% of its quoted claims matched the notice word for word | 0:26, 1:48, 2:28 |
-| **Technical depth** (20%) | Is the engineering sound, refined, made with craft? | Code checks every quote before the red pencil draws it, and flags the 4% that fail: shown with a real flagged finding on screen, not just described. Code ranks and counts, Ember only reads. Cached reads. Cost shown before and after each action. The test suite passing | 1:08, 2:28 |
+| **Use of Meta AI tooling** (25%) | Creative? Beyond a basic integration? Anything that surprised them? | Volume: 10,229 of the 10,257 open notices read for $5.72. Native PDF reading. The prompt cache made visible: a follow-up question's cost next to the first one's. Reasoning effort set per job | 0:26, 1:48, 2:28 |
+| **Technical depth** (20%) | Is the engineering sound, refined, made with craft? | The safety net: every claim must quote the notice, code checks each quote twice (Python and Dart), and a claim whose words aren't found says "Check this" instead of being shown as fact; shown on a real flagged notice. The funnel: every count, distance and ranking is computed in code, Ember only reads. Cached reads. Cost shown before and after each action. The test suite passing | 1:08, 2:28 |
 | **Demo** (25%) | Does it work, does it hold up live, is it cool to watch? | One continuous live take on a real notice with its real cost. Ember's red pencil. On-screen captions so it reads even with the sound off | 1:48, 2:48 |
 
 **Ways to go past the bar:**
 - **Fit both problem statements.** The guide asks whether it fits one of them; it fits both. Say which
   is which in a caption, once each.
-- **Report something about Ember they may not know:** across 18,943 quoted claims, 96% of Ember's quotes
-  were found word for word. Say it exactly like that. It means the quote was found, not that the claim
-  is "96% accurate".
+- **Show the safety net, not a score:** a percentage of quotes found invites "what about the rest?". Show
+  the mechanism instead: every claim needs the notice's own words, and the app says "Check this" when they
+  aren't there.
 - **Make an API feature visible:** a follow-up answer showing a far lower cost than the first one, because
   of the prompt cache. Fill in the real numbers from your take.
 - **Show headroom:** say that Ember read the open notices across the US and you still had $[left] of the $10.
@@ -48,7 +48,7 @@ the narration doesn't have to. The "Rehearse" column opens that screen in the we
 | 1:12–1:37 | The Cape Cod Canal notice. **What Ember marked**: the red pencil underlines "ALL VENDORS MUST HAVE AN ACTIVE REGISTRATION IN SAM.GOV…" ("This is the catch.", zoomed). **Past awards like this**: Germrip LLC, 4 mi away, and 154 Massachusetts awards. Then **Attachments**: its 2 PDFs, each "Ember reads it" | "Every mark is a quote, checked by code before it's drawn" | "She opens the Cape Cod Canal job. Ember's red pencil marks the catch: she needs an active SAM.gov registration when she submits. Every mark is the notice's own words, checked by code before it's drawn. Past awards show who may hold the work now, four miles away, and what similar Massachusetts contracts were worth." | |
 | 1:37–1:52 | **Live.** Get bid brief: downloading 2 attachments, a "▶▶" chip, then the memo: MAYBE, "Check SAM and SSHO capability before committing time", and its findings | "A go/no-go memo from a live Ember call" | "Now live. The bid brief reads the notice and its PDF attachments, and says Maybe: check the safety-officer rule and her SAM registration first. Every finding carries its quote." | |
 | 1:52–2:28 | **Live, continued.** Action items and "This read cost 2¢"; Ask Ember → "What's the catch?" (answered from the PDF); then "Is there parking for my crew at night?" → "Not in the notice" → the officer draft (name and email hidden) | "LIVE · real notice · real cost", the take's real per-call costs | "Next steps come with dates, and the brief cost two cents. When I ask what the catch is, Ember finds it in the PDF: a Level 3 safety officer and safety plans, not just cleaning. Answers come only from the notice and its attachments, and show the quotes they rest on. The follow-up costs a twentieth as much, because of the prompt cache. And when the notice doesn't say, Ember says so, and drafts a question for the contracting officer. Maria copies it into an email; the app never sends anything. All four calls together cost about three cents." | |
-| 2:28–2:48 | A real notice (Lowell snow removal): the amber "Check this: Ember's reading of scale couldn't be matched to the notice text" (zoomed); `tool/check.sh` passing | "96% of Ember's quoted claims found word for word · 757 flagged 'Check this'", then "Reasoning effort per job · JSON · quotes checked twice (Python and Dart)", then "How it works: README → How Ember is used · Spend" | "Across the national run, ninety-six percent of Ember's quoted claims matched the notice word for word. The rest, like this real notice, say 'Check this' instead of being shown as fact. Each job sets its own reasoning effort, and the app checks every reply." | |
+| 2:28–2:48 | A real notice (Lowell snow removal): the amber "Check this: Ember's reading of scale couldn't be matched to the notice text" (zoomed); `tool/check.sh` passing | "When Ember can't point to the exact words, the app says so" | "Like any model, Ember can misquote, so the app never takes its word for it. Every claim needs the notice's own words. When the words aren't there, like on this real notice, the app says 'Check this' instead of showing it as fact." | |
 | 2:48–3:00 | The end card: "The bid team a small business can't afford.", the line beneath it, the four proofs and the repo URL, held for the last 12 seconds | | "All of it cost me less than two-thirds of my ten dollars. Public Purse: the bid team a small business can't afford. The code is on GitHub." | |
 
 **End card** (hold for 12 seconds; it's the last thing judges see before they score, so it follows
@@ -57,7 +57,7 @@ the guide's order):
 ```
 IMPACT          3,583 open federal notices set aside for small businesses. Notice to go/no-go in one tap.
 MUSE EMBER      10,229 notices read for $5.72 · PDF attachments read natively · prompt cache for follow-ups
-TECHNICAL DEPTH 96% of quoted claims found word for word; the rest flagged, never shown as fact
+TECHNICAL DEPTH Every claim quotes the notice; code checks each quote, twice, and flags what it can't find
 DEMO            Live on a real notice: [X]¢
 Built Nov 23 – Dec 2, 2026 · $[Y] of $10 spent
 Code, costs and how it works: github.com/littlepaprikalab/publicpurse (start at the README)
@@ -104,7 +104,7 @@ the officer's name and email, and a sole proprietor's name in the "Check this" s
 | The example titles and the set-aside code on the "Why it's hard" card | real notices in `app/assets/notices.json` (Custodial) |
 | 3,583 set aside for small businesses | `set_aside` in `app/assets/notices.json`: every small-business program in SAM.gov's set-aside field (Total, Partial, SDVOSB, HUBZone, WOSB, 8(a), VOSB, the Indian small business set-aside, and 16 sole-source awards under those programs), but not Local Area, Buy Indian, Indian Economic Enterprise or "No set aside used". 5,426 notices name no set-aside, so the true count may be higher |
 | 10,229 read by Ember for $5.72 (16 declined by Ember's content filter, 12 had no text) | README → Spend |
-| 18,943 quoted claims: 18,186 (96%) with a quote found word for word, 757 flagged "Check this" | counted from `app/assets/notices.json` on Nov 29: each (notice, field) with a verified quote in `evidence`, against the fields listed in `unverified` |
+| Background, not said in the video: 18,943 quoted claims, 18,186 with a quote found word for word, 757 flagged "Check this" | counted from `app/assets/notices.json` on Nov 29: each (notice, field) with a verified quote in `evidence`, against the fields listed in `unverified` |
 | A brief: under 1¢ for most notices (a 3.4 MB PDF: 0.6¢), at most about 10¢ | README → How Ember is used |
 | [X], [Z]: the live brief's and the follow-up's costs | read them off the screen in your take |
 | [Y]: total spend, and [left] = $10 − [Y] | the Usage page, when you take the proof-of-usage screenshot; not the ledger, which uses assumed list prices |
