@@ -37,9 +37,9 @@ class Film {
   Process? _ff;
   int frames = 0;
 
-  /// Text that must not appear in the film (a real person's name and email): covered every frame.
-  final redact = <Finder>[];
-  List<Rect> _hidden = const [];
+  /// Text that must not appear in the film (a real person's name or email), with what the cover says.
+  final redact = <(Finder, String)>[];
+  List<(Rect, String)> _hidden = const [];
 
   /// Film time, in seconds.
   double get seconds => frames / kFps;
@@ -85,9 +85,9 @@ class Film {
     await tester.pump(kStep);
     if (redact.isNotEmpty) {
       _hidden = [
-        for (final f in redact)
+        for (final (f, say) in redact)
           for (final e in f.evaluate())
-            if (e.renderObject case final RenderBox b when b.attached && b.hasSize) b.localToGlobal(Offset.zero) & b.size,
+            if (e.renderObject case final RenderBox b when b.attached && b.hasSize) (b.localToGlobal(Offset.zero) & b.size, say),
       ];
       _now.value = seconds + 1e-9; // repaint the overlay over the new spots
       await tester.pump(Duration.zero);
@@ -201,11 +201,11 @@ class _Overlay extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    for (final r in film._hidden) {
+    for (final (r, say) in film._hidden) {
       final box = RRect.fromRectAndRadius(r.inflate(3), const Radius.circular(4));
       canvas.drawRRect(box, Paint()..color = const Color(0xFFE7EDF5));
       final tp = TextPainter(
-        text: const TextSpan(text: 'name & email hidden', style: TextStyle(fontFamily: 'IBM Plex Mono', fontSize: 12, color: Color(0xFF4D5A6A))),
+        text: TextSpan(text: say, style: const TextStyle(fontFamily: 'IBM Plex Mono', fontSize: 12, color: Color(0xFF4D5A6A))),
         textDirection: TextDirection.ltr,
         maxLines: 1,
       )..layout(maxWidth: r.width);

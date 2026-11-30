@@ -6,8 +6,8 @@ explanation on the right, title and summary cards full width (plan: docs/DEMO_VI
 
 Writes OUT/public_purse_demo.mp4 (1920x1080, 30 fps, silent audio track for your voice-over)
 and OUT/narration.srt (the draft narration from docs/DEMO_VIDEO.md, timed to the video).
-The live scene comes from OUT/rec/live.mp4 when it was filmed, or --live; without either,
-1:48-2:28 shows a marked placeholder.
+1:08-2:28 comes from the filmed "story" take (real data, live Ember calls); --live replaces 1:48-2:28
+with a phone recording instead.
 
 Every number on the cards comes from the repo (sources in docs/DEMO_VIDEO.md); the terminal
 lines are an excerpt of the real pipeline log from the national read on Nov 26, 2026.
@@ -46,40 +46,39 @@ PANELS = {
         src="README → How Ember is used · backend/data/ledger.json"),
     "impact": dict(
         rail=({1}, 0), tag="Impact · for a business that's never won one",
-        head="Maria's evening, cut to the 15 notices worth it",
-        body=["Maria runs a small cleaning company in San Antonio (labeled made-up demo data: it works with no key).",
-              "Best bets: easy to win, with time to prepare, in the top right.",
-              "Code does every count and ranking. Ember only reads."],
+        head="Maria's evening: the real notices worth it",
+        body=["Maria runs a small cleaning company in Boston. The business is made up; every notice is real (SAM.gov, Nov 25 snapshot).",
+              "Within 50 miles the app finds the ones worth her evening, and Ember says where to start.",
+              "Best bets: easy to win, with time to prepare, top right. Code does every count and ranking; Ember only reads."],
         chips=["No account", "Any state", "Runs on her phone", "Her key stays on it"],
-        src="Demo data is made up and labeled in the app"),
+        src="Real SAM.gov notices · app/assets/notices.json"),
     "receipts": dict(
         rail=({0, 1}, 2), tag="Technical depth · receipts",
         head="Every mark is a quote, checked by code before it's drawn",
-        body=["Ember's red pencil finds the catch: “attendance is mandatory.”",
+        body=["Ember's red pencil finds the catch: an active SAM.gov registration, required when she submits, explained in plain words.",
               "If the quote isn't in the notice word for word, the pencil doesn't draw it.",
-              "Past awards like it, with a possible incumbent. In real data they come from USAspending.gov and SAM.gov (made up here)."],
+              "Past awards from USAspending.gov and SAM.gov: a possible incumbent 4 miles away, and what similar Massachusetts contracts were worth."],
         src="app/lib/services/quote_check.dart · verify_evidence in backend/pipeline.py"),
     "decide": dict(
-        rail=({1, 2}, 0), tag="Impact · decide",
-        head="A go/no-go memo with dated next steps",
-        body=["MAYBE: check references and insurance first.",
-              "Every finding carries its quote from the notice.",
-              "Three dated moves, starting with the Dec 3 site visit."],
+        rail=({1, 2}, 0), tag="Impact · decide, live",
+        head="A go/no-go memo from a live Ember call",
+        body=["In the phone app, the brief reads the notice and its PDF attachments: beyond text.",
+              "MAYBE: check her SAM.gov registration and the safety-officer rule before committing time.",
+              "Findings carry quotes (a quote from a PDF says \"from the attachment\") and dated next steps."],
         chips=["You decide, price and submit"],
         src="Bid brief: BID, MAYBE or PASS"),
     "live": dict(
         rail=({0, 1, 2}, 3), tag="Demo · live on a real notice",
         head="Live, with its real cost on screen",
-        body=["In the phone app the brief also reads the notice's PDF attachments: beyond text.",
-              "The price shows before the tap and the cost after.",
+        body=["\"What's the catch?\" Ember found it in the PDF: a Level 3 safety officer, safety plans and First Aid/CPR staff.",
               "When the notice doesn't say, Ember says so and drafts a question for the contracting officer.",
               "Follow-ups reuse Ember's prompt cache (measured: $0.0058 for a first question, $0.0006 for the next)."],
         src="docs/ARCHITECTURE.md → attachments and caching"),
     "checkthis": dict(
         rail=({0, 1, 3}, 2), tag="Technical depth · what we measured about Ember",
         big="96%", head="of Ember's quoted claims were found word for word in the notice",
-        body=["18,943 quoted claims in the national read. The other 757 say “Check this” and are never shown as fact.",
-              "Each job sets its own reasoning effort (minimal to sort, low to read); replies are JSON; quotes are checked twice, in Python and Dart."],
+        body=["Of 18,943 quoted claims, 757 say “Check this”, like this real notice, and are never shown as fact.",
+              "Reasoning effort per job; JSON replies; quotes checked twice, in Python and Dart."],
         term=["$ tool/check.sh", "ok    flutter analyze", "ok    flutter test", "ok    pytest"],
         src="README → How Ember is used · tool/check.sh"),
 }
@@ -99,6 +98,11 @@ TERM_LINES = [
 TERM_TIMES = (0.6, 0.8, 0.9, 1.4, 0.7, 1.1, 1.5)  # seconds each line takes to appear; the rest holds
 
 
+# Zoom strips, in the 780x1688 recording: the catch on the Cape Cod notice, and the "Check this" note.
+CATCH_ZOOM = (30, 640, 720, 330)
+CHECK_ZOOM = (30, 840, 720, 160)
+
+
 def segments(live_clip):
     """(seconds, kind, details). Adds up to 180 s."""
     return [
@@ -107,11 +111,12 @@ def segments(live_clip):
         (14, "card", "why"),
         (10, "term", None),
         (12, "split", ("scale", [("browse", 0, 6), ("where", 0, 6)])),
-        (20, "split", ("impact", [("explore", 0, 20)])),
-        (25, "split", ("receipts", [("explore", 20, 25, (6.5, 12.5, (30, 645, 720, 270)))])),  # zoom: the red pencil's catch
-        (15, "split", ("decide", [("brief", 0, 15)])),
-        (40, "live", live_clip),
-        (20, "split", ("checkthis", [("checkthis", 0, 20, (7.0, 19.0, (30, 760, 720, 200)))])),  # zoom: "Check this"
+        # One continuous take on real data (app/test/demo_film_test.dart, "story"), cut at 20, 45 and 60 s.
+        (20, "split", ("impact", [("story", 0, 20)])),
+        (25, "split", ("receipts", [("story", 20, 25, (6.5, 12.5, CATCH_ZOOM))])),  # zoom: the red pencil's catch
+        (15, "split", ("decide", [("story", 45, 15)])),
+        (40, "live", live_clip) if live_clip else (40, "split", ("live", [("story", 60, 40)])),
+        (20, "split", ("checkthis", [("checkthis", 0, 20, (7.0, 19.0, CHECK_ZOOM))])),  # zoom: "Check this"
         (12, "card", "end"),
     ]
 
@@ -316,8 +321,6 @@ def main():
     ap.add_argument("--spend", default="about $6.34 of $10 spent (11.7M input and 11.4M output tokens on the usage page, at list prices)",
                     help="the spend line on the end card")
     a = ap.parse_args()
-    if not a.live and (a.rec / "live.mp4").exists():
-        a.live = a.rec / "live.mp4"  # the filmed live scene (app/test/demo_film_test.dart)
     out, cards, segs = a.out, a.out / "cards", a.out / "segments"
     for d in (cards, segs):
         shutil.rmtree(d, ignore_errors=True)
@@ -333,14 +336,16 @@ def main():
     pngs = {k: add(k, card(k, a.spend, a.by)) for k in ("title", "stakes", "why", "end")}
     pngs["bezel"] = add("bezel", bezel(), transparent=True)
     for k, p in PANELS.items():
-        pngs[k] = add(k, split_bg(p))
+        live = k in ("decide", "live")
+        pngs[k] = add(k, split_bg(p, a.live_label) if live else split_bg(p))
+    filmed = (a.rec / "story.mp4").exists()
     live_panel = dict(PANELS["live"])
     ledger = a.rec / "live_ledger.json"
-    if a.live and ledger.exists():  # the filmed take's own costs, from the app's ledger
+    if not a.live and ledger.exists():  # the filmed take's own costs, from the app's ledger
         name = lambda w: "brief" if w.startswith("Brief") else "officer draft" if w.startswith("Officer") else "answer"
         calls = " · ".join(f"{name(e['what'])} ${e['usd']:.4f}" for e in json.loads(ledger.read_text()))
-        live_panel["body"] = live_panel["body"][:3] + [f"This take, all real calls: {calls}. The cheaper answer is the prompt cache."]
-    pngs["live"] = add("live", split_bg(live_panel, a.live_label, placeholder=not a.live))
+        live_panel["body"] = live_panel["body"][:2] + [f"This take, all real calls: {calls}. The cheaper answer is the prompt cache."]
+    pngs["live"] = add("live", split_bg(live_panel, a.live_label, placeholder=not (a.live or filmed)))
     for n in range(1, len(TERM_LINES) + 1):
         pngs[f"term{n}"] = add(f"term{n}", term_card(n, False))
     pngs["termend"] = add("termend", term_card(len(TERM_LINES), True))
