@@ -6,8 +6,8 @@ explanation on the right, title and summary cards full width (plan: docs/DEMO_VI
 
 Writes OUT/public_purse_demo.mp4 (1920x1080, 30 fps, silent audio track for your voice-over)
 and OUT/narration.srt (the draft narration from docs/DEMO_VIDEO.md, timed to the video).
-1:08-2:28 comes from the filmed "story" take (real data, live Ember calls); --live replaces 1:48-2:28
-with a phone recording instead.
+0:44-2:28 comes from the filmed "opening" and "live" scenes (real data; live Ember calls in the
+second); --live replaces 1:52-2:28 with a phone recording instead.
 
 Every number on the cards comes from the repo (sources in docs/DEMO_VIDEO.md); the terminal
 lines are an excerpt of the real pipeline log from the national read on Nov 26, 2026.
@@ -33,6 +33,7 @@ C = dict(navy="#0E2A47", bg="#F3F5F8", ink="#14202E", muted="#4D5A6A", line="#D6
          term="#0A1626")
 
 CRITERIA = ["Impact", "Muse Ember", "Technical depth", "Demo"]
+REPO = "github.com/littlepaprikalab/publicpurse"
 
 # ---------------------------------------------------------------- the story, segment by segment
 # rail: (done, now) indexes into CRITERIA.
@@ -112,12 +113,13 @@ def segments(live_clip):
         (8, "card", "stakes"),
         (14, "card", "why"),
         (10, "term", None),
-        (12, "split", ("scale", [("browse", 0, 6), ("where", 0, 6)])),
-        # One continuous take on real data (app/test/demo_film_test.dart, "story"), cut at 20, 45 and 60 s.
-        (20, "split", ("impact", [("story", 0, 20)])),
-        (25, "split", ("receipts", [("story", 20, 25, (6.5, 12.5, CATCH_ZOOM))])),  # zoom: the red pencil's catch
-        (15, "split", ("decide", [("story", 45, 15)])),
-        (40, "live", live_clip) if live_clip else (40, "split", ("live", [("story", 60, 40)])),
+        (8, "split", ("scale", [("browse", 0, 4), ("where", 0, 4)])),
+        # Real data (app/test/demo_film_test.dart): the "opening" (no Ember calls), then the "live" scene,
+        # which starts on the Cape Cod notice where the opening ends.
+        (28, "split", ("impact", [("opening", 0, 28)])),
+        (25, "split", ("receipts", [("opening", 28, 25, (6.5, 11.3, CATCH_ZOOM))])),  # zoom: the red pencil's catch
+        (15, "split", ("decide", [("live", 0, 15)])),
+        (36, "live", live_clip) if live_clip else (36, "split", ("live", [("live", 15, 36)])),
         (20, "split", ("checkthis", [("checkthis", 0, 20, (7.0, 19.0, CHECK_ZOOM))])),  # zoom: "Check this"
         (12, "card", "end"),
     ]
@@ -210,6 +212,7 @@ def card(kind, spend, by=""):
           <div class="serif" style="font-size:150px;font-weight:700;margin-top:24px;line-height:1">Public Purse</div>
           <div style="font-size:46px;margin-top:30px;color:{C['on_navy']}">Find your share of federal work.</div>
           {f'<div style="margin-top:64px;padding-top:28px;border-top:2px solid #2B4566;width:720px;font-size:40px;font-weight:600">{html.escape(by)}</div><div class="mono" style="font-size:22px;margin-top:10px;color:{C["on_navy"]};letter-spacing:.08em">SOLO BUILD</div>' if by else ''}
+          <div class="mono" style="font-size:28px;margin-top:44px;color:{C['gold']}">{REPO}</div>
           <div class="mono" style="position:absolute;bottom:60px;font-size:18px;color:{C['on_navy']}">An independent tool, not affiliated with SAM.gov or any agency.</div></div>""", dark)
     if kind == "stakes":
         stat = lambda n, t: f"""<div style="flex:1"><div class="serif" style="font-size:150px;font-weight:700;color:{C['navy']};line-height:1">{n}</div>
@@ -232,17 +235,19 @@ def card(kind, spend, by=""):
           {row('The deal-breakers are buried', 'A mandatory site visit, a clearance, bonding, a set-aside written as ' + code('SDVOSB Set-Aside (FAR 19.14)') + ' : in long notices and their PDF attachments.')}
           <div class="mono" style="position:absolute;bottom:56px;font-size:19px;color:{C['muted']}">Real SAM.gov notices, Nov 25, 2026 snapshot · app/assets/notices.json</div></div>""")
     if kind == "end":
-        rows = [("Impact", "3,583 open federal notices set aside for small businesses. From notice to go/no-go in one tap."),
+        rows = [("Impact", "3,583 open federal notices set aside for small businesses; from notice to go/no-go in one tap"),
                 ("Muse Ember", "10,229 notices read for $5.72 · PDF attachments read natively · prompt cache for follow-ups"),
                 ("Technical depth", "96% of quoted claims found word for word; the rest flagged, never shown as fact"),
                 ("Demo", "Live on a real notice, with its real cost")]
-        r = "".join(f"""<div style="display:flex;gap:40px;padding:24px 0;border-top:2px solid #2B4566">
-          <div class="mono" style="width:330px;color:{C['gold']};font-size:24px;letter-spacing:.08em;text-transform:uppercase;padding-top:6px">✓ {html.escape(a)}</div>
-          <div style="flex:1;font-size:34px;line-height:1.3">{html.escape(b)}</div></div>""" for a, b in rows)
-        return page(f"""<div class="dark" style="height:1080px;padding:80px 150px">{rail_html({0, 1, 2, 3}, -1)}
-          <div class="serif" style="font-size:84px;font-weight:700;margin:40px 0 30px">Public Purse</div>{r}
-          <div class="mono" style="position:absolute;bottom:60px;left:150px;right:150px;font-size:22px;color:{C['on_navy']};line-height:1.6">
-          Built Nov 23 – Dec 2, 2026 · {html.escape(spend)}<br>github.com/littlepaprikalab/publicpurse · You decide, price and submit.</div></div>""", dark)
+        r = "".join(f"""<div style="display:flex;gap:36px;padding:14px 0;border-top:2px solid #2B4566">
+          <div class="mono" style="width:300px;color:{C['gold']};font-size:21px;letter-spacing:.08em;text-transform:uppercase;padding-top:4px">✓ {html.escape(a)}</div>
+          <div style="flex:1;font-size:27px;line-height:1.3">{html.escape(b)}</div></div>""" for a, b in rows)
+        return page(f"""<div class="dark" style="height:1080px;padding:70px 150px">{rail_html({0, 1, 2, 3}, -1)}
+          <div class="serif" style="font-size:66px;font-weight:700;line-height:1.1;margin:34px 0 10px">Public Purse finds the few federal jobs a small business can win, with the proof.</div>
+          <div style="font-size:30px;color:{C['on_navy']};margin-bottom:26px">Ember reads every notice and its PDFs; the app checks every quote and does every count.</div>{r}
+          <div class="mono" style="margin-top:34px;font-size:46px;color:{C['gold']}">{REPO}</div>
+          <div class="mono" style="position:absolute;bottom:56px;left:150px;right:150px;font-size:21px;color:{C['on_navy']};line-height:1.6">
+          Built Nov 23 – Dec 2, 2026 by {html.escape(by or 'its builder')} · {html.escape(spend)} · You decide, price and submit.</div></div>""", dark)
     raise ValueError(kind)
 
 
@@ -342,7 +347,7 @@ def main():
     for k, p in PANELS.items():
         live = k in ("decide", "live")
         pngs[k] = add(k, split_bg(p, a.live_label) if live else split_bg(p))
-    filmed = (a.rec / "story.mp4").exists()
+    filmed = (a.rec / "live.mp4").exists()
     live_panel = dict(PANELS["live"])
     ledger = a.rec / "live_ledger.json"
     if not a.live and ledger.exists():  # the filmed take's own costs, from the app's ledger

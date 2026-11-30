@@ -4,10 +4,10 @@
 //   FILM_OUT=/abs/dir FILM_SCENES=explore,brief flutter test test/demo_film_test.dart
 //
 // Skipped unless FILM_OUT is set. Every scene uses the real SAM.gov snapshot; the business
-// (Maria's Clean Co., Lowell, MA) is made up. The story scene makes real calls: the notice's
+// (Maria's Clean Co., Boston) is made up. Only the live scene makes real calls: the notice's
 // SAM.gov attachments and Muse Ember with the key in MODEL_API_KEY (read here only, never
-// written or shown); FILM_DRY=1 stops it before any call. Each scene writes
-// FILM_OUT/<scene>.mp4 (780x1688, 30 fps) for tool/video/compose.py.
+// written or shown). Each scene writes FILM_OUT/<scene>.mp4 (780x1688, 30 fps) for
+// tool/video/compose.py.
 import 'dart:convert';
 import 'dart:io';
 
@@ -44,6 +44,9 @@ const kMaria = Profile(
   largestJobUsd: 300000,
   setupDone: true,
 );
+
+/// The live scene's notice: janitorial cleaning at the Cape Cod Canal Field Office, Buzzards Bay, MA.
+const kLiveNotice = 's-c9062133331f';
 
 /// Snow removal at a VA site in Lowell: Ember's reading of its scale couldn't be matched to the text.
 const kCheckNotice = 's-2a88c3a259e5';
@@ -95,47 +98,72 @@ void main() {
     await film.finish();
   });
 
-  // 0:48-2:28 in one take, all real: Maria's bulletin, Best bets, the Cape Cod Canal notice,
-  // then a live brief and live questions with their real cost. Cut at 20, 45 and 60 s.
-  testWidgets('film: the story on real data, with live Ember calls', timeout: long, skip: _skip('story'), (tester) async {
-    final key = Platform.environment['MODEL_API_KEY'] ?? '';
-    final dry = Platform.environment['FILM_DRY'] != null; // stop before any Ember call
-    if (key.isEmpty && !dry) fail('MODEL_API_KEY is not set');
-    HttpOverrides.global = null; // the test binding blocks the network; this scene is real
+  // 0:44-1:37, no Ember calls: Maria's morning from her side. What's new (Review the 2), then
+  // everything within 50 miles, the other views, and the Cape Cod Canal job from Best bets.
+  testWidgets('film: the opening on real data', timeout: long, skip: _skip('opening'), (tester) async {
+    HttpOverrides.global = null; // before the client: the notice lists its files from SAM.gov, as on a phone
     final sem = tester.ensureSemantics();
     final client = IOClient(HttpClient());
     final (film, s) =
-        await _open(tester, 'story', {'skin': 'pro', 'screen': 'explore', 'data': 'live'}, client: client, profile: kMaria);
-    if (!dry) await s.saveKeys(Keys(ember: key)); // in memory only: this state never persists
+        await _open(tester, 'opening', {'skin': 'pro', 'screen': 'explore', 'data': 'live'}, client: client, profile: kMaria);
     film.redact.add((find.textContaining('@', findRichText: true), 'name & email hidden')); // the contracting officer
+    // With a key the brief button shows its live price, as in the live scene that follows. Nothing here calls Ember.
+    await s.saveKeys(Keys(ember: Platform.environment['MODEL_API_KEY'] ?? 'no-calls-in-this-scene'));
 
-    // 0-20 s: the bulletin, then Best bets for her line of work.
-    await film.hold(4);
-    await film.scrollBy(160, 1.5);
-    await film.hold(1.2);
+    await film.hold(5);
+    await film.tap(_label(r'^Review the \d+')); // what's new: her good fits
+    await film.until(9.5);
+    await film.tap(_label(r'^Back$').first);
+    await film.until(10);
+    await film.scrollTo(_label(r'^Custodial: '), 560, secs: 1.2);
+    await film.until(11.4);
     await film.tap(_label(r'^Custodial: '));
-    await film.until(19.6);
-    await film.tap(_label('Cape Cod Canal')); // its dot on the chart
-    // 20-45 s: the notice: what Ember marked, then past awards.
-    await film.until(23.5);
+    await film.until(12.4);
+    await film.tap(find.text('Near you').first); // everything within her 50 miles
+    await film.until(15.4);
+    await film.tap(find.text('Due when').first);
+    await film.until(17.6);
+    await film.tap(find.text('Across US').first);
+    await film.until(19.9);
+    await film.tap(find.text('Best bets').first);
+    await film.until(27.6);
+    await film.tap(_label('Cape Cod Canal')); // its dot in the sweet spot
+    // 28-53 s: the notice: what Ember marked, past awards, then its attachments (what Ember will read).
+    await film.until(31.5);
     await film.scrollTo(_text(RegExp('watch out', caseSensitive: false)), 330); // the catch, in Ember's pencil
-    await film.until(33);
+    await film.until(39.5);
     await film.scrollTo(_text('Similar work running nearby'), 250);
-    await film.until(45);
-    if (dry) {
-      await film.finish();
-      sem.dispose();
-      return;
-    }
+    await film.until(46);
+    await film.scrollTo(find.text('Attachments').first, 170, secs: 1.8);
+    await film.until(53);
+    await film.finish();
+    sem.dispose();
+    client.close();
+  });
 
-    // 45-60 s: a live brief.
+  // 1:37-2:28, live: from the Cape Cod notice where the opening ends, a live brief, then live
+  // questions, with their real cost. Real calls: the notice's SAM.gov attachments and Muse Ember
+  // with the key in MODEL_API_KEY (read here only, never written or shown).
+  testWidgets('film: live brief and questions (real Ember)', timeout: long, skip: _skip('live'), (tester) async {
+    final key = Platform.environment['MODEL_API_KEY'] ?? '';
+    if (key.isEmpty) fail('MODEL_API_KEY is not set');
+    HttpOverrides.global = null; // the test binding blocks the network; this scene is real
+    final sem = tester.ensureSemantics();
+    final client = IOClient(HttpClient());
+    final (film, s) = await _open(tester, 'live', {'skin': 'pro', 'screen': 'notice', 'id': kLiveNotice, 'data': 'live'},
+        client: client, profile: kMaria);
+    await s.saveKeys(Keys(ember: key)); // in memory only: this state never persists
+    film.redact.add((find.textContaining('@', findRichText: true), 'name & email hidden')); // the contracting officer
+    await film.jumpTo(find.text('Attachments').first, 170); // off camera: where the opening ends
+
+    // 0-15 s: a live brief.
     await film.tap(_label(r'^Get bid brief'));
     await film.skipUntil(() => _text('This read cost').evaluate().isNotEmpty, showFirst: 1.2);
     await film.hold(4);
     await film.scrollBy(520, 2.5);
-    await film.until(60);
+    await film.until(15);
 
-    // 60-100 s: its cost, then live questions.
+    // 15-51 s: its cost, then live questions.
     await film.scrollTo(_text('This read cost'), 470, secs: 2);
     await film.hold(1.2);
     await film.tap(find.text('Ask Ember').first);
@@ -158,7 +186,7 @@ void main() {
       await film.tap(draft);
       await film.skipUntil(() => s.ledger.length > afterQ2, showFirst: 0.5);
     }
-    await film.until(100);
+    await film.until(51);
     await film.finish();
     // What each real call cost, for the live panel and for checking the narration (no key in it).
     File('$_out/live_ledger.json').writeAsStringSync(jsonEncode([for (final e in s.ledger) e.toJson()]));

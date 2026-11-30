@@ -175,6 +175,20 @@ class Film {
     await scrollBy(target - start, secs);
   }
 
+  /// Off camera: scrolls straight to where [f]'s top sits at [y], so a scene can start where another ended.
+  Future<void> jumpTo(Finder f, double y) async {
+    final p = _main();
+    var top = f.evaluate().isEmpty ? null : tester.getTopLeft(f.first).dy;
+    while (top == null && p.pixels < p.maxScrollExtent - 0.5) {
+      p.jumpTo(math.min(p.pixels + 300, p.maxScrollExtent));
+      await tester.pump();
+      top = f.evaluate().isEmpty ? null : tester.getTopLeft(f.first).dy;
+    }
+    if (top == null) throw StateError('never found $f');
+    p.jumpTo((p.pixels + top - y).clamp(p.minScrollExtent, p.maxScrollExtent));
+    await tester.pump();
+  }
+
   /// Shows the start of a real wait, waits off camera until [done], then marks the jump
   /// with a "▶▶ N s later" chip so the cut is never hidden.
   Future<void> skipUntil(bool Function() done, {double showFirst = 1.0, Duration timeout = const Duration(minutes: 6)}) async {
