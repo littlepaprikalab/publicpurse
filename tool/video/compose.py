@@ -243,8 +243,8 @@ def card(kind, spend, by=""):
           <div class="mono" style="width:300px;color:{C['gold']};font-size:21px;letter-spacing:.08em;text-transform:uppercase;padding-top:4px">✓ {html.escape(a)}</div>
           <div style="flex:1;font-size:27px;line-height:1.3">{html.escape(b)}</div></div>""" for a, b in rows)
         return page(f"""<div class="dark" style="height:1080px;padding:70px 150px">{rail_html({0, 1, 2, 3}, -1)}
-          <div class="serif" style="font-size:66px;font-weight:700;line-height:1.1;margin:34px 0 10px">Public Purse finds the few federal jobs a small business can win, with the proof.</div>
-          <div style="font-size:30px;color:{C['on_navy']};margin-bottom:26px">Ember reads every notice and its PDFs; the app checks every quote and does every count.</div>{r}
+          <div class="serif" style="font-size:76px;font-weight:700;line-height:1.08;margin:34px 0 14px">The bid team a small business can't afford.</div>
+          <div style="font-size:31px;line-height:1.35;color:{C['on_navy']};margin-bottom:26px;max-width:1500px">Public Purse reads over 10,000 open federal notices, finds the few you can win, and quotes the notice behind every claim.</div>{r}
           <div class="mono" style="margin-top:34px;font-size:46px;color:{C['gold']}">{REPO}</div>
           <div class="mono" style="position:absolute;bottom:56px;left:150px;right:150px;font-size:21px;color:{C['on_navy']};line-height:1.6">
           Built Nov 23 – Dec 2, 2026 by {html.escape(by or 'its builder')} · {html.escape(spend)} · You decide, price and submit.</div></div>""", dark)

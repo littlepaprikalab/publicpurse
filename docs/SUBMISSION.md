@@ -20,8 +20,8 @@ Public Purse
 
 ## Tagline
 
-Find your share of federal work. Muse Ember reads the open federal notices so a small business can find
-the few it can actually win.
+The bid team a small business can't afford. Public Purse reads over 10,000 open federal notices, finds the
+few you can win, and quotes the notice behind every claim.
 
 ## Short description
 
@@ -52,10 +52,13 @@ who runs a small cleaning company in San Antonio.
 
 ### Impact
 
+- Big contractors pay people to read every notice. A small business that has never won a contract can't,
+  so Public Purse does that reading for it, at under a tenth of a cent a notice.
 - The stakes: in janitorial work alone, about 9,300 federal contracts were awarded in the last three
   years (USAspending.gov and SAM.gov award notices).
 - It covers every open notice in the US, not a sample, and works the same for any state and any line of
-  work.
+  work. It's built for small businesses new to federal work, but any business can set its own lines of work,
+  radius and certifications; a larger firm could use it as a first pass over the national feed.
 - No account and no server: it runs on the phone, and the user's key stays in the phone's secure storage.
   Demo mode works offline with no key, so anyone can try the whole flow.
 - It fits both of the hackathon's problem statements. "Cheap enough to run on everything": the open
