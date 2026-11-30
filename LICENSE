@@ -13,6 +13,10 @@ without written permission from Spicy Ginger Labs LLC. The one exception is fork
 GitHub's Terms of Service, which apply to every public repository, let GitHub users fork
 it (keep a copy on GitHub). A fork gives no right to run, host, change or reuse the code.
 
+This license applies to every version of the code in this repository, including earlier
+commits. MIT License text appeared briefly in the history (commit ed0c790) while the
+repository was private; it was never offered to anyone, and it does not apply.
+
 This license does not limit any rights the hackathon's official rules ask entrants to
 grant. It grants no rights to the Public Purse or Spicy Ginger Labs names or logos.
 
