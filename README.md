@@ -135,8 +135,11 @@ opens all 13 screens in both skins with both data sets.
 
 ## License
 
-The code is under the MIT License (see [`LICENSE`](LICENSE)). The bundled fonts keep their own licenses
-(SIL Open Font License; the symbols fallback is a DejaVu Sans subset under the Bitstream Vera license),
-collected in [`app/assets/fonts/LICENSES.txt`](app/assets/fonts/LICENSES.txt). The notice and award data
-come from SAM.gov and USAspending.gov, which are public U.S. government records; the demo notices are
-made up.
+The code is source-available, not open source: © 2026 Spicy Ginger Labs LLC, all rights
+reserved. Anyone may read it, and the Meta Muse Ember Hackathon's organizers and judges may build, run
+and test it to judge the submission; nothing else is granted ([`LICENSE`](LICENSE)). Third-party parts
+keep their own licenses: the bundled fonts (SIL Open Font License; the symbols fallback is a DejaVu Sans
+subset under the Bitstream Vera license; texts in
+[`app/assets/fonts/LICENSES.txt`](app/assets/fonts/LICENSES.txt)) and the Dart and pip dependencies. The
+notice and award data come from SAM.gov and USAspending.gov, which are public U.S. government records;
+the demo notices are made up.
