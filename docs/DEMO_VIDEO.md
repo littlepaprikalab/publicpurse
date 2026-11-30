@@ -47,7 +47,7 @@ the narration doesn't have to. The "Rehearse" column opens that screen in the we
 | 0:48–1:08 | Settings → Data → Made-up demo. Explore: "15 notices worth your evening" with the red circle. Custodial → Best bets chart, the sweet spot | "Made-up demo data: works with no key", "No account · any state · runs on her phone · her key stays on it", then "Code ranks. Ember reads." | "Meet Maria, who runs a small cleaning company in San Antonio. This part uses labeled demo data. Fifteen notices are worth her evening, and the easy wins with time to prepare sit top right. Code does the ranking; Ember only reads." | `screen=explore&data=demo`, `screen=category&cat=Custodial&data=demo` |
 | 1:08–1:33 | "See all 11 in the sweet spot" → "Nightly cleaning of a 42,000 sq ft federal office". Hold on **What Ember marked**: the red pencil circles "attendance is mandatory", with the margin note "This is the catch. Book Dec 3 today." Scroll to **Past awards like this** | "Every mark is a quote, checked by code before it's drawn" | "She opens a forty-two-thousand-square-foot federal office. Ember's red pencil marks the catch: the site visit is mandatory. Every mark is the notice's own words, and the app checks each quote against the text before drawing it. Below, past awards like this one show a company already doing similar work a mile away." | `screen=notice&id=demo-01&data=demo` |
 | 1:33–1:48 | Get bid brief: the MAYBE stamp, findings with quotes, three dated action items | "Go / no-go, with dated next steps" | "Her bid brief says Maybe: check references and insurance first. Every finding has its quote, and she gets three dated next steps, starting with the December third site visit." | `screen=brief&id=demo-01&data=demo` |
-| 1:48–2:28 | **Live, one continuous take.** Settings → Data → Real snapshot (key already saved, off camera). Open a real cleaning notice (candidates below). The button shows the estimated price before the tap; tap it and hold on the real cost. Ask Ember a question, then a follow-up (its cost is much lower), then one the notice doesn't answer → "The notice doesn't say" + a draft question for the contracting officer | "LIVE · real notice · real cost", "Beyond text: Ember reads the PDF attachments", "Follow-up from the prompt cache: [Z]¢" | "Now live, on a real notice. In the phone app, the brief also reads the notice's PDF attachments, where the details usually are. The app shows the price before I tap, and the cost after. Follow-up questions reuse Ember's prompt cache, so they cost a fraction of the first. And when I ask something the notice doesn't answer, Ember says so instead of guessing, and drafts a question for the contracting officer." | |
+| 1:48–2:28 | **Live, one continuous take.** Settings → Data → Real snapshot (key already saved, off camera). Open a real cleaning notice (candidates below). The button shows the estimated price before the tap; tap it and hold on the real cost. Ask Ember a question, then a follow-up (its cost is much lower), then one the notice doesn't answer → "The notice doesn't say" + a draft question for the contracting officer | "LIVE · real notice · real cost", "Beyond text: Ember reads the PDF attachments", "Follow-up from the prompt cache: [Z]¢" | "Now live, on a real notice. In the phone app, the brief also reads the notice's PDF attachments. The app shows the price before I tap, and the cost after. When I ask something the notice doesn't answer, Ember says so instead of guessing, and drafts a question for the contracting officer. The brief and all three answers cost less than a fifth of a cent." | |
 | 2:28–2:48 | Quick cuts: the demo-06 bid brief, finding 5, "Check this: quote not found in the notice" (a real Ember reply whose quote the app couldn't find); `tool/check.sh` passing; Settings → Spend | "96% of Ember's quoted claims found word for word · 757 flagged 'Check this'", then "Reasoning effort per job · JSON · quotes checked twice (Python and Dart)", then "How it works: README → How Ember is used · Spend" | "Across the national run, ninety-six percent of Ember's quoted claims matched the notice word for word. The rest say 'Check this' instead of being shown as fact. Each job sets its own reasoning effort, and every reply is JSON the app checks." | `screen=brief&id=demo-06&data=demo`, `screen=settings&data=demo` |
 | 2:48–3:00 | The end card (below), held for the last 12 seconds | | "All of it cost me about six and a quarter dollars of my ten. Public Purse: find your share of federal work." | |
 
@@ -79,13 +79,16 @@ project description (`docs/SUBMISSION.md`) and the README.
 - **The ledger is in the repo** (`backend/data/ledger.json`), recovered on Nov 29 from the session that
   ran the national read: 10,482 calls with their token counts. The README explains the one later call.
 
-## The biggest risk: recording on a phone
+## The live segment: filmed with real calls
 
-Two of the strongest Meta-tooling moments, Ember reading the PDF attachments and the prompt cache's
-cheaper follow-up, only happen on a phone; the web build can't download SAM.gov files. Without them,
-"Use of Meta AI tooling" rests on the $5.72 national read and a spoken line. Building the Android app
-needs a machine with the Android SDK (`flutter build apk`). If that isn't possible by Dec 1, record the
-web build and show the national read's terminal run and the cost table at more length instead.
+The live segment is filmed from the app's real screens (see "Building the video"), on a real notice,
+with real SAM.gov attachments and real Muse Ember calls. The phone-only path is the one it runs: any build
+that isn't a browser reads attachments (`canFetchFiles => !kIsWeb` in `app/lib/state/app_state.dart`).
+The Nov 30 take: the Edinburg, TX janitorial notice (the open Texas cleaning solicitation nearest the demo
+business). The brief read its 2 PDFs and said PASS: 218 miles is beyond the 50-mile radius. Then
+"What's the catch?" and "Is there parking for my crew at night?" (not in the notice, so an officer draft).
+Real costs: brief $0.0007, answers $0.0007 and $0.0004, draft $0.0001; $0.0019 in all. The film hides
+the contracting officer's name and email. A phone or emulator take can still replace it (`--live`).
 
 ## Numbers to say (and where they come from)
 
@@ -106,7 +109,7 @@ Say the snapshot's numbers ("10,257 open on Nov 25") rather than reading counts 
 snapshot counts down as deadlines pass (Where showed 8,293 still open on Nov 29), but the demo data stays
 fixed at Nov 25.
 
-## Before recording
+## Before recording (only for a phone or emulator take)
 
 - **Check the Usage page first** (Nov 23 – Dec 2, Muse Ember). The ledger says about $3.75 is left. Recording
   the live segment a few times costs cents, but going over $10 disqualifies the entry.
@@ -145,15 +148,27 @@ fixed at Nov 25.
 
 ## Building the video
 
-`tool/video/` builds the cut from the real app. Phone scenes play on the left and the matching panel on
-the right; the title, stakes, pipeline-log and end cards run full width.
+`app/test/demo_film_test.dart` films the phone scenes from the real app screens through Flutter's test
+harness, the way the flow tests drive them. The test clock advances 1/30 s at a time; each frame is
+grabbed from the screen and piped to ffmpeg, so every scene plays at a true 30 fps. Taps show a gold ring
+(red is reserved for Ember's pencil), and scrolls glide to a named part of the screen.
+
+- **Demo scenes** use the bundled demo data and saved Ember replies, the same as the app with no key.
+- **The live scene** makes real calls: the Edinburg, TX janitorial notice from the real snapshot, its
+  SAM.gov attachments, and Muse Ember with the key in `MODEL_API_KEY`. The key is read only there; it is
+  never written, logged or shown. The waits for Ember are skipped off camera and marked on screen with a
+  "▶▶ N s later" chip, so the cut is never hidden. Text with an email address (the contracting officer's
+  contact) is covered. Each run costs about $0.002 of real Ember use and writes `live_ledger.json`, the
+  take's per-call costs, which the live panel shows.
+
+`tool/video/compose.py` then frames the phone on the left with the matching panel on the right, adds the
+full-width cards, and writes `narration.srt`.
 
 ```bash
-(cd app && flutter build web --no-web-resources-cdn)
-node tool/video/record.js OUT/rec                                  # the app scenes, from debug links
-python3 tool/video/compose.py --rec OUT/rec --out OUT              # OUT/public_purse_demo.mp4 + narration.srt
-python3 tool/video/compose.py --rec OUT/rec --out OUT --live phone.mp4 --spend "\$6.31 of \$10 spent"
+(cd app && FILM_OUT=$PWD/../OUT/rec flutter test test/demo_film_test.dart)                  # all scenes
+(cd app && FILM_OUT=$PWD/../OUT/rec FILM_SCENES=live flutter test test/demo_film_test.dart)   # one scene
+python3 tool/video/compose.py --rec OUT/rec --out OUT --spend "\$6.31 of \$10 spent"
 ```
 
-Without `--live`, 1:48–2:28 shows a marked placeholder for the phone recording. The video has a silent
-audio track; the voice-over is added after the script above is final.
+The scenes are skipped unless `FILM_OUT` is set, so `tool/check.sh` is unaffected. The video has a
+silent audio track; the voice-over is added after the script above is final.

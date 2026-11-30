@@ -1,12 +1,13 @@
 """Builds the 3-minute demo video: the app on the left in a phone frame, the matching
 explanation on the right, title and summary cards full width (plan: docs/DEMO_VIDEO.md).
 
-    node tool/video/record.js OUT/rec                    # record the app scenes (web build)
+    (cd app && FILM_OUT=$PWD/../OUT/rec flutter test test/demo_film_test.dart)   # film the app scenes
     python3 tool/video/compose.py --rec OUT/rec --out OUT  [--live phone.mp4] [--spend "$6.31 of $10"]
 
 Writes OUT/public_purse_demo.mp4 (1920x1080, 30 fps, silent audio track for your voice-over)
 and OUT/narration.srt (the draft narration from docs/DEMO_VIDEO.md, timed to the video).
-Without --live, 1:48-2:28 shows a marked placeholder where your phone recording goes.
+The live scene comes from OUT/rec/live.mp4 when it was filmed, or --live; without either,
+1:48-2:28 shows a marked placeholder.
 
 Every number on the cards comes from the repo (sources in docs/DEMO_VIDEO.md); the terminal
 lines are an excerpt of the real pipeline log from the national read on Nov 26, 2026.
@@ -71,8 +72,8 @@ PANELS = {
         head="Live, with its real cost on screen",
         body=["In the phone app the brief also reads the notice's PDF attachments: beyond text.",
               "The price shows before the tap and the cost after.",
-              "Follow-ups reuse Ember's prompt cache (measured: $0.0058 for a first question, $0.0006 for the next).",
-              "When the notice doesn't say, Ember says so and drafts a question for the contracting officer."],
+              "When the notice doesn't say, Ember says so and drafts a question for the contracting officer.",
+              "Follow-ups reuse Ember's prompt cache (measured: $0.0058 for a first question, $0.0006 for the next)."],
         src="docs/ARCHITECTURE.md → attachments and caching"),
     "checkthis": dict(
         rail=({0, 1, 3}, 2), tag="Technical depth · what we measured about Ember",
@@ -107,7 +108,7 @@ def segments(live_clip):
         (10, "term", None),
         (12, "split", ("scale", [("browse", 0, 6), ("where", 0, 6)])),
         (20, "split", ("impact", [("explore", 0, 20)])),
-        (25, "split", ("receipts", [("explore", 20, 25, (6.5, 12.5, (30, 585, 720, 295)))])),  # zoom: the red pencil's catch
+        (25, "split", ("receipts", [("explore", 20, 25, (6.5, 12.5, (30, 645, 720, 270)))])),  # zoom: the red pencil's catch
         (15, "split", ("decide", [("brief", 0, 15)])),
         (40, "live", live_clip),
         (20, "split", ("checkthis", [("checkthis", 0, 20, (7.0, 19.0, (30, 760, 720, 200)))])),  # zoom: "Check this"
@@ -150,7 +151,7 @@ def page(body, extra=""):
     return f"<!doctype html><html><head><meta charset='utf-8'><style>{css()}{extra}</style></head><body>{body}</body></html>"
 
 
-def split_bg(p, label="Recorded from the app's web build", placeholder=False):
+def split_bg(p, label="The app's real screens, filmed frame by frame", placeholder=False):
     done, now = p["rail"]
     big = f'<div class="big serif">{html.escape(p["big"])}</div>' if p.get("big") else ""
     body = "".join(f"<li>{html.escape(t)}</li>" for t in p["body"])
@@ -306,15 +307,17 @@ def srt(out):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--rec", required=True, type=Path, help="folder with the scene recordings (record.js)")
+    ap.add_argument("--rec", required=True, type=Path, help="folder with the filmed scenes (app/test/demo_film_test.dart)")
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--live", type=Path, help="your phone recording for 1:48-2:28 (40 s used)")
-    ap.add_argument("--live-label", default="Recorded live in the phone app",
+    ap.add_argument("--live-label", default="Live Ember calls · the app's real screens",
                     help="the caption under the live clip (say where it was recorded)")
     ap.add_argument("--by", default="Samantha Chan", help="the builder's name on the title card")
     ap.add_argument("--spend", default="$6.25 of $10 spent (the ledger, at list prices)",
                     help='e.g. "$6.31 of $10 spent" from the Usage page')
     a = ap.parse_args()
+    if not a.live and (a.rec / "live.mp4").exists():
+        a.live = a.rec / "live.mp4"  # the filmed live scene (app/test/demo_film_test.dart)
     out, cards, segs = a.out, a.out / "cards", a.out / "segments"
     for d in (cards, segs):
         shutil.rmtree(d, ignore_errors=True)
@@ -331,7 +334,13 @@ def main():
     pngs["bezel"] = add("bezel", bezel(), transparent=True)
     for k, p in PANELS.items():
         pngs[k] = add(k, split_bg(p))
-    pngs["live"] = add("live", split_bg(PANELS["live"], a.live_label, placeholder=not a.live))
+    live_panel = dict(PANELS["live"])
+    ledger = a.rec / "live_ledger.json"
+    if a.live and ledger.exists():  # the filmed take's own costs, from the app's ledger
+        name = lambda w: "brief" if w.startswith("Brief") else "officer draft" if w.startswith("Officer") else "answer"
+        calls = " · ".join(f"{name(e['what'])} ${e['usd']:.4f}" for e in json.loads(ledger.read_text()))
+        live_panel["body"] = live_panel["body"][:3] + [f"This take, all real calls: {calls}. The cheaper answer is the prompt cache."]
+    pngs["live"] = add("live", split_bg(live_panel, a.live_label, placeholder=not a.live))
     for n in range(1, len(TERM_LINES) + 1):
         pngs[f"term{n}"] = add(f"term{n}", term_card(n, False))
     pngs["termend"] = add("termend", term_card(len(TERM_LINES), True))

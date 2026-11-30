@@ -37,6 +37,10 @@ class Film {
   Process? _ff;
   int frames = 0;
 
+  /// Text that must not appear in the film (a real person's name and email): covered every frame.
+  final redact = <Finder>[];
+  List<Rect> _hidden = const [];
+
   /// Film time, in seconds.
   double get seconds => frames / kFps;
 
@@ -79,6 +83,15 @@ class Film {
   Future<void> frame() async {
     _now.value = seconds;
     await tester.pump(kStep);
+    if (redact.isNotEmpty) {
+      _hidden = [
+        for (final f in redact)
+          for (final e in f.evaluate())
+            if (e.renderObject case final RenderBox b when b.attached && b.hasSize) b.localToGlobal(Offset.zero) & b.size,
+      ];
+      _now.value = seconds + 1e-9; // repaint the overlay over the new spots
+      await tester.pump(Duration.zero);
+    }
     final box = _key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
     await tester.runAsync(() async {
       final img = await box.toImage(pixelRatio: kDpr);
@@ -188,6 +201,16 @@ class _Overlay extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    for (final r in film._hidden) {
+      final box = RRect.fromRectAndRadius(r.inflate(3), const Radius.circular(4));
+      canvas.drawRRect(box, Paint()..color = const Color(0xFFE7EDF5));
+      final tp = TextPainter(
+        text: const TextSpan(text: 'name & email hidden', style: TextStyle(fontFamily: 'IBM Plex Mono', fontSize: 12, color: Color(0xFF4D5A6A))),
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+      )..layout(maxWidth: r.width);
+      tp.paint(canvas, Offset(r.left, r.center.dy - tp.height / 2));
+    }
     // Tap rings in gold, never red: in the app, red means Ember's pencil.
     for (final (at, t0) in film._rings) {
       final age = now - t0;

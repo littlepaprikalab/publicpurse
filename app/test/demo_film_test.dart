@@ -7,6 +7,7 @@
 // The live scene makes real calls: a real notice, its real SAM.gov attachments and Muse
 // Ember with the key in MODEL_API_KEY (read here only, never written or shown). Each
 // scene writes FILM_OUT/<scene>.mp4 (780x1688, 30 fps) for tool/video/compose.py.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -26,9 +27,9 @@ final _out = Platform.environment['FILM_OUT'];
 final _only = {for (final s in (Platform.environment['FILM_SCENES'] ?? '').split(',')) if (s.trim().isNotEmpty) s.trim()};
 bool _skip(String scene) => _out == null || (_only.isNotEmpty && !_only.contains(scene));
 
-/// The real notice for the live scene: Manchester (VT) janitorial, open until Jan 4, 2027,
-/// with its statement of work and solicitation as PDFs.
-const kLiveNotice = 's-43a9e6471774';
+/// The real notice for the live scene: janitorial services in Edinburg, TX (USDA), the open
+/// Texas cleaning solicitation nearest the demo business, with its forms as small PDFs.
+const kLiveNotice = 's-47dcdeab0b5f';
 
 /// Opens the app on a debug link, the way the web build does, and waits for its data.
 Future<(Film, AppState)> _open(WidgetTester tester, String scene, Map<String, String> link, {http.Client? client}) async {
@@ -121,7 +122,8 @@ void main() {
     final sem = tester.ensureSemantics();
     final client = IOClient(HttpClient());
     final (film, s) = await _open(tester, 'live', {'skin': 'pro', 'screen': 'notice', 'id': kLiveNotice, 'data': 'live'}, client: client);
-    s.keys = Keys(ember: key);
+    await s.saveKeys(Keys(ember: key)); // in memory only: this state never persists
+    film.redact.add(find.textContaining('@', findRichText: true)); // the contracting officer's contact
     await film.hold(2.5);
     final calls = s.ledger.length;
 
@@ -135,10 +137,11 @@ void main() {
 
     await film.tap(find.text('Ask Ember').first);
     await film.hold(1.5);
-    await film.tap(_label(r'^[A-Z][^\n]*\?$'));
     final afterBrief = s.ledger.length;
+    await film.tap(_label(r"^What's the catch\?$"));
     await film.skipUntil(() => s.ledger.length > afterBrief, showFirst: 0.8);
-    await film.hold(4.5);
+    await film.scrollTo(find.text("What's the catch?").last, 150, secs: 1.2); // the answer, from the top
+    await film.hold(3.5);
 
     final field = find.byType(TextField);
     await film.tap(field.last);
@@ -153,8 +156,10 @@ void main() {
       await film.tap(draft);
       await film.skipUntil(() => s.ledger.length > afterQ2, showFirst: 0.5);
     }
-    await film.hold(4);
+    await film.until(40);
     await film.finish();
+    // What each real call cost, for checking the narration (no key in it).
+    File('$_out/live_ledger.json').writeAsStringSync(jsonEncode([for (final e in s.ledger) e.toJson()]));
     sem.dispose();
     client.close();
     expect(s.ledger.length, greaterThan(calls), reason: 'the scene made real, billed Ember calls');
