@@ -2,6 +2,10 @@ import 'dart:ui' show lerpDouble;
 
 import '../ui.dart';
 
+/// For the few symbols the text fonts lack (→ ▲ ▼ ▇ ✓): a bundled subset, so they draw the same
+/// offline (the web build would otherwise fetch a fallback font, or show a box).
+const kFontFallback = <String>['Symbols Fallback'];
+
 /// The two looks. Same data, same screens. Pro is the default.
 enum Skin { pro, fun }
 
@@ -225,6 +229,7 @@ class SkinTokens extends ThemeExtension<SkinTokens> {
 
   TextStyle display(double size, {FontWeight? weight, Color? color, double? height, FontStyle? style}) => TextStyle(
         fontFamily: displayFont,
+        fontFamilyFallback: kFontFallback,
         fontSize: size,
         fontWeight: weight ?? (isFun ? FontWeight.w800 : FontWeight.w700),
         fontStyle: style,
@@ -235,6 +240,7 @@ class SkinTokens extends ThemeExtension<SkinTokens> {
 
   TextStyle body(double size, {FontWeight? weight, Color? color, double? height, FontStyle? style}) => TextStyle(
         fontFamily: bodyFont,
+        fontFamilyFallback: kFontFallback,
         fontSize: size,
         fontWeight: weight ?? FontWeight.w400,
         fontStyle: style,
@@ -244,6 +250,7 @@ class SkinTokens extends ThemeExtension<SkinTokens> {
 
   TextStyle mono(double size, {FontWeight? weight, Color? color}) => TextStyle(
         fontFamily: monoFont,
+        fontFamilyFallback: kFontFallback,
         fontSize: size,
         fontWeight: weight ?? FontWeight.w400,
         color: color ?? ink,
@@ -254,6 +261,7 @@ class SkinTokens extends ThemeExtension<SkinTokens> {
   /// Ember's handwriting (Pro). 18px or larger, short, one or two per screen.
   TextStyle hand(double size, {Color? color}) => TextStyle(
         fontFamily: handFont,
+        fontFamilyFallback: kFontFallback,
         fontSize: size < 18 ? 18 : size,
         fontWeight: FontWeight.w700,
         color: color ?? pencil,
@@ -263,6 +271,7 @@ class SkinTokens extends ThemeExtension<SkinTokens> {
   /// Small caps-style section label ("TODAY'S LEAD").
   TextStyle label({Color? color, double size = 11}) => TextStyle(
         fontFamily: bodyFont,
+        fontFamilyFallback: kFontFallback,
         fontSize: size,
         fontWeight: FontWeight.w700,
         letterSpacing: 0.12 * size,
@@ -353,6 +362,7 @@ ThemeData buildTheme(Skin skin) {
     colorScheme: scheme,
     scaffoldBackgroundColor: t.bg,
     fontFamily: t.bodyFont,
+    fontFamilyFallback: kFontFallback,
     textTheme: Typography.blackMountainView.apply(fontFamily: t.bodyFont, bodyColor: t.ink, displayColor: t.ink),
     extensions: [t],
     splashFactory: InkSparkle.constantTurbulenceSeedSplashFactory,
