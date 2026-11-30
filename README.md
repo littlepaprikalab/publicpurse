@@ -75,8 +75,12 @@ filter occasionally declines a notice; the app says so plainly and never invents
 [`backend/data/ledger.json`](backend/data/ledger.json). The committed file is the ledger after the national read:
 10,482 calls, 10,730,010 input tokens (5,174,148 of them cached), 11,340,434 output tokens, $6.2465. The final
 rebuild on Nov 26 made one more call ($0.0008), for $6.2473 over 10,483 calls; that last version of the file
-wasn't kept, so its token counts aren't known. The ledger prices tokens at list rates; the Usage page
-screenshot in the submission shows what was billed.
+wasn't kept, so its token counts aren't known. The ledger prices tokens at list rates.
+
+The Meta Model API usage page (checked Nov 30) agrees: Nov 25 shows 5.2M cached and 5.6M uncached input
+tokens and 11.4M output tokens, the ledger's national read. The account's total for the build window is
+11.7M input tokens (47.4% cached) and 11.4M output tokens, about $6.34 at list prices. The page counts
+credits in tokens, not dollars.
 
 Where it went:
 

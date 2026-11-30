@@ -313,8 +313,8 @@ def main():
     ap.add_argument("--live-label", default="Live Ember calls · the app's real screens",
                     help="the caption under the live clip (say where it was recorded)")
     ap.add_argument("--by", default="Samantha Chan", help="the builder's name on the title card")
-    ap.add_argument("--spend", default="$6.25 of $10 spent (the ledger, at list prices)",
-                    help='e.g. "$6.31 of $10 spent" from the Usage page')
+    ap.add_argument("--spend", default="about $6.34 of $10 spent (11.7M input and 11.4M output tokens on the usage page, at list prices)",
+                    help="the spend line on the end card")
     a = ap.parse_args()
     if not a.live and (a.rec / "live.mp4").exists():
         a.live = a.rec / "live.mp4"  # the filmed live scene (app/test/demo_film_test.dart)

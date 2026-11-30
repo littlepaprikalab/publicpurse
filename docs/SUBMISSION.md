@@ -5,7 +5,7 @@ Text to paste into the submission form
 four headings, in the same order, as the judging criteria and the video's end card.
 
 **Before you paste:**
-- Fill in `[VIDEO]`, `[Y]` (total spend from the Usage page) and `[LEFT]` (= $10 − `[Y]`).
+- Fill in `[VIDEO]`. The spend is filled in from the usage page (Nov 30: 11.7M input, 11.4M output tokens).
 - If the Usage page total is far from the ledger's $6.25, the assumed list prices were off. Then write
   "about" before $5.72, or scale it.
 - Make the repo public first, so the links work when signed out. The file links point at `main`, so merge
@@ -111,8 +111,9 @@ key. Paste a Meta Model API key in Settings for live briefs and questions.
 ### Built during the hackathon, under budget
 
 Everything was built during the build window (Nov 23 – Dec 2, 2026); the first commit is Nov 25. Total
-Muse Ember spend: $[Y] of $10 (Usage page screenshot attached). Reading the open notices across the US was the
-biggest item, and $[LEFT] was left.
+Muse Ember use: 11.7M input tokens (47.4% cached) and 11.4M output tokens, about $6.34 of the $10 credit at
+list prices (usage page screenshot attached). Reading the open notices across the US was the biggest item,
+and about $3.66 was left.
 
 ### Where to look
 
