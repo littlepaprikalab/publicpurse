@@ -6,8 +6,8 @@ explanation on the right, title and summary cards full width (plan: docs/DEMO_VI
 
 Writes OUT/public_purse_demo.mp4 (1920x1080, 30 fps, silent audio track for your voice-over)
 and OUT/narration.srt (the draft narration from docs/DEMO_VIDEO.md, timed to the video).
-1:08-2:28 comes from the filmed "story" take (real data, live Ember calls); --live replaces 1:48-2:28
-with a phone recording instead.
+0:44-2:28 comes from the filmed "opening" and "live" scenes (real data; live Ember calls in the
+second); --live replaces 1:52-2:28 with a phone recording instead.
 
 Every number on the cards comes from the repo (sources in docs/DEMO_VIDEO.md); the terminal
 lines are an excerpt of the real pipeline log from the national read on Nov 26, 2026.
@@ -20,6 +20,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import voice  # tool/video/voice.py
+
 ROOT = Path(__file__).resolve().parents[2]
 FONTS = ROOT / "app" / "assets" / "fonts"
 
@@ -31,6 +33,7 @@ C = dict(navy="#0E2A47", bg="#F3F5F8", ink="#14202E", muted="#4D5A6A", line="#D6
          term="#0A1626")
 
 CRITERIA = ["Impact", "Muse Ember", "Technical depth", "Demo"]
+REPO = "github.com/littlepaprikalab/publicpurse"
 
 # ---------------------------------------------------------------- the story, segment by segment
 # rail: (done, now) indexes into CRITERIA.
@@ -45,11 +48,11 @@ PANELS = {
         chips=["Real SAM.gov data", "Nov 25, 2026 snapshot"],
         src="README → How Ember is used · backend/data/ledger.json"),
     "impact": dict(
-        rail=({1}, 0), tag="Impact · for a business that's never won one",
+        rail=({1}, {0, 2}), tag="Impact · technical depth",
         head="Maria's evening: the real notices worth it",
         body=["Maria runs a small cleaning company in Boston. The business is made up; every notice is real (SAM.gov, Nov 25 snapshot).",
-              "Within 50 miles the app finds the ones worth her evening, and Ember says where to start.",
-              "Best bets: easy to win, with time to prepare, top right. Code does every count and ranking; Ember only reads."],
+              "What's new first, then everything within 50 miles, deadlines by week, the whole country, and the easy wins.",
+              "Every count, distance and ranking on these screens is computed in code from the data. Ember only reads."],
         chips=["No account", "Any state", "Runs on her phone", "Her key stays on it"],
         src="Real SAM.gov notices · app/assets/notices.json"),
     "receipts": dict(
@@ -75,10 +78,11 @@ PANELS = {
               "Follow-ups reuse Ember's prompt cache (measured: $0.0058 for a first question, $0.0006 for the next)."],
         src="docs/ARCHITECTURE.md → attachments and caching"),
     "checkthis": dict(
-        rail=({0, 1, 3}, 2), tag="Technical depth · what we measured about Ember",
-        big="96%", head="of Ember's quoted claims were found word for word in the notice",
-        body=["Of 18,943 quoted claims, 757 say “Check this”, like this real notice, and are never shown as fact.",
-              "Reasoning effort per job; JSON replies; quotes checked twice, in Python and Dart."],
+        rail=({0, 1, 3}, 2), tag="Technical depth · the safety net",
+        head="When Ember can't point to the exact words, the app says so",
+        body=["Every claim Ember makes must quote the notice. Code looks for those words, exactly, twice: in Python when the data is built, and in Dart on the phone.",
+              "No match: the claim is marked “Check this”, like on this real notice, and is never shown as fact.",
+              "The red pencil only ever draws on words the code found."],
         term=["$ tool/check.sh", "ok    flutter analyze", "ok    flutter test", "ok    pytest"],
         src="README → How Ember is used · tool/check.sh"),
 }
@@ -100,7 +104,7 @@ TERM_TIMES = (0.6, 0.8, 0.9, 1.4, 0.7, 1.1, 1.5)  # seconds each line takes to a
 
 # Zoom strips, in the 780x1688 recording: the catch on the Cape Cod notice, and the "Check this" note.
 CATCH_ZOOM = (30, 640, 720, 330)
-CHECK_ZOOM = (30, 840, 720, 160)
+CHECK_ZOOM = (30, 1245, 720, 165)
 
 
 def segments(live_clip):
@@ -110,12 +114,13 @@ def segments(live_clip):
         (8, "card", "stakes"),
         (14, "card", "why"),
         (10, "term", None),
-        (12, "split", ("scale", [("browse", 0, 6), ("where", 0, 6)])),
-        # One continuous take on real data (app/test/demo_film_test.dart, "story"), cut at 20, 45 and 60 s.
-        (20, "split", ("impact", [("story", 0, 20)])),
-        (25, "split", ("receipts", [("story", 20, 25, (6.5, 12.5, CATCH_ZOOM))])),  # zoom: the red pencil's catch
-        (15, "split", ("decide", [("story", 45, 15)])),
-        (40, "live", live_clip) if live_clip else (40, "split", ("live", [("story", 60, 40)])),
+        (8, "split", ("scale", [("browse", 0, 4), ("where", 0, 4)])),
+        # Real data (app/test/demo_film_test.dart): the "opening" (no Ember calls), then the "live" scene,
+        # which starts on the Cape Cod notice where the opening ends.
+        (28, "split", ("impact", [("opening", 0, 28)])),
+        (25, "split", ("receipts", [("opening", 28, 25, (6.5, 11.3, CATCH_ZOOM))])),  # zoom: the red pencil's catch
+        (15, "split", ("decide", [("live", 0, 15)])),
+        (36, "live", live_clip) if live_clip else (36, "split", ("live", [("live", 15, 36)])),
         (20, "split", ("checkthis", [("checkthis", 0, 20, (7.0, 19.0, CHECK_ZOOM))])),  # zoom: "Check this"
         (12, "card", "end"),
     ]
@@ -144,10 +149,11 @@ body{{font-family:'Public Sans';color:{C['ink']}}}
 
 
 def rail_html(done, now):
+    now = now if isinstance(now, (set, frozenset)) else {now}  # one criterion, or several at once
     out = []
     for i, name in enumerate(CRITERIA):
-        cls = "now" if i == now else "done" if i in done else ""
-        mark = "✓ " if i in done and i != now else ""
+        cls = "now" if i in now else "done" if i in done else ""
+        mark = "✓ " if i in done and i not in now else ""
         out.append(f'<span class="chip {cls}">{mark}{html.escape(name)}</span>')
     return f'<div class="rail">{"".join(out)}</div>'
 
@@ -208,6 +214,7 @@ def card(kind, spend, by=""):
           <div class="serif" style="font-size:150px;font-weight:700;margin-top:24px;line-height:1">Public Purse</div>
           <div style="font-size:46px;margin-top:30px;color:{C['on_navy']}">Find your share of federal work.</div>
           {f'<div style="margin-top:64px;padding-top:28px;border-top:2px solid #2B4566;width:720px;font-size:40px;font-weight:600">{html.escape(by)}</div><div class="mono" style="font-size:22px;margin-top:10px;color:{C["on_navy"]};letter-spacing:.08em">SOLO BUILD</div>' if by else ''}
+          <div class="mono" style="font-size:28px;margin-top:44px;color:{C['gold']}">{REPO}</div>
           <div class="mono" style="position:absolute;bottom:60px;font-size:18px;color:{C['on_navy']}">An independent tool, not affiliated with SAM.gov or any agency.</div></div>""", dark)
     if kind == "stakes":
         stat = lambda n, t: f"""<div style="flex:1"><div class="serif" style="font-size:150px;font-weight:700;color:{C['navy']};line-height:1">{n}</div>
@@ -230,17 +237,19 @@ def card(kind, spend, by=""):
           {row('The deal-breakers are buried', 'A mandatory site visit, a clearance, bonding, a set-aside written as ' + code('SDVOSB Set-Aside (FAR 19.14)') + ' : in long notices and their PDF attachments.')}
           <div class="mono" style="position:absolute;bottom:56px;font-size:19px;color:{C['muted']}">Real SAM.gov notices, Nov 25, 2026 snapshot · app/assets/notices.json</div></div>""")
     if kind == "end":
-        rows = [("Impact", "3,583 open federal notices set aside for small businesses. From notice to go/no-go in one tap."),
+        rows = [("Impact", "3,583 open federal notices set aside for small businesses; from notice to go/no-go in one tap"),
                 ("Muse Ember", "10,229 notices read for $5.72 · PDF attachments read natively · prompt cache for follow-ups"),
-                ("Technical depth", "96% of quoted claims found word for word; the rest flagged, never shown as fact"),
+                ("Technical depth", "Every claim quotes the notice; code checks each quote, twice, and flags what it can't find"),
                 ("Demo", "Live on a real notice, with its real cost")]
-        r = "".join(f"""<div style="display:flex;gap:40px;padding:24px 0;border-top:2px solid #2B4566">
-          <div class="mono" style="width:330px;color:{C['gold']};font-size:24px;letter-spacing:.08em;text-transform:uppercase;padding-top:6px">✓ {html.escape(a)}</div>
-          <div style="flex:1;font-size:34px;line-height:1.3">{html.escape(b)}</div></div>""" for a, b in rows)
-        return page(f"""<div class="dark" style="height:1080px;padding:80px 150px">{rail_html({0, 1, 2, 3}, -1)}
-          <div class="serif" style="font-size:84px;font-weight:700;margin:40px 0 30px">Public Purse</div>{r}
-          <div class="mono" style="position:absolute;bottom:60px;left:150px;right:150px;font-size:22px;color:{C['on_navy']};line-height:1.6">
-          Built Nov 23 – Dec 2, 2026 · {html.escape(spend)}<br>github.com/littlepaprikalab/publicpurse · You decide, price and submit.</div></div>""", dark)
+        r = "".join(f"""<div style="display:flex;gap:36px;padding:14px 0;border-top:2px solid #2B4566">
+          <div class="mono" style="width:300px;color:{C['gold']};font-size:21px;letter-spacing:.08em;text-transform:uppercase;padding-top:4px">✓ {html.escape(a)}</div>
+          <div style="flex:1;font-size:27px;line-height:1.3">{html.escape(b)}</div></div>""" for a, b in rows)
+        return page(f"""<div class="dark" style="height:1080px;padding:70px 150px">{rail_html({0, 1, 2, 3}, -1)}
+          <div class="serif" style="font-size:76px;font-weight:700;line-height:1.08;margin:34px 0 14px">The bid team a small business can't afford.</div>
+          <div style="font-size:31px;line-height:1.35;color:{C['on_navy']};margin-bottom:26px;max-width:1500px">Public Purse reads over 10,000 open federal notices, finds the few you can win, and quotes the notice behind every claim.</div>{r}
+          <div class="mono" style="margin-top:34px;font-size:46px;color:{C['gold']}">{REPO}</div>
+          <div class="mono" style="position:absolute;bottom:56px;left:150px;right:150px;font-size:21px;color:{C['on_navy']};line-height:1.6">
+          Built Nov 23 – Dec 2, 2026 by {html.escape(by or 'its builder')} · {html.escape(spend)} · You decide, price and submit.</div></div>""", dark)
     raise ValueError(kind)
 
 
@@ -319,6 +328,7 @@ def main():
                     help="the caption under the live clip (say where it was recorded)")
     ap.add_argument("--by", default="Samantha Chan", help="the builder's name on the title card")
     ap.add_argument("--voice", type=Path, help="folder from tool/video/voice.py: lays each narration line in at its slot")
+    ap.add_argument("--captions", type=Path, help="an .ass file from tool/video/captions.py: karaoke captions in a strip under the picture")
     ap.add_argument("--spend", default="about $6.34 of $10 spent (11.7M input and 11.4M output tokens on the usage page, at list prices)",
                     help="the spend line on the end card")
     a = ap.parse_args()
@@ -339,7 +349,7 @@ def main():
     for k, p in PANELS.items():
         live = k in ("decide", "live")
         pngs[k] = add(k, split_bg(p, a.live_label) if live else split_bg(p))
-    filmed = (a.rec / "story.mp4").exists()
+    filmed = (a.rec / "live.mp4").exists()
     live_panel = dict(PANELS["live"])
     ledger = a.rec / "live_ledger.json"
     if not a.live and ledger.exists():  # the filmed take's own costs, from the app's ledger
@@ -384,16 +394,21 @@ def main():
         lines = json.loads((a.voice / "lines.json").read_text())
         ins, chains = [], []
         for i, ln in enumerate(lines):
-            lead = 0.6 if ln["start"] == 0 else 0.35  # a breath after each cut (and after the title fades in)
-            room = ln["slot"] - lead - 0.25
-            tempo = min(1.12, max(1.0, ln["seconds"] / room))  # only ever a touch faster, never slower
-            ms = int((ln["start"] + lead) * 1000)
+            at, tempo = voice.placement(ln)  # shared with captions.py, so words and captions line up
+            ms = int(at * 1000)
             ins += ["-i", ln["file"]]
             chains.append(f"[{i + 1}:a]atempo={tempo:.3f},aresample=48000,adelay={ms}|{ms}[v{i}]")
         mix = "".join(f"[v{i}]" for i in range(len(lines)))
-        fc = ";".join(chains) + f";{mix}amix=inputs={len(lines)}:normalize=0,loudnorm=I=-16:TP=-1.5:LRA=11,apad[aud]"
-        run("-f", "concat", "-safe", "0", "-i", lst, *ins, "-filter_complex", fc, "-map", "0:v", "-map", "[aud]",
-            "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-shortest", "-movflags", "+faststart", final)
+        fc = ";".join(chains) + f";{mix}amix=inputs={len(lines)}:normalize=0,loudnorm=I=-16:TP=-1.5:LRA=11,apad=whole_dur={total}[aud]"
+        vmap, vcodec = ["-map", "0:v"], ["-c:v", "copy"]
+        if a.captions:
+            # The picture shrinks a little (to 1738x978, centered on navy) so the captions get their own
+            # strip and never cover the phone's buttons or a panel's sources.
+            fc += (f";[0:v]scale=1738:978:flags=lanczos,pad=1920:1080:91:0:color={C['navy']},"
+                   f"ass={a.captions}:fontsdir={FONTS},format=yuv420p[vid]")
+            vmap, vcodec = ["-map", "[vid]"], ["-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p"]
+        run("-f", "concat", "-safe", "0", "-i", lst, *ins, "-filter_complex", fc, *vmap, "-map", "[aud]",
+            *vcodec, "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-t", total, "-movflags", "+faststart", final)
     else:
         run("-f", "concat", "-safe", "0", "-i", lst, "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
             "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart", final)
