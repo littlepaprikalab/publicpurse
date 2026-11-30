@@ -11,9 +11,9 @@
 | M4 Notice and Brief | done | pencil marks on verified spans, memo + stamp, checklist, PDF, share |
 | M5 Ask Ember | done | the four `ASK_EMBER.md` cases are tests; saved answers for every demo notice |
 | M6 Saved and alerts | done | snapshot diff; the demo's amended notice raises an alert |
-| M7 Polish | done except the owner's steps | accessibility, states, airplane mode and README done; **record the video and submit** remain |
+| M7 Polish | done except the owner's steps | accessibility, states, airplane mode and README done; **the video, making the repo public, the usage screenshot and submitting** remain (checklist in M7) |
 | Extra: national city table | done | every U.S. place (32,109) for the business's city; ambiguous names ask for the state |
-| Extra: national edition | done | Ember read all 10,257 open notices across the US for $5.72 (34 category summaries); the bundled real snapshot. Notices with no place of work show their office's city, marked |
+| Extra: national edition | done | Ember read 10,229 of the 10,257 open notices across the US for $5.72 (34 category summaries); the bundled real snapshot. Notices with no place of work show their office's city, marked |
 | Extra: past awards | done | USAspending + SAM award notices per notice's trade and state, nationwide fallback, possible incumbents; no Ember, $0 |
 
 Nothing from the cut list was cut. Total Ember spend so far: $6.25 of $10 (ledger: `backend/data/ledger.json`).
@@ -94,9 +94,32 @@ Check: the four test cases in `ASK_EMBER.md` pass.
 ## M7 · Polish, demo, submit (Tue Dec 1 to Wed Dec 2)
 
 - Accessibility pass (touch targets, contrast, Semantics), empty and error states, airplane-mode demo.
-- Record the 3-minute demo (script in `docs/PRODUCT.md`).
 - README: what it is, how to run, how Ember is used, total spend.
-- Submit before 9 PM ET on Dec 2 (see the open question about repo visibility).
+
+### What to submit
+
+From the participant guide on the event's Details page (sign-in needed; read Nov 29). Submit at
+`https://cerebralvalley.ai/e/muse-ember-hackathon/hackathon/submit` before **Wed Dec 2, 9 PM ET**.
+
+- [ ] **3-minute demo video** at a link judges can open (shot list and checklist in `docs/DEMO_VIDEO.md`). Show only what was
+      built during the build window (Nov 23 – Dec 2). Judges must be able to tell what was made during the
+      event, or the entry is disqualified. Everything here was (first commit Nov 25), so say so once in
+      the video and in the description; the README says it too.
+- [ ] **Public GitHub repository.** This repo is private today. Before making it public, check that no
+      key is in the history (`.env` and `*.key` are git-ignored, and a quick pattern scan on Nov 29 found
+      none). Then double-check that the repo opens while signed out.
+- [ ] **Project description:** drafted in `docs/SUBMISSION.md` (fill in the video link and the spend).
+- [ ] **Proof of usage:** on the Meta Model API Usage page (`dev.meta.ai/usage`), set the dates to
+      Nov 23 – Dec 2, filter to Muse Ember, and take a screenshot showing total tokens and spend. (The
+      Muse Code trajectory export applies only to projects built with Muse Code.)
+- [ ] **Stay under $10 on the Usage page**, not just in our ledger, which prices calls at assumed list
+      rates. Going over disqualifies the entry, and the spend-limit alert only sends an email; it doesn't
+      stop calls.
+
+Judging: Impact 30%, Use of Meta AI tooling 25%, Technical depth 20%, Demo 25%. Prizes: Best Frontier
+Build and Scale the Real World ($2,500 each; one project can win both). Scale the Real World rewards work
+"at a scale, speed, or unit cost that only works because of Ember", and Ember reading 10,229 of the 10,257 open
+notices for $5.72 fits that.
 
 ## If time runs short, cut in this order
 

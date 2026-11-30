@@ -73,9 +73,7 @@ push notifications (alerts are computed when the app refreshes), and paid data s
 
 ## What a good demo shows (3 minutes)
 
-1. Open on "Public Purse, The Morning Bulletin: 7 notices worth your evening." Ember read 2,271 overnight.
-2. Best bets: the sweet-spot chart, top 3 circled. Open #3, the 42,000 sq ft office.
-3. Notice: "What Ember marked" circles "attendance is mandatory": "This is the catch."
-4. Ask Ember: tap "Can I bid on this?" Get an answer with a verified quote. Tap "What happens if I miss the site visit?"
-5. Get bid brief: BID stamp, 3 dated moves. Show it cost about 5¢, and the whole demo under $1.
-6. Settings: flip to Fun, same notice, different personality.
+The shot list, narration and recording checklist are in `docs/DEMO_VIDEO.md`. In short: Ember read all
+10,257 open notices for $5.72; Maria's evening on the demo data (the bulletin, Best bets, the 42,000 sq ft
+office's mandatory site visit, the MAYBE brief); a live brief and an unanswerable question on a real
+notice; the quote check; then the Fun skin and the total spend.

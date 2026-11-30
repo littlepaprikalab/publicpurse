@@ -53,6 +53,10 @@ flutter:
           weight: 600
         - asset: assets/fonts/PublicSans-700.ttf
           weight: 700
+    # Symbols the text fonts lack (→ ▲ ▼ ▇ ✓), so they never fall back to a download or a box.
+    - family: Symbols Fallback
+      fonts:
+        - asset: assets/fonts/SymbolsFallback-400.ttf
     - family: IBM Plex Mono
       fonts:
         - asset: assets/fonts/IBMPlexMono-400.ttf

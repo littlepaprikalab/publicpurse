@@ -7,7 +7,9 @@ SAM.gov notices overnight. The app shows the handful worth your evening, marks u
 decides whether you can bid, writes a go/no-go brief, and answers follow-up questions — each backed by
 quotes from the notice that the app checks itself.
 
-Built for the Muse Ember Hackathon (Cerebral Valley), November to December 2026.
+Built for the Muse Ember Hackathon (Cerebral Valley), November to December 2026. Everything in this
+repository was built during the hackathon's build window (Nov 23 – Dec 2, 2026); the first commit is
+Nov 25.
 
 Public Purse is an independent tool, not affiliated with SAM.gov or any government agency.
 Not legal or pricing advice: you decide, price and submit.
@@ -24,7 +26,8 @@ flutter build web --no-web-resources-cdn      # web; works offline once loaded
 No key needed. The app opens on clearly labeled **made-up demo data** (72 notices around San Antonio)
 with saved Ember briefs and answers, so the whole flow works offline. One tap on Explore (or Settings →
 Data) switches to the **real national snapshot** from SAM.gov: all 10,257 open notices across the US on
-Nov 25, 2026, every one read by Ember (fields, a plain summary and quotes checked against the text). Paste a Meta
+Nov 25, 2026, read by Ember (10,229 of them; 16 were declined by its content filter and 12 had no text: fields,
+a plain summary and quotes checked against the text). Paste a Meta
 Model API key in Settings → Keys to run live briefs and questions; the key stays in the device's secure
 storage and is sent only to `api.meta.ai`. On phones, briefs also read a notice's attachments from SAM.gov's
 public listing, no SAM.gov key needed (a key is the backup), and Ask Ember answers from them too: the files
@@ -68,7 +71,18 @@ filter occasionally declines a notice; the app says so plainly and never invents
 
 ## Spend
 
-**$6.25 of the $10 credit** (10,483 calls), all of it logged in `backend/data/ledger.json`:
+**$6.25 of the $10 credit** (10,483 calls), counted by the pipeline's ledger,
+[`backend/data/ledger.json`](backend/data/ledger.json). The committed file is the ledger after the national read:
+10,482 calls, 10,730,010 input tokens (5,174,148 of them cached), 11,340,434 output tokens, $6.2465. The final
+rebuild on Nov 26 made one more call ($0.0008), for $6.2473 over 10,483 calls; that last version of the file
+wasn't kept, so its token counts aren't known. The ledger prices tokens at list rates.
+
+The Meta Model API usage page (checked Nov 30) agrees: Nov 25 shows 5.2M cached and 5.6M uncached input
+tokens and 11.4M output tokens, the ledger's national read. The account's total for the build window is
+11.7M input tokens (47.4% cached) and 11.4M output tokens, about $6.34 at list prices. The page counts
+credits in tokens, not dollars.
+
+Where it went:
 
 | | |
 |---|---|

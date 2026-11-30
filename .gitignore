@@ -9,7 +9,9 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .venv/
-backend/data/
+# keep the spend ledger in the repo: it is the record of every Ember call
+backend/data/*
+!backend/data/ledger.json
 
 # flutter / dart
 app/.dart_tool/

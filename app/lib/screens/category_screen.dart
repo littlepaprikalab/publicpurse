@@ -1,6 +1,5 @@
 import '../models/notice.dart';
 import '../models/profile.dart';
-import '../models/states.dart';
 import '../services/insights.dart';
 import '../state/app_scope.dart';
 import '../state/app_state.dart';
