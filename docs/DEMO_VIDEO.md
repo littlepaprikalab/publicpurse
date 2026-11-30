@@ -182,7 +182,15 @@ the delivery runs on, and caches each clip by its exact text: a rebuild only pay
 `compose.py --voice` lays each line in at its slot (never sped up past 12%) and evens the loudness to
 -16 LUFS. The whole script is about 2,140 characters.
 
+Karaoke captions: `tool/video/captions.py` gets each spoken word's timing from the voiced clips with
+faster-whisper, run locally (`pip install faster-whisper`; the small `base.en` model downloads once). It
+maps the timings onto the script's own words, so the captions read exactly as written, and writes an
+`.ass` file. `compose.py --captions` burns it in. The picture shrinks to 1738x978, centered on navy, so the
+captions get their own strip and never cover the phone's buttons or a panel's sources. Words are light
+grey until spoken, then fill with gold.
+
 ```bash
 python3 tool/video/voice.py --out OUT/voice                                   # needs ELEVENLABS_API_KEY
-python3 tool/video/compose.py --rec OUT/rec --out OUT --voice OUT/voice
+python3 tool/video/captions.py --voice OUT/voice                              # OUT/voice/captions.ass
+python3 tool/video/compose.py --rec OUT/rec --out OUT --voice OUT/voice --captions OUT/voice/captions.ass
 ```

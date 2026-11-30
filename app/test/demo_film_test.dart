@@ -173,7 +173,7 @@ void main() {
     // A past award there names a sole proprietor: public, but a person, so not in the film.
     film.redact.add((find.textContaining('Michael William Guest', findRichText: true), 'name hidden'));
     await film.hold(2.5);
-    await film.scrollTo(_text("Check this: Ember's reading"), 430, secs: 3);
+    await film.scrollTo(_text("Check this: Ember's reading"), 640, secs: 3); // low on screen: the past awards stay below
     await film.until(20.5);
     await film.finish();
   });

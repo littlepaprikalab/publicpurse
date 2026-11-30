@@ -20,6 +20,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import voice  # tool/video/voice.py
+
 ROOT = Path(__file__).resolve().parents[2]
 FONTS = ROOT / "app" / "assets" / "fonts"
 
@@ -100,7 +102,7 @@ TERM_TIMES = (0.6, 0.8, 0.9, 1.4, 0.7, 1.1, 1.5)  # seconds each line takes to a
 
 # Zoom strips, in the 780x1688 recording: the catch on the Cape Cod notice, and the "Check this" note.
 CATCH_ZOOM = (30, 640, 720, 330)
-CHECK_ZOOM = (30, 840, 720, 160)
+CHECK_ZOOM = (30, 1245, 720, 165)
 
 
 def segments(live_clip):
@@ -319,6 +321,7 @@ def main():
                     help="the caption under the live clip (say where it was recorded)")
     ap.add_argument("--by", default="Samantha Chan", help="the builder's name on the title card")
     ap.add_argument("--voice", type=Path, help="folder from tool/video/voice.py: lays each narration line in at its slot")
+    ap.add_argument("--captions", type=Path, help="an .ass file from tool/video/captions.py: karaoke captions in a strip under the picture")
     ap.add_argument("--spend", default="about $6.34 of $10 spent (11.7M input and 11.4M output tokens on the usage page, at list prices)",
                     help="the spend line on the end card")
     a = ap.parse_args()
@@ -384,16 +387,21 @@ def main():
         lines = json.loads((a.voice / "lines.json").read_text())
         ins, chains = [], []
         for i, ln in enumerate(lines):
-            lead = 0.6 if ln["start"] == 0 else 0.35  # a breath after each cut (and after the title fades in)
-            room = ln["slot"] - lead - 0.25
-            tempo = min(1.12, max(1.0, ln["seconds"] / room))  # only ever a touch faster, never slower
-            ms = int((ln["start"] + lead) * 1000)
+            at, tempo = voice.placement(ln)  # shared with captions.py, so words and captions line up
+            ms = int(at * 1000)
             ins += ["-i", ln["file"]]
             chains.append(f"[{i + 1}:a]atempo={tempo:.3f},aresample=48000,adelay={ms}|{ms}[v{i}]")
         mix = "".join(f"[v{i}]" for i in range(len(lines)))
-        fc = ";".join(chains) + f";{mix}amix=inputs={len(lines)}:normalize=0,loudnorm=I=-16:TP=-1.5:LRA=11,apad[aud]"
-        run("-f", "concat", "-safe", "0", "-i", lst, *ins, "-filter_complex", fc, "-map", "0:v", "-map", "[aud]",
-            "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-shortest", "-movflags", "+faststart", final)
+        fc = ";".join(chains) + f";{mix}amix=inputs={len(lines)}:normalize=0,loudnorm=I=-16:TP=-1.5:LRA=11,apad=whole_dur={total}[aud]"
+        vmap, vcodec = ["-map", "0:v"], ["-c:v", "copy"]
+        if a.captions:
+            # The picture shrinks a little (to 1738x978, centered on navy) so the captions get their own
+            # strip and never cover the phone's buttons or a panel's sources.
+            fc += (f";[0:v]scale=1738:978:flags=lanczos,pad=1920:1080:91:0:color={C['navy']},"
+                   f"ass={a.captions}:fontsdir={FONTS},format=yuv420p[vid]")
+            vmap, vcodec = ["-map", "[vid]"], ["-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p"]
+        run("-f", "concat", "-safe", "0", "-i", lst, *ins, "-filter_complex", fc, *vmap, "-map", "[aud]",
+            *vcodec, "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-t", total, "-movflags", "+faststart", final)
     else:
         run("-f", "concat", "-safe", "0", "-i", lst, "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
             "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart", final)
