@@ -6,8 +6,8 @@ explanation on the right, title and summary cards full width (plan: docs/DEMO_VI
 
 Writes OUT/public_purse_demo.mp4 (1920x1080, 30 fps, silent audio track for your voice-over)
 and OUT/narration.srt (the draft narration from docs/DEMO_VIDEO.md, timed to the video).
-0:41-2:32 comes from the filmed "opening" and "live" scenes (real data; live Ember calls in the
-second); --live replaces 1:42-2:32 with a phone recording instead.
+0:41-2:44 comes from the filmed "opening" and "live" scenes (real data; live Ember calls in the
+second); --live replaces 1:54-2:44 with a phone recording instead.
 
 Every number on the cards comes from the repo (sources in docs/DEMO_VIDEO.md); the terminal
 lines are an excerpt of the real pipeline log from the national read on Nov 26, 2026.
@@ -51,8 +51,9 @@ PANELS = {
         rail=({1}, {0, 2}), tag="Impact · technical depth",
         head="Maria's evening: the real notices worth it",
         body=["Maria runs a small building-repair company in Washington, DC. The business is made up; every notice is real (SAM.gov, Nov 25 snapshot).",
-              "25 of the 10,257 fit her trades, her certifications and her calendar. Then construction within 50 miles, deadlines by week, the whole country, and the easy wins.",
-              "Every count, distance and ranking on these screens is computed in code from the data. Ember only reads."],
+              "25 of the 10,257 fit her trades, her certifications and her calendar. Or she asks in plain English: Ember turns the words into filters, live, for under 1¢.",
+              "Then construction within 50 miles, a week's deadlines (tap a bar for its notices), the whole country, and the easy wins.",
+              "Every count, distance and ranking is computed in code from the data."],
         chips=["No account", "Any state", "Runs on her phone", "Her key stays on it"],
         src="Real SAM.gov notices · app/assets/notices.json"),
     "receipts": dict(
@@ -77,14 +78,6 @@ PANELS = {
               "\"What's the budget?\" Not in the notice or its PDFs, so Ember says so and drafts a question for the contracting officer.",
               "Follow-ups reuse Ember's prompt cache: in this take, 2.6¢ for the first question, 0.1¢ for the next."],
         src="docs/ARCHITECTURE.md → attachments and caching"),
-    "checkthis": dict(
-        rail=({0, 1, 3}, 2), tag="Technical depth · the safety net",
-        head="When Ember can't point to the exact words, the app says so",
-        body=["Every claim Ember makes must quote the notice. Code looks for those words, exactly, twice: in Python when the data is built, and in Dart on the phone.",
-              "No match: the claim is marked “Check this”, like on this real notice, and is never shown as fact.",
-              "The red pencil only ever draws on words the code found."],
-        term=["$ tool/check.sh", "ok    flutter analyze", "ok    flutter test", "ok    pytest"],
-        src="README → How Ember is used · tool/check.sh"),
 }
 
 # Lines starting with "# " are our labels, drawn dimmer; the rest is the log, verbatim.
@@ -102,13 +95,12 @@ TERM_LINES = [
 TERM_TIMES = (0.6, 0.8, 0.9, 1.4, 0.7, 1.1, 1.5)  # seconds each line takes to appear; the rest holds
 
 
-# Zoom strips, in the 780x1688 recording: the red pencil on the Beltsville notice, and the "Check this" note.
+# Zoom strip, in the 780x1688 recording: the red pencil on the Beltsville notice.
 CATCH_ZOOM = (30, 600, 720, 400)
-CHECK_ZOOM = (30, 490, 720, 175)
 
 
 def segments(live_clip):
-    """(seconds, kind, details). Adds up to 179 s (the rules allow 180)."""
+    """(seconds, kind, details). Adds up to 175 s (the rules allow 180)."""
     return [
         (4, "card", "title"),
         (8, "card", "stakes"),
@@ -117,11 +109,10 @@ def segments(live_clip):
         (8, "split", ("scale", [("browse", 0, 4), ("where", 0, 4)])),
         # Real data (app/test/demo_film_test.dart): the "opening" (no Ember calls), then the "live" scene,
         # which starts on the Beltsville notice where the opening ends.
-        (29, "split", ("impact", [("opening", 0, 29)])),
-        (21, "split", ("receipts", [("opening", 29, 21, (5.0, 9.4, CATCH_ZOOM))])),  # zoom: the red pencil
+        (41, "split", ("impact", [("opening", 0, 41)])),
+        (21, "split", ("receipts", [("opening", 41, 21, (5.0, 9.4, CATCH_ZOOM))])),  # zoom: the red pencil
         (11, "split", ("decide", [("live", 0, 11)])),
         (50, "live", live_clip) if live_clip else (50, "split", ("live", [("live", 11, 50)])),
-        (16, "split", ("checkthis", [("checkthis", 0, 16, (10.2, 15.6, CHECK_ZOOM))])),  # the catch, then zoom: "Check this"
         (11, "card", "end"),
     ]
 
@@ -323,7 +314,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--rec", required=True, type=Path, help="folder with the filmed scenes (app/test/demo_film_test.dart)")
     ap.add_argument("--out", required=True, type=Path)
-    ap.add_argument("--live", type=Path, help="your phone recording for 1:42-2:32 (50 s used)")
+    ap.add_argument("--live", type=Path, help="your phone recording for 1:54-2:44 (50 s used)")
     ap.add_argument("--live-label", default="Live Ember calls · the app's real screens",
                     help="the caption under the live clip (say where it was recorded)")
     ap.add_argument("--by", default="Samantha Chan", help="the builder's name on the title card")
