@@ -177,7 +177,9 @@ grabbed from the screen and piped to ffmpeg, so every scene plays at a true 30 f
   slot; `compose.py` uses its first 61 seconds.
 
 `tool/video/compose.py` then frames the phone on the left with the matching panel on the right, adds the
-full-width cards, and writes `narration.srt`.
+full-width cards, and writes `narration.srt`. Shots dissolve into each other over half a second instead of
+cutting, and each "▶▶" skip inside a filmed scene (the film logs them in `NAME.skips.json`) dissolves over
+0.3 s. Neither moves anything in time: the outgoing shot runs on under the incoming one.
 
 ```bash
 (cd app && FILM_OUT=$PWD/../OUT/rec flutter test test/demo_film_test.dart)                  # all scenes
@@ -191,7 +193,8 @@ The voice-over is the narration column above, voiced by ElevenLabs ("Sarah", a c
 `eleven_multilingual_v2`). `tool/video/voice.py` makes one clip per row, passing the neighboring lines so
 the delivery runs on, and caches each clip by its exact text: a rebuild only pays for lines that changed.
 `compose.py --voice` lays each line in at its slot (never sped up past 12%) and evens the loudness to
--16 LUFS. The whole script is about 2,500 characters.
+-16 LUFS. ElevenLabs clips can end in a pop in their last few milliseconds, so `voice.py` notes where each
+voice stops and `compose.py` cuts there, with a short fade in and out. The whole script is about 2,500 characters.
 
 Karaoke captions: `tool/video/captions.py` gets each spoken word's timing from the voiced clips with
 faster-whisper, run locally (`pip install faster-whisper`; the small `base.en` model downloads once). It

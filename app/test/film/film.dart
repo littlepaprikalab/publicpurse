@@ -3,6 +3,7 @@
 // so a scene comes out at a true 30 fps however slowly it renders. Taps show a ring;
 // a real wait (a live Ember call) is skipped off camera and marked with a "▶▶" chip.
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -48,6 +49,10 @@ class Film {
   /// Film time, in seconds.
   double get seconds => frames / kFps;
 
+  /// When each skip happens (the first frame after it), in seconds. Written next to the film as
+  /// NAME.skips.json, so tool/video/compose.py can dissolve across it instead of cutting.
+  final skips = <double>[];
+
   /// The app with the film's overlay (tap rings, the skip chip), in what gets filmed.
   Widget stage(Widget app) => Directionality(
         textDirection: TextDirection.ltr,
@@ -80,6 +85,7 @@ class Film {
       await _ff!.stdin.close();
       final code = await _ff!.exitCode;
       if (code != 0) throw StateError('ffmpeg exited with $code for $path');
+      File(path.replaceFirst(RegExp(r'\.mp4$'), '.skips.json')).writeAsStringSync(jsonEncode(skips));
     });
   }
 
@@ -229,6 +235,7 @@ class Film {
     final s = watch.elapsed.inMilliseconds / 1000 + showFirst;
     _chip = '▶▶  ${s.round()} s later';
     _chipFrom = seconds;
+    skips.add(seconds);
   }
 }
 

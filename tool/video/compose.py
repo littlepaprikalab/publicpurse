@@ -263,6 +263,8 @@ def run(*args):
 
 
 ENC = ["-r", "30", "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p"]
+XF = 0.5  # each cut between shots dissolves over this long; nothing after it moves in time
+SKIP_XF = 0.3  # and each "▶▶ N s later" skip inside a filmed scene, over this long
 
 
 def still(png, dur, out, fade_in=0.0, fade_out=0.0):
@@ -296,6 +298,33 @@ def split(bg, bez, clip, start, dur, out, zoom=None):
         fc = f"{base},{phone}[ph];[0:v][ph]overlay={SCR_X}:{SCR_Y}[a];[a][2:v]overlay=0:0,format=yuv420p"
     run("-loop", "1", "-framerate", "30", "-t", dur, "-i", bg, "-i", clip, "-loop", "1", "-framerate", "30", "-t", dur, "-i", bez,
         "-filter_complex", fc, *ENC, "-t", dur, out)
+
+
+def soften(clip, skips, out):
+    """A copy of a filmed scene where each skip (seconds, from the film's .skips.json) dissolves
+    instead of cutting: the last frame before it holds while the new frames fade in."""
+    ts = [0.0, *skips]
+    ins, fc = [], []
+    for i, a in enumerate(ts):
+        ins += ["-i", clip]
+        end, hold = (f":end={ts[i + 1]}", f",tpad=stop_mode=clone:stop_duration={SKIP_XF}") if i + 1 < len(ts) else ("", "")
+        fc.append(f"[{i}:v]trim=start={a}{end},setpts=PTS-STARTPTS,fps=30,settb=AVTB{hold}[p{i}]")
+    last = "p0"
+    for i, t in enumerate(skips, 1):
+        fc.append(f"[{last}][p{i}]xfade=transition=fade:duration={SKIP_XF}:offset={t}[x{i}]")
+        last = f"x{i}"
+    run(*ins, "-filter_complex", ";".join(fc), "-map", f"[{last}]", *ENC, out)
+
+
+def dissolves(n, durs):
+    """Filter graph joining inputs 0..n-1 (each XF longer than its slot, but the last) with a
+    dissolve at every cut. Returns (graph, output label)."""
+    fc, last, t = [f"[{i}:v]fps=30,settb=AVTB,format=yuv420p[s{i}]" for i in range(n)], "s0", 0.0
+    for i in range(1, n):
+        t += durs[i - 1]
+        fc.append(f"[{last}][s{i}]xfade=transition=fade:duration={XF}:offset={t:.3f}[d{i}]")
+        last = f"d{i}"
+    return ";".join(fc), last
 
 
 def srt(out):
@@ -354,55 +383,83 @@ def main():
     (cards / "jobs.json").write_text(json.dumps(jobs))
     subprocess.run(["node", str(ROOT / "tool" / "video" / "render_cards.js"), str(cards / "jobs.json")], check=True)
 
-    parts, total = [], 0.0
+    # Shots: (seconds, how to film it into a file of that length). Each but the last is filmed XF
+    # longer, so the next shot can dissolve in over it without anything moving in time.
+    shots, total, soft = [], 0.0, {}
 
-    def part(name):
-        parts.append(segs / f"{len(parts):02d}-{name}.mp4")
-        return parts[-1]
+    def scene(name):
+        """A filmed scene, with its skips softened if the film logged them."""
+        if name not in soft:
+            clip, log = a.rec / f"{name}.mp4", a.rec / f"{name}.skips.json"
+            skips = json.loads(log.read_text()) if log.exists() else []
+            soft[name] = clip
+            if skips:
+                soft[name] = segs / f"{name}-soft.mp4"
+                soften(clip, skips, soft[name])
+        return soft[name]
+
+    def terminal(dur, out):
+        parts = []
+        for n, s in zip(range(1, len(TERM_LINES) + 1), TERM_TIMES):
+            parts.append(segs / f"term{n}.mp4")
+            still(pngs[f"term{n}"], s, parts[-1])
+        parts.append(segs / "termend.mp4")
+        still(pngs["termend"], dur - sum(TERM_TIMES), parts[-1])
+        (segs / "term.txt").write_text("".join(f"file '{p}'\n" for p in parts))
+        run("-f", "concat", "-safe", "0", "-i", segs / "term.txt", "-c", "copy", out)
 
     for dur, kind, d in segments(a.live):
         total += dur
         if kind == "card":
-            still(pngs[d], dur, part(d), fade_in=0.6 if d == "title" else 0, fade_out=0.8 if d == "end" else 0)
+            fade = dict(fade_in=0.6 if d == "title" else 0, fade_out=0.8 if d == "end" else 0)
+            shots.append((dur, d, lambda n, out, d=d, fade=fade: still(pngs[d], n, out, **fade)))
         elif kind == "term":
-            for n, s in zip(range(1, len(TERM_LINES) + 1), TERM_TIMES):
-                still(pngs[f"term{n}"], s, part(f"term{n}"))
-            still(pngs["termend"], dur - sum(TERM_TIMES), part("termend"))
+            shots.append((dur, "term", lambda n, out: terminal(n, out)))
         elif kind == "split":
             panel, clips = d
             for name, start, length, *zoom in clips:
-                split(pngs[panel], pngs["bezel"], a.rec / f"{name}.mp4", start, length, part(f"{panel}-{name}"), *zoom)
+                shots.append((length, f"{panel}-{name}", lambda n, out, p=panel, c=name, s=start, z=zoom:
+                              split(pngs[p], pngs["bezel"], scene(c), s, n, out, *z)))
         elif kind == "live":
             if d:
-                split(pngs["live"], pngs["bezel"], d, 0, dur, part("live"))
+                shots.append((dur, "live", lambda n, out, d=d: split(pngs["live"], pngs["bezel"], d, 0, n, out)))
             else:
-                run("-loop", "1", "-framerate", "30", "-t", dur, "-i", pngs["live"], "-loop", "1", "-framerate", "30", "-t", dur,
-                    "-i", pngs["bezel"], "-filter_complex", "[0:v][1:v]overlay=0:0,format=yuv420p", *ENC, "-t", dur, part("live"))
-    lst = segs / "list.txt"
-    lst.write_text("".join(f"file '{p}'\n" for p in parts))
+                shots.append((dur, "live", lambda n, out: run(
+                    "-loop", "1", "-framerate", "30", "-t", n, "-i", pngs["live"], "-loop", "1", "-framerate", "30", "-t", n,
+                    "-i", pngs["bezel"], "-filter_complex", "[0:v][1:v]overlay=0:0,format=yuv420p", *ENC, "-t", n, out)))
+    files = []
+    for i, (dur, name, make) in enumerate(shots):
+        files.append(segs / f"{i:02d}-{name}.mp4")
+        make(dur + (XF if i + 1 < len(shots) else 0), files[-1])
+    ins = [arg for f in files for arg in ("-i", f)]
+    fc, vid = dissolves(len(files), [s[0] for s in shots])
     final = out / "public_purse_demo.mp4"
+    enc = ["-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p"]
     if a.voice:
         lines = json.loads((a.voice / "lines.json").read_text())
-        ins, chains = [], []
+        chains = []
         for i, ln in enumerate(lines):
             at, tempo = voice.placement(ln)  # shared with captions.py, so words and captions line up
-            ms = int(at * 1000)
+            ms, end = int(at * 1000), ln.get("end", ln["seconds"])
             ins += ["-i", ln["file"]]
-            chains.append(f"[{i + 1}:a]atempo={tempo:.3f},aresample=48000,adelay={ms}|{ms}[v{i}]")
+            # Cut where the voice stops (a clip can end in a pop) and ease in and out, so no line clicks.
+            chains.append(f"[{len(files) + i}:a]asetpts=PTS-STARTPTS,atrim=end={end},afade=t=in:d=0.02,"
+                          f"afade=t=out:st={max(0.0, end - 0.12):.3f}:d=0.12,"
+                          f"atempo={tempo:.3f},aresample=48000,adelay={ms}|{ms}[v{i}]")
         mix = "".join(f"[v{i}]" for i in range(len(lines)))
-        fc = ";".join(chains) + f";{mix}amix=inputs={len(lines)}:normalize=0,loudnorm=I=-16:TP=-1.5:LRA=11,apad=whole_dur={total}[aud]"
-        vmap, vcodec = ["-map", "0:v"], ["-c:v", "copy"]
+        fc += ";" + ";".join(chains) + f";{mix}amix=inputs={len(lines)}:normalize=0,loudnorm=I=-16:TP=-1.5:LRA=11,apad=whole_dur={total}[aud]"
         if a.captions:
             # The picture shrinks a little (to 1738x978, centered on navy) so the captions get their own
             # strip and never cover the phone's buttons or a panel's sources.
-            fc += (f";[0:v]scale=1738:978:flags=lanczos,pad=1920:1080:91:0:color={C['navy']},"
+            fc += (f";[{vid}]scale=1738:978:flags=lanczos,pad=1920:1080:91:0:color={C['navy']},"
                    f"ass={a.captions}:fontsdir={FONTS},format=yuv420p[vid]")
-            vmap, vcodec = ["-map", "[vid]"], ["-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p"]
-        run("-f", "concat", "-safe", "0", "-i", lst, *ins, "-filter_complex", fc, *vmap, "-map", "[aud]",
-            *vcodec, "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-t", total, "-movflags", "+faststart", final)
+            vid = "vid"
+        run(*ins, "-filter_complex", fc, "-map", f"[{vid}]", "-map", "[aud]",
+            *enc, "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-t", total, "-movflags", "+faststart", final)
     else:
-        run("-f", "concat", "-safe", "0", "-i", lst, "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
-            "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart", final)
+        run(*ins, "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000", "-filter_complex", fc,
+            "-map", f"[{vid}]", "-map", f"{len(files)}:a", *enc, "-c:a", "aac", "-b:a", "128k", "-t", total,
+            "-movflags", "+faststart", final)
     srt(out / "narration.srt")
     print(f"wrote {final} ({total:.0f} s planned) and {out / 'narration.srt'}")
 
