@@ -112,16 +112,16 @@ def segments(live_clip):
     return [
         (4, "card", "title"),
         (8, "card", "stakes"),
-        (14, "card", "why"),
+        (11, "card", "why"),
         (10, "term", None),
         (8, "split", ("scale", [("browse", 0, 4), ("where", 0, 4)])),
         # Real data (app/test/demo_film_test.dart): the "opening" (no Ember calls), then the "live" scene,
         # which starts on the Cape Cod notice where the opening ends.
-        (28, "split", ("impact", [("opening", 0, 28)])),
-        (25, "split", ("receipts", [("opening", 28, 25, (6.5, 11.3, CATCH_ZOOM))])),  # zoom: the red pencil's catch
-        (15, "split", ("decide", [("live", 0, 15)])),
-        (36, "live", live_clip) if live_clip else (36, "split", ("live", [("live", 15, 36)])),
-        (20, "split", ("checkthis", [("checkthis", 0, 20, (7.0, 19.0, CHECK_ZOOM))])),  # zoom: "Check this"
+        (29, "split", ("impact", [("opening", 0, 29)])),
+        (25, "split", ("receipts", [("opening", 29, 25, (8.5, 13.3, CATCH_ZOOM))])),  # zoom: the red pencil's catch
+        (11, "split", ("decide", [("live", 0, 11)])),
+        (36, "live", live_clip) if live_clip else (36, "split", ("live", [("live", 11, 36)])),
+        (17, "split", ("checkthis", [("checkthis", 0, 17, (7.0, 16.5, CHECK_ZOOM))])),  # zoom: "Check this"
         (12, "card", "end"),
     ]
 

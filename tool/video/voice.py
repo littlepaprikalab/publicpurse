@@ -23,10 +23,16 @@ SETTINGS = {"stability": 0.6, "similarity_boost": 0.75, "style": 0.0, "use_speak
 SAY = {"SAM.gov": "SAM dot gov"}  # how a word is spoken, where the spelling misleads
 
 
+# Lines that start before their cut (seconds), so the words land on what's still on screen: "Now live.
+# The bid brief reads the notice and its PDF attachments" starts while the attachments are showing.
+EARLY = {95: 2.3}  # 1:35
+
+
 def placement(line):
     """Where a voiced line sits in the video: (seconds from the start, tempo). A breath after each cut
-    (more after the title fades in); a line that would overrun its slot is sped up, at most 12%."""
-    lead = 0.6 if line["start"] == 0 else 0.35
+    (more after the title fades in), or earlier where EARLY says so; a line that would overrun its slot
+    is sped up, at most 12%."""
+    lead = 0.6 if line["start"] == 0 else -EARLY.get(line["start"], -0.35)
     room = line["slot"] - lead - 0.25
     return line["start"] + lead, min(1.12, max(1.0, line["seconds"] / room))
 

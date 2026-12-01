@@ -51,6 +51,9 @@ const kLiveNotice = 's-c9062133331f';
 /// Snow removal at a VA site in Lowell: Ember's reading of its scale couldn't be matched to the text.
 const kCheckNotice = 's-2a88c3a259e5';
 
+/// The film's "today": the day the live take was filmed, so every scene counts days the same way.
+final kFilmDay = DateTime(2026, 11, 30, 10);
+
 /// Opens the app on a debug link, the way the web build does, and waits for its data.
 Future<(Film, AppState)> _open(WidgetTester tester, String scene, Map<String, String> link,
     {http.Client? client, Profile? profile}) async {
@@ -61,7 +64,7 @@ Future<(Film, AppState)> _open(WidgetTester tester, String scene, Map<String, St
   final film = Film(tester, '$_out/$scene.mp4');
   await film.start();
   final l = DebugLink(params: link);
-  final s = AppState(store: LocalStore(MemoryKeyValue()), persist: false, httpClient: client);
+  final s = AppState(store: LocalStore(MemoryKeyValue()), persist: false, httpClient: client, clock: () => kFilmDay);
   s.loadMemoryNow();
   l.applyTo(s);
   await tester.pumpWidget(film.stage(PublicPurseApp(state: s, link: l)));
@@ -110,32 +113,32 @@ void main() {
     // With a key the brief button shows its live price, as in the live scene that follows. Nothing here calls Ember.
     await s.saveKeys(Keys(ember: Platform.environment['MODEL_API_KEY'] ?? 'no-calls-in-this-scene'));
 
-    await film.hold(5);
+    await film.hold(7.8);
     await film.tap(_label(r'^Review the \d+')); // what's new: her good fits
-    await film.until(9.5);
+    await film.until(12.6);
     await film.tap(_label(r'^Back$').first);
-    await film.until(10);
-    await film.scrollTo(_label(r'^Custodial: '), 560, secs: 1.2);
-    await film.until(11.4);
+    await film.until(13.1);
+    await film.scrollTo(_label(r'^Custodial: '), 560, secs: 1.0);
+    await film.until(14.3);
     await film.tap(_label(r'^Custodial: '));
-    await film.until(12.4);
+    await film.until(15.0);
     await film.tap(find.text('Near you').first); // everything within her 50 miles
-    await film.until(15.4);
+    await film.until(19.0);
     await film.tap(find.text('Due when').first);
-    await film.until(17.6);
+    await film.until(21.2);
     await film.tap(find.text('Across US').first);
-    await film.until(19.9);
+    await film.until(23.4);
     await film.tap(find.text('Best bets').first);
-    await film.until(27.6);
+    await film.until(30.6);
     await film.tap(_label('Cape Cod Canal')); // its dot in the sweet spot
-    // 28-53 s: the notice: what Ember marked, past awards, then its attachments (what Ember will read).
-    await film.until(31.5);
+    // 31-56 s: the notice: what Ember marked, past awards, then its attachments (what Ember will read).
+    await film.until(34.5);
     await film.scrollTo(_text(RegExp('watch out', caseSensitive: false)), 330); // the catch, in Ember's pencil
-    await film.until(39.5);
+    await film.until(42.5);
     await film.scrollTo(_text('Similar work running nearby'), 250);
-    await film.until(46);
+    await film.until(49);
     await film.scrollTo(find.text('Attachments').first, 170, secs: 1.8);
-    await film.until(53);
+    await film.until(56);
     await film.finish();
     sem.dispose();
     client.close();
