@@ -217,9 +217,13 @@ void main() {
     final (film, _) =
         await _open(tester, 'checkthis', {'skin': 'pro', 'screen': 'notice', 'id': kCheckNotice, 'data': 'live'}, profile: kMaria);
     // A past award there names a sole proprietor: public, but a person, so not in the film.
-    film.redact.add((find.textContaining('Michael William Guest', findRichText: true), 'name hidden'));
+    film.redactWords.add((RegExp('Michael William Guest', caseSensitive: false), 'name hidden'));
     await film.hold(2.5);
-    await film.scrollTo(_text("Check this: Ember's reading"), 640, secs: 3); // low on screen: the past awards stay below
+    // First a claim Ember could quote: the catch, underlined in the notice's own words...
+    await film.scrollTo(find.text('What Ember marked').first, 150, secs: 2);
+    await film.until(8.6);
+    // ...then one it couldn't: the catch scrolls off, and "Check this" is what's left to read.
+    await film.scrollTo(_text("Check this: Ember's reading"), 260, secs: 1.4);
     await film.until(20.5);
     await film.finish();
   });

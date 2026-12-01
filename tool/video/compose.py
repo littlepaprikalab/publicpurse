@@ -104,7 +104,7 @@ TERM_TIMES = (0.6, 0.8, 0.9, 1.4, 0.7, 1.1, 1.5)  # seconds each line takes to a
 
 # Zoom strips, in the 780x1688 recording: the red pencil on the Beltsville notice, and the "Check this" note.
 CATCH_ZOOM = (30, 600, 720, 400)
-CHECK_ZOOM = (30, 1245, 720, 165)
+CHECK_ZOOM = (30, 490, 720, 175)
 
 
 def segments(live_clip):
@@ -121,7 +121,7 @@ def segments(live_clip):
         (21, "split", ("receipts", [("opening", 29, 21, (5.0, 9.4, CATCH_ZOOM))])),  # zoom: the red pencil
         (11, "split", ("decide", [("live", 0, 11)])),
         (50, "live", live_clip) if live_clip else (50, "split", ("live", [("live", 11, 50)])),
-        (16, "split", ("checkthis", [("checkthis", 0, 16, (7.0, 15.5, CHECK_ZOOM))])),  # zoom: "Check this"
+        (16, "split", ("checkthis", [("checkthis", 0, 16, (10.2, 15.6, CHECK_ZOOM))])),  # the catch, then zoom: "Check this"
         (11, "card", "end"),
     ]
 
