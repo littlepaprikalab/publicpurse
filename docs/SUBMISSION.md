@@ -36,8 +36,8 @@ with dated next steps, and answers to follow-up questions, live on a phone, usua
 won a contract, what decides whether she can bid (a mandatory site visit, a clearance, bonding, a
 set-aside she qualifies for) is buried in long notices and PDF attachments.
 
-Public Purse is a phone app (Flutter: Android, iOS and web) for that owner. In the demo she's Maria,
-who runs a small cleaning company in San Antonio.
+Public Purse is a phone app (Flutter: Android, iOS and web) for that owner. In the video she's Maria,
+who runs a small cleaning company in Boston: her business is made up, every notice is real.
 
 - **Discover:** a morning bulletin of the notices worth her evening, a "sweet spot" chart of jobs that are
   easy to win and still have time to prepare, a map, and search in plain English.
@@ -104,8 +104,8 @@ Every model call goes to Muse Ember through the Meta Model API.
 
 ### Demo
 
-Video: [VIDEO]. The first part uses labeled made-up notices, so it works without a key. The live part
-runs on a real notice, with its real cost on screen.
+Video: [VIDEO]. Every notice in it is real (SAM.gov, Nov 25); only Maria's business is made up. The live
+part makes real Ember calls on a real notice and its PDFs, with their cost on screen.
 
 Try it: https://github.com/littlepaprikalab/publicpurse. Run `cd app && flutter run`; demo mode needs no
 key. Paste a Meta Model API key in Settings for live briefs and questions.
