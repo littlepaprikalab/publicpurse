@@ -37,7 +37,7 @@ won a contract, what decides whether she can bid (a mandatory site visit, a clea
 set-aside she qualifies for) is buried in long notices and PDF attachments.
 
 Public Purse is a phone app (Flutter: Android, iOS and web) for that owner. In the video she's Maria,
-who runs a small cleaning company in Boston: her business is made up, every notice is real.
+who runs a small building-repair company in Washington, DC: her business is made up, every notice is real.
 
 - **Discover:** a morning bulletin of the notices worth her evening, a "sweet spot" chart of jobs that are
   easy to win and still have time to prepare, a map, and search in plain English.
@@ -54,8 +54,8 @@ who runs a small cleaning company in Boston: her business is made up, every noti
 
 - Big contractors pay people to read every notice. A small business that has never won a contract can't,
   so Public Purse does that reading for it, at under a tenth of a cent a notice.
-- The stakes: in janitorial work alone, about 9,300 federal contracts were awarded in the last three
-  years (USAspending.gov and SAM.gov award notices).
+- The stakes: in commercial building work alone, about 39,000 federal contracts were awarded in the last
+  three years (USAspending.gov and SAM.gov award notices).
 - It covers every open notice in the US, not a sample, and works the same for any state and any line of
   work. It's built for small businesses new to federal work, but any business can set its own lines of work,
   radius and certifications; a larger firm could use it as a first pass over the national feed.

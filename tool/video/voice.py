@@ -23,9 +23,9 @@ SETTINGS = {"stability": 0.6, "similarity_boost": 0.75, "style": 0.0, "use_speak
 SAY = {"SAM.gov": "SAM dot gov"}  # how a word is spoken, where the spelling misleads
 
 
-# Lines that start before their cut (seconds), so the words land on what's still on screen: "Now live.
-# The bid brief reads the notice and its PDF attachments" starts while the attachments are showing.
-EARLY = {95: 2.3}  # 1:35
+# Lines that start before their cut (seconds): the second live line starts a little early, so it isn't
+# sped up and "When I ask the budget" lands as the question is typed.
+EARLY = {135: 0.1}  # 2:15
 
 
 def placement(line):

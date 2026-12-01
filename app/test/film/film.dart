@@ -39,6 +39,10 @@ class Film {
 
   /// Text that must not appear in the film (a real person's name or email), with what the cover says.
   final redact = <(Finder, String)>[];
+
+  /// Words that must not appear (a person's name inside an answer), covered word by word wherever
+  /// they're drawn, so the rest of the text stays readable.
+  final redactWords = <(RegExp, String)>[];
   List<(Rect, String)> _hidden = const [];
 
   /// Film time, in seconds.
@@ -83,11 +87,19 @@ class Film {
   Future<void> frame() async {
     _now.value = seconds;
     await tester.pump(kStep);
-    if (redact.isNotEmpty) {
+    if (redact.isNotEmpty || redactWords.isNotEmpty) {
       _hidden = [
         for (final (f, say) in redact)
           for (final e in f.evaluate())
-            if (e.renderObject case final RenderBox b when b.attached && b.hasSize) (b.localToGlobal(Offset.zero) & b.size, say),
+            if (e.renderObject case final RenderBox b when b.attached && b.hasSize && _onstage(e))
+              (b.localToGlobal(Offset.zero) & b.size, say),
+        if (redactWords.isNotEmpty)
+          for (final e in find.byType(RichText).evaluate())
+            if (e.renderObject case final RenderParagraph p when p.attached && p.hasSize && _onstage(e))
+              for (final (re, say) in redactWords)
+                for (final m in re.allMatches(p.text.toPlainText(includeSemanticsLabels: false)))
+                  for (final tb in p.getBoxesForSelection(TextSelection(baseOffset: m.start, extentOffset: m.end)))
+                    (tb.toRect().shift(p.localToGlobal(Offset.zero)), say),
       ];
       _now.value = seconds + 1e-9; // repaint the overlay over the new spots
       await tester.pump(Duration.zero);
@@ -101,6 +113,17 @@ class Film {
       await _ff!.stdin.flush();
     });
     frames++;
+  }
+
+  /// False for a screen the navigator has put offstage under an opaque one: it keeps its old layout,
+  /// but it isn't drawn, so nothing should be covered there.
+  static bool _onstage(Element e) {
+    var on = true;
+    e.visitAncestorElements((a) {
+      if (a.widget case TickerMode(enabled: false)) on = false;
+      return on;
+    });
+    return on;
   }
 
   Future<void> hold(double s) async {
@@ -138,6 +161,7 @@ class Film {
   ScrollPosition _main() {
     final all = tester
         .stateList<ScrollableState>(find.byType(Scrollable))
+        .where((s) => ModalRoute.of(s.context)?.isCurrent ?? true) // not a screen on its way out
         .map((s) => s.position)
         .where((p) => p.axis == Axis.vertical && p.hasViewportDimension && p.viewportDimension > 300 && p.maxScrollExtent > 0)
         .toList();
@@ -222,6 +246,7 @@ class _Overlay extends CustomPainter {
         text: TextSpan(text: say, style: const TextStyle(fontFamily: 'IBM Plex Mono', fontSize: 12, color: Color(0xFF4D5A6A))),
         textDirection: TextDirection.ltr,
         maxLines: 1,
+        ellipsis: '…',
       )..layout(maxWidth: r.width);
       tp.paint(canvas, Offset(r.left, r.center.dy - tp.height / 2));
     }

@@ -31,9 +31,18 @@ def heard(path, text, model):
     import numpy as np
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-f", "f32le", "-ac", "1", "-ar", "16000", "-"],
                          capture_output=True, check=True).stdout  # 16 kHz mono, as the model expects
-    segs, _ = model.transcribe(np.frombuffer(raw, np.float32), language="en", word_timestamps=True, beam_size=5,
-                               initial_prompt=voice.spoken(text), condition_on_previous_text=False)
-    words = [{"w": w.word.strip(), "s": w.start, "e": w.end} for s in segs for w in s.words]
+    audio = np.frombuffer(raw, np.float32)
+
+    def run(prompt):
+        segs, _ = model.transcribe(audio, language="en", word_timestamps=True, beam_size=5,
+                                   initial_prompt=prompt, condition_on_previous_text=False)
+        return [{"w": w.word.strip(), "s": w.start, "e": w.end} for s in segs for w in s.words]
+
+    # Prompted with the script, the model spells names the script's way; but now and then it takes the
+    # prompt as already said and skips most of the clip. Then hear it again without the prompt.
+    words = run(voice.spoken(text))
+    if len(words) < 0.8 * len(text.split()):
+        words = run(None)
     cache.write_text(json.dumps(words))
     return words
 
