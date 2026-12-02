@@ -80,3 +80,34 @@ Everything was built during the build window (Nov 23 – Dec 2, 2026); the first
 - All checks in one command: https://github.com/littlepaprikalab/publicpurse/blob/main/tool/check.sh
 
 Public Purse is an independent tool, not affiliated with SAM.gov or any agency. It isn't legal or pricing advice: you decide, price and submit.
+
+---
+
+The form also asks the questions below. The team ID (from the dev.meta.ai URL) and "How likely are you to build with Meta Model API?" are yours to fill in.
+
+## Describe your use of Meta products to build the submitted project
+
+Every model call in Public Purse goes to Muse Ember (muse-ember-1.0) through the Meta Model API's OpenAI-compatible chat completions endpoint. I didn't use Muse Code. Ember does the reading; code does the counting.
+
+- Reading every open notice: a Python pipeline sent SAM.gov's Nov 25 bulk file through Ember. It read 10,229 of the 10,257 open notices for $5.72 (16 were declined by its content filter and 12 had no text), sorted them into 34 lines of work, and pulled out the facts that decide whether a small business can bid (site visit, clearance, bonding, set-aside, scale), each with an exact quote. Reads are cached by content hash, so a refresh pays only for new or changed notices.
+- Search in plain English: Ember turns a request like "easy paving jobs, no clearance" into filters, and code finds and ranks the matches.
+- Bid briefs from the PDFs: on a phone, the app downloads the notice's attachments and sends them to Ember as PDF file parts, most useful first, for a BID, MAYBE or PASS memo with findings, risks and dated action items.
+- Follow-up questions: Ask Ember answers only from the notice and its PDFs. The notice and files go first and the question last, with a prompt cache key, so follow-ups hit the cache. In the video's live take the first answer cost $0.0264 and the next $0.0012.
+- Tuned per job: reasoning effort is minimal for sorting titles and parsing a search, and low for reading notices, briefs and answers. Every reply uses JSON mode.
+- Checked, not trusted: every quote Ember returns is checked word for word against the source, in Python in the pipeline and again in Dart in the app. A quote that isn't found is dropped and its item says "Check this".
+
+In all: 101.1M input tokens (88.4% cached) and 13.5M output tokens, about $8.28 of the $10 credit, including about $1.86 on an earlier hackathon idea I dropped for this one. The usage screenshot is attached.
+
+## Why are Meta's models important to your solution?
+
+Public Purse only works if reading everything is cheap enough to be routine, and Muse Ember makes it so.
+
+- Cheap enough to read every notice. The deal-breakers are buried in the text, so titles and codes aren't enough; something has to read every open notice in full. Ember read 10,229 of them for $5.72, under a tenth of a cent each. At that price a small business gets the reading that big contractors pay staff to do.
+- It reads the PDFs, not just the text. What decides a bid (the site visit, references, bonds, wage rules) is usually in the attachments. Ember takes PDFs natively, so one call reads the notice and all its files: the live brief in the video read four PDFs (3.2 MB) for about 3 cents.
+- Prompt caching makes follow-ups nearly free. Once a notice and its files are cached, the next question costs about a twentieth as much ($0.0264, then $0.0012 in the live take), so an owner can keep asking.
+- It quotes its sources. The app's trust model depends on exact quotes that code can verify. Ember returns a quote with every fact in JSON mode, and a quote that doesn't match the source is caught and flagged instead of shown as fact.
+- It runs from the phone. The Meta Model API accepts calls straight from the app and the browser, so there's no server: the user's own key stays on their phone, and demo mode works with no key at all.
+
+## X post (optional)
+
+Public Purse: the bid team a small business can't afford. Muse Ember read 10,000+ open federal notices for $5.72 and quotes the notice behind every claim. Go/no-go briefs from the PDFs, on a phone. @MetaForDevs @cerebral_valley https://youtu.be/jr-RbBvCrJU
