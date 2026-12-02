@@ -95,8 +95,22 @@ TERM_LINES = [
 TERM_TIMES = (0.6, 0.8, 0.9, 1.4, 0.7, 1.1, 1.5)  # seconds each line takes to appear; the rest holds
 
 
-# Zoom strip, in the 780x1688 recording: the red pencil on the Beltsville notice.
+# Zoom strips, in the 780x1688 recording: the red pencil on the Beltsville notice; the brief's MAYBE
+# stamp, its pencil note ("Attend mandatory site visit") and the paving risk; the brief's first finding
+# (the site visit, with its quote).
 CATCH_ZOOM = (30, 600, 720, 400)
+VERDICT_ZOOM = (40, 600, 700, 520)
+SITE_ZOOM = (30, 680, 720, 370)
+
+# Re-timed takes of a filmed scene, so the phone stays on what the narration names: ("play", from, to),
+# ("hold", at, seconds) or ("fade",) for a dissolve into the next step. Nothing after them moves in time.
+REMAPS = {
+    # The brief appears, then holds on its verdict while "attend the mandatory site visit" is said.
+    "live-verdict": ("live", [("play", 0, 5.4), ("hold", 5.4, 30)]),
+    # Holds on the first finding (the site visit) for "the site visit on December seventh", scrolls to
+    # the references and bonds, then rejoins the take where it was (live 18.6 at 2:01.6).
+    "live-findings": ("live", [("hold", 10.0, 4.6), ("play", 10.0, 13.0), ("fade",), ("play", 18.6, None)]),
+}
 
 
 def segments(live_clip):
@@ -111,8 +125,8 @@ def segments(live_clip):
         # which starts on the Beltsville notice where the opening ends.
         (41, "split", ("impact", [("opening", 0, 41)])),
         (21, "split", ("receipts", [("opening", 41, 21, (5.0, 9.4, CATCH_ZOOM))])),  # zoom: the red pencil
-        (11, "split", ("decide", [("live", 0, 11)])),
-        (50, "live", live_clip) if live_clip else (50, "split", ("live", [("live", 11, 50)])),
+        (11, "split", ("decide", [("live-verdict", 0, 11, (4.2, 10.6, VERDICT_ZOOM))])),  # zoom: the verdict
+        (50, "live", live_clip) if live_clip else (50, "split", ("live", [("live-findings", 0, 50, (0.9, 4.6, SITE_ZOOM))])),
         (11, "card", "end"),
     ]
 
@@ -316,6 +330,41 @@ def soften(clip, skips, out):
     run(*ins, "-filter_complex", ";".join(fc), "-map", f"[{last}]", *ENC, out)
 
 
+def remap(clip, steps, out):
+    """A re-timed copy of a filmed scene (see REMAPS)."""
+    parts = []  # (filter for one input, nominal seconds, fades in)
+    fade = False
+    for i, st in enumerate(steps):
+        if st[0] == "fade":
+            fade = True
+            continue
+        tail = SKIP_XF if i + 1 < len(steps) and steps[i + 1][0] == "fade" else 0
+        if st[0] == "hold":
+            _, t, secs = st
+            f = (f"trim=start={t},setpts=PTS-STARTPTS,fps=30,trim=end_frame=1,"
+                 f"tpad=stop_mode=clone:stop_duration={secs + tail},trim=duration={secs + tail}")
+        else:
+            _, a, b = st
+            secs = (b - a) if b is not None else None
+            f = f"trim=start={a}" + (f":end={b + tail}" if b is not None else "") + ",setpts=PTS-STARTPTS,fps=30"
+        parts.append((f, secs, fade))
+        fade = False
+    ins, fc, last, t = [], [], None, 0.0
+    for i, (f, secs, fades) in enumerate(parts):
+        ins += ["-i", clip]
+        fc.append(f"[{i}:v]{f},settb=AVTB,format=yuv420p[p{i}]")
+        if last is None:
+            last = f"p{i}"
+        elif fades:
+            fc.append(f"[{last}][p{i}]xfade=transition=fade:duration={SKIP_XF}:offset={t:.3f}[j{i}]")
+            last = f"j{i}"
+        else:
+            fc.append(f"[{last}][p{i}]concat=n=2:v=1:a=0[j{i}]")
+            last = f"j{i}"
+        t += secs or 0
+    run(*ins, "-filter_complex", ";".join(fc), "-map", f"[{last}]", *ENC, out)
+
+
 def dissolves(n, durs):
     """Filter graph joining inputs 0..n-1 (each XF longer than its slot, but the last) with a
     dissolve at every cut. Returns (graph, output label)."""
@@ -389,6 +438,10 @@ def main():
 
     def scene(name):
         """A filmed scene, with its skips softened if the film logged them."""
+        if name in REMAPS and name not in soft:
+            base, steps = REMAPS[name]
+            soft[name] = segs / f"{name}.mp4"
+            remap(scene(base), steps, soft[name])
         if name not in soft:
             clip, log = a.rec / f"{name}.mp4", a.rec / f"{name}.skips.json"
             skips = json.loads(log.read_text()) if log.exists() else []
