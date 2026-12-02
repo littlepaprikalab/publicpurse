@@ -48,7 +48,7 @@ Every model call goes to Muse Ember through the Meta Model API.
 
 - **Volume.** On Nov 25, SAM.gov's bulk file had 73,086 rows, which came down to 10,257 open notices. Ember read 10,229 of them for $5.72, under a tenth of a cent each; 16 were declined by its content filter and 12 had no text. It sorted them into 34 lines of work and pulled out the key facts, each with a quote. Reads are cached by content, so a refresh pays only for new or changed notices.
 - **PDFs, natively.** Briefs and answers send the notice's attachments as PDF file parts, most useful first (statement of work before clauses and forms). They're streamed, so a 60 MB bundle doesn't stall the phone.
-- **Prompt caching.** Ask sends the notice and its files first and the question last, with a prompt cache key, so follow-ups hit the cache. Measured: $0.0058 for a first question and $0.0006 for the next.
+- **Prompt caching.** Ask sends the notice and its files first and the question last, with a prompt cache key, so follow-ups hit the cache. In the video's live take, the first question (reading four PDFs) cost $0.0264 and the next $0.0012.
 - **Reasoning effort per job:** minimal for sorting titles and turning a search into filters, low for reading notices, briefs and answers. Every reply comes back in JSON mode.
 - **A safety net around Ember:** like any model, Ember can misquote, so every fact it pulls out must come with the notice's exact words, and the app never takes its word for it (see Receipts below).
 
