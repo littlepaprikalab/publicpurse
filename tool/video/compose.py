@@ -125,7 +125,7 @@ def segments(live_clip):
         # which starts on the Beltsville notice where the opening ends.
         (41, "split", ("impact", [("opening", 0, 41)])),
         (21, "split", ("receipts", [("opening", 41, 21, (5.0, 9.4, CATCH_ZOOM))])),  # zoom: the red pencil
-        (11, "split", ("decide", [("live-verdict", 0, 11, (4.2, 10.6, VERDICT_ZOOM))])),  # zoom: the verdict
+        (11, "split", ("decide", [("live-verdict", 0, 11, (4.5, 10.6, VERDICT_ZOOM))])),  # zoom: the verdict
         (50, "live", live_clip) if live_clip else (50, "split", ("live", [("live-findings", 0, 50, (0.9, 4.6, SITE_ZOOM))])),
         (11, "card", "end"),
     ]
