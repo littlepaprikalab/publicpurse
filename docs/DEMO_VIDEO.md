@@ -52,7 +52,7 @@ the narration doesn't have to. The "Rehearse" column opens that screen in the we
 | 1:43–1:54 | **Live.** Get bid brief: downloading 4 attachments, a "▶▶" chip, then the memo: MAYBE, "Attend mandatory site visit; verify milling capacity before bidding", and its risks | "A go/no-go memo from a live Ember call" | "Now live. The bid brief reads the notice and all four PDFs. It says Maybe: attend the mandatory site visit, and make sure she can handle this much paving." | |
 | 1:54–2:27 | **Live, continued.** Findings, each quoting its PDF; action items with dates; "This read cost 3¢"; Ask Ember → "What's the catch?" (answered from the PDFs, with quotes) | "LIVE · real notice · real cost", the take's real per-call costs | "Every finding quotes the PDF it came from: the site visit on December seventh, two references, wage rules and bonds. Next steps come with dates, and the brief cost three cents. When I ask what the catch is, Ember answers from the PDFs: strict proof. Two recent, verifiable projects, bonds, and the lowest acceptable price wins. No federal track record is neutral, not disqualifying. Answers come only from the notice and its attachments, and each quote names the file it came from." | |
 | 2:27–2:44 | **Live, continued.** "What's the budget for this job?" → "Not in the notice" (<1¢) → the officer draft (names and emails hidden) → Copy it | | "When I ask the budget, Ember says the notice doesn't say, and that answer cost a twentieth as much, thanks to the prompt cache. So it drafts a question for the contracting officer. Maria copies it into an email; the app never sends anything. All four calls cost about five cents." | |
-| 2:44–2:55 | The end card: "The bid team a small business can't afford.", the line beneath it, the four proofs and the repo URL, held for the last 11 seconds | | "All of it cost me less than two-thirds of my ten dollars. Public Purse: the bid team a small business can't afford. The code is on GitHub." | |
+| 2:44–2:55 | The end card: "The bid team a small business can't afford.", the line beneath it, the four proofs and the repo URL, held for the last 11 seconds | | "All of it cost me about eight of my ten dollars. Public Purse: the bid team a small business can't afford. The code is on GitHub." | |
 
 **End card** (hold for 11 seconds; it's the last thing judges see before they score, so it follows
 the guide's order):
@@ -184,7 +184,7 @@ cutting, and each "▶▶" skip inside a filmed scene (the film logs them in `NA
 ```bash
 (cd app && FILM_OUT=$PWD/../OUT/rec flutter test test/demo_film_test.dart)                  # all scenes
 (cd app && FILM_OUT=$PWD/../OUT/rec FILM_SCENES=live flutter test test/demo_film_test.dart)   # one scene
-python3 tool/video/compose.py --rec OUT/rec --out OUT --spend "\$6.31 of \$10 spent"
+python3 tool/video/compose.py --rec OUT/rec --out OUT --spend "about \$8.28 of \$10 spent"
 ```
 
 The scenes are skipped unless `FILM_OUT` is set, so `tool/check.sh` is unaffected.

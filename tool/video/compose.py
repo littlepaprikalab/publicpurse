@@ -2,7 +2,7 @@
 explanation on the right, title and summary cards full width (plan: docs/DEMO_VIDEO.md).
 
     (cd app && FILM_OUT=$PWD/../OUT/rec flutter test test/demo_film_test.dart)   # film the app scenes
-    python3 tool/video/compose.py --rec OUT/rec --out OUT  [--live phone.mp4] [--spend "$6.31 of $10"]
+    python3 tool/video/compose.py --rec OUT/rec --out OUT  [--live phone.mp4] [--spend "about $8.28 of $10"]
 
 Writes OUT/public_purse_demo.mp4 (1920x1080, 30 fps, silent audio track for your voice-over)
 and OUT/narration.srt (the draft narration from docs/DEMO_VIDEO.md, timed to the video).
@@ -349,7 +349,7 @@ def main():
     ap.add_argument("--by", default="Samantha Chan", help="the builder's name on the title card")
     ap.add_argument("--voice", type=Path, help="folder from tool/video/voice.py: lays each narration line in at its slot")
     ap.add_argument("--captions", type=Path, help="an .ass file from tool/video/captions.py: karaoke captions in a strip under the picture")
-    ap.add_argument("--spend", default="about $6.34 of $10 spent (11.7M input and 11.4M output tokens on the usage page, at list prices)",
+    ap.add_argument("--spend", default="about $8.28 of $10 spent (101.1M input and 13.5M output tokens on the usage page, at list prices)",
                     help="the spend line on the end card")
     a = ap.parse_args()
     out, cards, segs = a.out, a.out / "cards", a.out / "segments"
