@@ -50,7 +50,7 @@ PANELS = {
     "impact": dict(
         rail=({1}, {0, 2}), tag="Impact · technical depth",
         head="Maria's evening: the real notices worth it",
-        body=["Maria runs a small building-repair company in Washington, DC. The business is made up; every notice is real (SAM.gov, Nov 25 snapshot).",
+        body=["Maria, an example business owner, runs a small building-repair company in Washington, DC. Every notice is real (SAM.gov, Nov 25 snapshot).",
               "25 of the 10,257 fit her trades, her certifications and her calendar. Or she asks in plain English: Ember turns the words into filters, live, for under 1¢.",
               "Then construction within 50 miles, a week's deadlines (tap a bar for its notices), the whole country, and the easy wins.",
               "Every count, distance and ranking is computed in code from the data."],
