@@ -2,12 +2,12 @@
 explanation on the right, title and summary cards full width (plan: docs/DEMO_VIDEO.md).
 
     (cd app && FILM_OUT=$PWD/../OUT/rec flutter test test/demo_film_test.dart)   # film the app scenes
-    python3 tool/video/compose.py --rec OUT/rec --out OUT  [--live phone.mp4] [--spend "$6.31 of $10"]
+    python3 tool/video/compose.py --rec OUT/rec --out OUT  [--live phone.mp4] [--spend "about $8.28 of $10"]
 
 Writes OUT/public_purse_demo.mp4 (1920x1080, 30 fps, silent audio track for your voice-over)
 and OUT/narration.srt (the draft narration from docs/DEMO_VIDEO.md, timed to the video).
-0:44-2:28 comes from the filmed "opening" and "live" scenes (real data; live Ember calls in the
-second); --live replaces 1:52-2:28 with a phone recording instead.
+0:41-2:44 comes from the filmed "opening" and "live" scenes (real data; live Ember calls in the
+second); --live replaces 1:54-2:44 with a phone recording instead.
 
 Every number on the cards comes from the repo (sources in docs/DEMO_VIDEO.md); the terminal
 lines are an excerpt of the real pipeline log from the national read on Nov 26, 2026.
@@ -50,41 +50,34 @@ PANELS = {
     "impact": dict(
         rail=({1}, {0, 2}), tag="Impact · technical depth",
         head="Maria's evening: the real notices worth it",
-        body=["Maria runs a small cleaning company in Boston. The business is made up; every notice is real (SAM.gov, Nov 25 snapshot).",
-              "What's new first, then everything within 50 miles, deadlines by week, the whole country, and the easy wins.",
-              "Every count, distance and ranking on these screens is computed in code from the data. Ember only reads."],
+        body=["Maria, an example business owner, runs a small building-repair company in Washington, DC. Every notice is real (SAM.gov, Nov 25 snapshot).",
+              "25 of the 10,257 fit her trades, her certifications and her calendar. Or she asks in plain English: Ember turns the words into filters, live, for under 1¢.",
+              "Then construction within 50 miles, a week's deadlines (tap a bar for its notices), the whole country, and the easy wins.",
+              "Every count, distance and ranking is computed in code from the data."],
         chips=["No account", "Any state", "Runs on her phone", "Her key stays on it"],
         src="Real SAM.gov notices · app/assets/notices.json"),
     "receipts": dict(
         rail=({0, 1}, 2), tag="Technical depth · receipts",
         head="Every mark is a quote, checked by code before it's drawn",
-        body=["Ember's red pencil finds the catch: an active SAM.gov registration, required when she submits, explained in plain words.",
-              "If the quote isn't in the notice word for word, the pencil doesn't draw it.",
-              "Past awards from USAspending.gov and SAM.gov: a possible incumbent 4 miles away, and what similar Massachusetts contracts were worth."],
+        body=["Ember's red pencil marks the notice's own words. If a quote isn't in the notice word for word, the pencil doesn't draw it.",
+              "Past awards from USAspending.gov and SAM.gov: 85 similar Maryland contracts in three years, and what they were worth.",
+              "The notice itself is 109 words. The details are in its four PDFs, which Ember reads next."],
         src="app/lib/services/quote_check.dart · verify_evidence in backend/pipeline.py"),
     "decide": dict(
         rail=({1, 2}, 0), tag="Impact · decide, live",
         head="A go/no-go memo from a live Ember call",
-        body=["In the phone app, the brief reads the notice and its PDF attachments: beyond text.",
-              "MAYBE: check her SAM.gov registration and the safety-officer rule before committing time.",
+        body=["In the phone app, the brief reads the notice and all four PDFs (3 MB): beyond text.",
+              "MAYBE: attend the mandatory site visit, and check she can take on 347,979 square feet of paving when her largest job is $300K.",
               "Findings carry quotes (a quote from a PDF says \"from the attachment\") and dated next steps."],
         chips=["You decide, price and submit"],
         src="Bid brief: BID, MAYBE or PASS"),
     "live": dict(
         rail=({0, 1, 2}, 3), tag="Demo · live on a real notice",
         head="Live, with its real cost on screen",
-        body=["\"What's the catch?\" Ember found it in the PDF: a Level 3 safety officer, safety plans and First Aid/CPR staff.",
-              "When the notice doesn't say, Ember says so and drafts a question for the contracting officer.",
-              "Follow-ups reuse Ember's prompt cache (measured: $0.0058 for a first question, $0.0006 for the next)."],
+        body=["\"What's the catch?\" From the PDFs: two recent, verifiable projects, bonds, and the lowest acceptable price wins. No federal track record counts as neutral.",
+              "\"What's the budget?\" Not in the notice or its PDFs, so Ember says so and drafts a question for the contracting officer.",
+              "Follow-ups reuse Ember's prompt cache: in this take, 2.6¢ for the first question, 0.1¢ for the next."],
         src="docs/ARCHITECTURE.md → attachments and caching"),
-    "checkthis": dict(
-        rail=({0, 1, 3}, 2), tag="Technical depth · the safety net",
-        head="When Ember can't point to the exact words, the app says so",
-        body=["Every claim Ember makes must quote the notice. Code looks for those words, exactly, twice: in Python when the data is built, and in Dart on the phone.",
-              "No match: the claim is marked “Check this”, like on this real notice, and is never shown as fact.",
-              "The red pencil only ever draws on words the code found."],
-        term=["$ tool/check.sh", "ok    flutter analyze", "ok    flutter test", "ok    pytest"],
-        src="README → How Ember is used · tool/check.sh"),
 }
 
 # Lines starting with "# " are our labels, drawn dimmer; the rest is the log, verbatim.
@@ -102,27 +95,25 @@ TERM_LINES = [
 TERM_TIMES = (0.6, 0.8, 0.9, 1.4, 0.7, 1.1, 1.5)  # seconds each line takes to appear; the rest holds
 
 
-# Zoom strips, in the 780x1688 recording: the catch on the Cape Cod notice, and the "Check this" note.
-CATCH_ZOOM = (30, 640, 720, 330)
-CHECK_ZOOM = (30, 1245, 720, 165)
+# Zoom strip, in the 780x1688 recording: the red pencil on the Beltsville notice.
+CATCH_ZOOM = (30, 600, 720, 400)
 
 
 def segments(live_clip):
-    """(seconds, kind, details). Adds up to 180 s."""
+    """(seconds, kind, details). Adds up to 175 s (the rules allow 180)."""
     return [
         (4, "card", "title"),
         (8, "card", "stakes"),
-        (14, "card", "why"),
+        (11, "card", "why"),
         (10, "term", None),
         (8, "split", ("scale", [("browse", 0, 4), ("where", 0, 4)])),
         # Real data (app/test/demo_film_test.dart): the "opening" (no Ember calls), then the "live" scene,
-        # which starts on the Cape Cod notice where the opening ends.
-        (28, "split", ("impact", [("opening", 0, 28)])),
-        (25, "split", ("receipts", [("opening", 28, 25, (6.5, 11.3, CATCH_ZOOM))])),  # zoom: the red pencil's catch
-        (15, "split", ("decide", [("live", 0, 15)])),
-        (36, "live", live_clip) if live_clip else (36, "split", ("live", [("live", 15, 36)])),
-        (20, "split", ("checkthis", [("checkthis", 0, 20, (7.0, 19.0, CHECK_ZOOM))])),  # zoom: "Check this"
-        (12, "card", "end"),
+        # which starts on the Beltsville notice where the opening ends.
+        (41, "split", ("impact", [("opening", 0, 41)])),
+        (21, "split", ("receipts", [("opening", 41, 21, (5.0, 9.4, CATCH_ZOOM))])),  # zoom: the red pencil
+        (11, "split", ("decide", [("live", 0, 11)])),
+        (50, "live", live_clip) if live_clip else (50, "split", ("live", [("live", 11, 50)])),
+        (11, "card", "end"),
     ]
 
 
@@ -222,9 +213,9 @@ def card(kind, spend, by=""):
         return page(f"""<div style="background:{C['bg']};height:1080px;padding:80px 150px">{rail_html(set(), 0)}
           <div class="mono" style="font-size:24px;letter-spacing:.1em;color:{C['gold_dark']};margin-top:70px">THE STAKES</div>
           <div style="display:flex;gap:80px;margin-top:30px">{stat('3,583', 'open federal notices are set aside for small businesses')}
-          {stat('~9,300', 'janitorial contracts alone were awarded in the last three years')}</div>
+          {stat('~39,000', 'contracts for commercial building work alone were awarded in the last three years')}</div>
           <div class="serif" style="font-size:60px;font-weight:600;margin-top:110px;color:{C['ink']}">But finding yours is hard.</div>
-          <div class="mono" style="position:absolute;bottom:56px;font-size:19px;color:{C['muted']}">SAM.gov Contract Opportunities, Nov 25, 2026 · USAspending.gov and SAM.gov award notices since Nov 26, 2023 (NAICS 561720)</div></div>""")
+          <div class="mono" style="position:absolute;bottom:56px;font-size:19px;color:{C['muted']}">SAM.gov Contract Opportunities, Nov 25, 2026 · USAspending.gov and SAM.gov award notices since Nov 26, 2023 (NAICS 236220)</div></div>""")
     if kind == "why":
         row = lambda head, body: f"""<div style="display:flex;gap:56px;padding:30px 0;border-top:2px solid {C['line']}">
           <div class="serif" style="width:560px;font-size:46px;font-weight:600;line-height:1.15;color:{C['navy']}">{head}</div>
@@ -232,7 +223,7 @@ def card(kind, spend, by=""):
         code = lambda t: f'<div class="mono" style="font-size:25px;background:#E7EDF5;color:{C["ink"]};padding:6px 12px;margin:4px 0;display:inline-block">{html.escape(t)}</div>'
         return page(f"""<div style="background:{C['bg']};height:1080px;padding:80px 150px">{rail_html(set(), 0)}
           <div class="mono" style="font-size:24px;letter-spacing:.1em;color:{C['gold_dark']};margin:56px 0 18px">WHY FINDING YOUR SHARE IS HARD</div>
-          {row('Titles read like codes', code('S201--36C24127Q0017 Windows Washing Service Amendment 0002') + '<br>' + code('S--CFO JANITORIAL SERVICES (5 YEAR)'))}
+          {row('Titles read like codes', code('BHC PHIII') + '<br>' + code('Y--NAMA 326209 East Potomac Seawall Design Build'))}
           {row('2 in 3 don’t say where the work is', '6,614 of the 10,257 open notices give only the contracting office’s city.')}
           {row('The deal-breakers are buried', 'A mandatory site visit, a clearance, bonding, a set-aside written as ' + code('SDVOSB Set-Aside (FAR 19.14)') + ' : in long notices and their PDF attachments.')}
           <div class="mono" style="position:absolute;bottom:56px;font-size:19px;color:{C['muted']}">Real SAM.gov notices, Nov 25, 2026 snapshot · app/assets/notices.json</div></div>""")
@@ -272,6 +263,8 @@ def run(*args):
 
 
 ENC = ["-r", "30", "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p"]
+XF = 0.5  # each cut between shots dissolves over this long; nothing after it moves in time
+SKIP_XF = 0.3  # and each "▶▶ N s later" skip inside a filmed scene, over this long
 
 
 def still(png, dur, out, fade_in=0.0, fade_out=0.0):
@@ -307,6 +300,33 @@ def split(bg, bez, clip, start, dur, out, zoom=None):
         "-filter_complex", fc, *ENC, "-t", dur, out)
 
 
+def soften(clip, skips, out):
+    """A copy of a filmed scene where each skip (seconds, from the film's .skips.json) dissolves
+    instead of cutting: the last frame before it holds while the new frames fade in."""
+    ts = [0.0, *skips]
+    ins, fc = [], []
+    for i, a in enumerate(ts):
+        ins += ["-i", clip]
+        end, hold = (f":end={ts[i + 1]}", f",tpad=stop_mode=clone:stop_duration={SKIP_XF}") if i + 1 < len(ts) else ("", "")
+        fc.append(f"[{i}:v]trim=start={a}{end},setpts=PTS-STARTPTS,fps=30,settb=AVTB{hold}[p{i}]")
+    last = "p0"
+    for i, t in enumerate(skips, 1):
+        fc.append(f"[{last}][p{i}]xfade=transition=fade:duration={SKIP_XF}:offset={t}[x{i}]")
+        last = f"x{i}"
+    run(*ins, "-filter_complex", ";".join(fc), "-map", f"[{last}]", *ENC, out)
+
+
+def dissolves(n, durs):
+    """Filter graph joining inputs 0..n-1 (each XF longer than its slot, but the last) with a
+    dissolve at every cut. Returns (graph, output label)."""
+    fc, last, t = [f"[{i}:v]fps=30,settb=AVTB,format=yuv420p[s{i}]" for i in range(n)], "s0", 0.0
+    for i in range(1, n):
+        t += durs[i - 1]
+        fc.append(f"[{last}][s{i}]xfade=transition=fade:duration={XF}:offset={t:.3f}[d{i}]")
+        last = f"d{i}"
+    return ";".join(fc), last
+
+
 def srt(out):
     """Narration rows of docs/DEMO_VIDEO.md as subtitles, for recording the voice-over."""
     rows = [l for l in (ROOT / "docs" / "DEMO_VIDEO.md").read_text().splitlines() if re.match(r"\| \d:\d\d–\d:\d\d \|", l)]
@@ -323,13 +343,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--rec", required=True, type=Path, help="folder with the filmed scenes (app/test/demo_film_test.dart)")
     ap.add_argument("--out", required=True, type=Path)
-    ap.add_argument("--live", type=Path, help="your phone recording for 1:48-2:28 (40 s used)")
+    ap.add_argument("--live", type=Path, help="your phone recording for 1:54-2:44 (50 s used)")
     ap.add_argument("--live-label", default="Live Ember calls · the app's real screens",
                     help="the caption under the live clip (say where it was recorded)")
     ap.add_argument("--by", default="Samantha Chan", help="the builder's name on the title card")
     ap.add_argument("--voice", type=Path, help="folder from tool/video/voice.py: lays each narration line in at its slot")
     ap.add_argument("--captions", type=Path, help="an .ass file from tool/video/captions.py: karaoke captions in a strip under the picture")
-    ap.add_argument("--spend", default="about $6.34 of $10 spent (11.7M input and 11.4M output tokens on the usage page, at list prices)",
+    ap.add_argument("--spend", default="about $8.28 of $10 spent (101.1M input and 13.5M output tokens on the usage page, at list prices)",
                     help="the spend line on the end card")
     a = ap.parse_args()
     out, cards, segs = a.out, a.out / "cards", a.out / "segments"
@@ -363,55 +383,83 @@ def main():
     (cards / "jobs.json").write_text(json.dumps(jobs))
     subprocess.run(["node", str(ROOT / "tool" / "video" / "render_cards.js"), str(cards / "jobs.json")], check=True)
 
-    parts, total = [], 0.0
+    # Shots: (seconds, how to film it into a file of that length). Each but the last is filmed XF
+    # longer, so the next shot can dissolve in over it without anything moving in time.
+    shots, total, soft = [], 0.0, {}
 
-    def part(name):
-        parts.append(segs / f"{len(parts):02d}-{name}.mp4")
-        return parts[-1]
+    def scene(name):
+        """A filmed scene, with its skips softened if the film logged them."""
+        if name not in soft:
+            clip, log = a.rec / f"{name}.mp4", a.rec / f"{name}.skips.json"
+            skips = json.loads(log.read_text()) if log.exists() else []
+            soft[name] = clip
+            if skips:
+                soft[name] = segs / f"{name}-soft.mp4"
+                soften(clip, skips, soft[name])
+        return soft[name]
+
+    def terminal(dur, out):
+        parts = []
+        for n, s in zip(range(1, len(TERM_LINES) + 1), TERM_TIMES):
+            parts.append(segs / f"term{n}.mp4")
+            still(pngs[f"term{n}"], s, parts[-1])
+        parts.append(segs / "termend.mp4")
+        still(pngs["termend"], dur - sum(TERM_TIMES), parts[-1])
+        (segs / "term.txt").write_text("".join(f"file '{p}'\n" for p in parts))
+        run("-f", "concat", "-safe", "0", "-i", segs / "term.txt", "-c", "copy", out)
 
     for dur, kind, d in segments(a.live):
         total += dur
         if kind == "card":
-            still(pngs[d], dur, part(d), fade_in=0.6 if d == "title" else 0, fade_out=0.8 if d == "end" else 0)
+            fade = dict(fade_in=0.6 if d == "title" else 0, fade_out=0.8 if d == "end" else 0)
+            shots.append((dur, d, lambda n, out, d=d, fade=fade: still(pngs[d], n, out, **fade)))
         elif kind == "term":
-            for n, s in zip(range(1, len(TERM_LINES) + 1), TERM_TIMES):
-                still(pngs[f"term{n}"], s, part(f"term{n}"))
-            still(pngs["termend"], dur - sum(TERM_TIMES), part("termend"))
+            shots.append((dur, "term", lambda n, out: terminal(n, out)))
         elif kind == "split":
             panel, clips = d
             for name, start, length, *zoom in clips:
-                split(pngs[panel], pngs["bezel"], a.rec / f"{name}.mp4", start, length, part(f"{panel}-{name}"), *zoom)
+                shots.append((length, f"{panel}-{name}", lambda n, out, p=panel, c=name, s=start, z=zoom:
+                              split(pngs[p], pngs["bezel"], scene(c), s, n, out, *z)))
         elif kind == "live":
             if d:
-                split(pngs["live"], pngs["bezel"], d, 0, dur, part("live"))
+                shots.append((dur, "live", lambda n, out, d=d: split(pngs["live"], pngs["bezel"], d, 0, n, out)))
             else:
-                run("-loop", "1", "-framerate", "30", "-t", dur, "-i", pngs["live"], "-loop", "1", "-framerate", "30", "-t", dur,
-                    "-i", pngs["bezel"], "-filter_complex", "[0:v][1:v]overlay=0:0,format=yuv420p", *ENC, "-t", dur, part("live"))
-    lst = segs / "list.txt"
-    lst.write_text("".join(f"file '{p}'\n" for p in parts))
+                shots.append((dur, "live", lambda n, out: run(
+                    "-loop", "1", "-framerate", "30", "-t", n, "-i", pngs["live"], "-loop", "1", "-framerate", "30", "-t", n,
+                    "-i", pngs["bezel"], "-filter_complex", "[0:v][1:v]overlay=0:0,format=yuv420p", *ENC, "-t", n, out)))
+    files = []
+    for i, (dur, name, make) in enumerate(shots):
+        files.append(segs / f"{i:02d}-{name}.mp4")
+        make(dur + (XF if i + 1 < len(shots) else 0), files[-1])
+    ins = [arg for f in files for arg in ("-i", f)]
+    fc, vid = dissolves(len(files), [s[0] for s in shots])
     final = out / "public_purse_demo.mp4"
+    enc = ["-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p"]
     if a.voice:
         lines = json.loads((a.voice / "lines.json").read_text())
-        ins, chains = [], []
+        chains = []
         for i, ln in enumerate(lines):
             at, tempo = voice.placement(ln)  # shared with captions.py, so words and captions line up
-            ms = int(at * 1000)
+            ms, end = int(at * 1000), ln.get("end", ln["seconds"])
             ins += ["-i", ln["file"]]
-            chains.append(f"[{i + 1}:a]atempo={tempo:.3f},aresample=48000,adelay={ms}|{ms}[v{i}]")
+            # Cut where the voice stops (a clip can end in a pop) and ease in and out, so no line clicks.
+            chains.append(f"[{len(files) + i}:a]asetpts=PTS-STARTPTS,atrim=end={end},afade=t=in:d=0.02,"
+                          f"afade=t=out:st={max(0.0, end - 0.12):.3f}:d=0.12,"
+                          f"atempo={tempo:.3f},aresample=48000,adelay={ms}|{ms}[v{i}]")
         mix = "".join(f"[v{i}]" for i in range(len(lines)))
-        fc = ";".join(chains) + f";{mix}amix=inputs={len(lines)}:normalize=0,loudnorm=I=-16:TP=-1.5:LRA=11,apad=whole_dur={total}[aud]"
-        vmap, vcodec = ["-map", "0:v"], ["-c:v", "copy"]
+        fc += ";" + ";".join(chains) + f";{mix}amix=inputs={len(lines)}:normalize=0,loudnorm=I=-16:TP=-1.5:LRA=11,apad=whole_dur={total}[aud]"
         if a.captions:
             # The picture shrinks a little (to 1738x978, centered on navy) so the captions get their own
             # strip and never cover the phone's buttons or a panel's sources.
-            fc += (f";[0:v]scale=1738:978:flags=lanczos,pad=1920:1080:91:0:color={C['navy']},"
+            fc += (f";[{vid}]scale=1738:978:flags=lanczos,pad=1920:1080:91:0:color={C['navy']},"
                    f"ass={a.captions}:fontsdir={FONTS},format=yuv420p[vid]")
-            vmap, vcodec = ["-map", "[vid]"], ["-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p"]
-        run("-f", "concat", "-safe", "0", "-i", lst, *ins, "-filter_complex", fc, *vmap, "-map", "[aud]",
-            *vcodec, "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-t", total, "-movflags", "+faststart", final)
+            vid = "vid"
+        run(*ins, "-filter_complex", fc, "-map", f"[{vid}]", "-map", "[aud]",
+            *enc, "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-t", total, "-movflags", "+faststart", final)
     else:
-        run("-f", "concat", "-safe", "0", "-i", lst, "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
-            "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart", final)
+        run(*ins, "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000", "-filter_complex", fc,
+            "-map", f"[{vid}]", "-map", f"{len(files)}:a", *enc, "-c:a", "aac", "-b:a", "128k", "-t", total,
+            "-movflags", "+faststart", final)
     srt(out / "narration.srt")
     print(f"wrote {final} ({total:.0f} s planned) and {out / 'narration.srt'}")
 

@@ -5,9 +5,10 @@ Text to paste into the submission form
 four headings, in the same order, as the judging criteria and the video's end card.
 
 **Before you paste:**
-- Fill in `[VIDEO]`. The spend is filled in from the usage page (Nov 30: 11.7M input, 11.4M output tokens).
-- If the Usage page total is far from the ledger's $6.25, the assumed list prices were off. Then write
-  "about" before $5.72, or scale it.
+- Fill in `[VIDEO]`. The spend is filled in from the usage page (Dec 2, Nov 23 – Dec 2, all models:
+  101.1M input, 13.5M output tokens).
+- Attach the usage screenshot (Nov 23 – Dec 2, All models: both are Muse Ember) and the Muse Code
+  trajectory (`/export` → Trajectory). Search the JSON for your keys before uploading it.
 - Make the repo public first, so the links work when signed out. The file links point at `main`, so merge
   this branch first.
 - If the form has a length limit, use the short description and keep the headings in the long one.
@@ -36,8 +37,8 @@ with dated next steps, and answers to follow-up questions, live on a phone, usua
 won a contract, what decides whether she can bid (a mandatory site visit, a clearance, bonding, a
 set-aside she qualifies for) is buried in long notices and PDF attachments.
 
-Public Purse is a phone app (Flutter: Android, iOS and web) for that owner. In the demo she's Maria,
-who runs a small cleaning company in San Antonio.
+Public Purse is a phone app (Flutter: Android, iOS and web) for that owner. In the video she's Maria,
+an example business owner with a small building-repair company in Washington, DC. Every notice is real.
 
 - **Discover:** a morning bulletin of the notices worth her evening, a "sweet spot" chart of jobs that are
   easy to win and still have time to prepare, a map, and search in plain English.
@@ -54,8 +55,8 @@ who runs a small cleaning company in San Antonio.
 
 - Big contractors pay people to read every notice. A small business that has never won a contract can't,
   so Public Purse does that reading for it, at under a tenth of a cent a notice.
-- The stakes: in janitorial work alone, about 9,300 federal contracts were awarded in the last three
-  years (USAspending.gov and SAM.gov award notices).
+- The stakes: in commercial building work alone, about 39,000 federal contracts were awarded in the last
+  three years (USAspending.gov and SAM.gov award notices).
 - It covers every open notice in the US, not a sample, and works the same for any state and any line of
   work. It's built for small businesses new to federal work, but any business can set its own lines of work,
   radius and certifications; a larger firm could use it as a first pass over the national feed.
@@ -104,8 +105,8 @@ Every model call goes to Muse Ember through the Meta Model API.
 
 ### Demo
 
-Video: [VIDEO]. The first part uses labeled made-up notices, so it works without a key. The live part
-runs on a real notice, with its real cost on screen.
+Video: [VIDEO]. Every notice in it is real (SAM.gov, Nov 25); Maria is an example business owner. The live
+part makes real Ember calls on a real notice and its PDFs, with their cost on screen.
 
 Try it: https://github.com/littlepaprikalab/publicpurse. Run `cd app && flutter run`; demo mode needs no
 key. Paste a Meta Model API key in Settings for live briefs and questions.
@@ -113,9 +114,10 @@ key. Paste a Meta Model API key in Settings for live briefs and questions.
 ### Built during the hackathon, under budget
 
 Everything was built during the build window (Nov 23 – Dec 2, 2026); the first commit is Nov 25. Total
-Muse Ember use: 11.7M input tokens (47.4% cached) and 11.4M output tokens, about $6.34 of the $10 credit at
-list prices (usage page screenshot attached). Reading the open notices across the US was the biggest item,
-and about $3.66 was left.
+Muse Ember use: 101.1M input tokens (88.4% cached) and 13.5M output tokens, about $8.28 of the $10 credit at
+list prices (usage page screenshot attached). Reading every open notice across the US was the biggest item
+($5.72); building with Muse Code on Nov 23 was about $1.86, and the app's own calls about $0.17. About $1.72
+was left.
 
 ### Where to look
 

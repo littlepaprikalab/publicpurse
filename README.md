@@ -71,16 +71,28 @@ filter occasionally declines a notice; the app says so plainly and never invents
 
 ## Spend
 
-**$6.25 of the $10 credit** (10,483 calls), counted by the pipeline's ledger,
+**About $8.28 of the $10 credit** in all, at list prices: $6.25 for the pipeline, about $0.17 for the app's
+own calls, and about $1.86 for Muse Code, used to build it on Nov 23. The usage page (Nov 23 – Dec 2, both
+Muse Ember models) shows 101.1M input tokens (88.4% cached) and 13.5M output tokens.
+
+The pipeline's **$6.25** (10,483 calls) is counted by its ledger,
 [`backend/data/ledger.json`](backend/data/ledger.json). The committed file is the ledger after the national read:
 10,482 calls, 10,730,010 input tokens (5,174,148 of them cached), 11,340,434 output tokens, $6.2465. The final
 rebuild on Nov 26 made one more call ($0.0008), for $6.2473 over 10,483 calls; that last version of the file
 wasn't kept, so its token counts aren't known. The ledger prices tokens at list rates.
 
-The Meta Model API usage page (checked Nov 30) agrees: Nov 25 shows 5.2M cached and 5.6M uncached input
-tokens and 11.4M output tokens, the ledger's national read. The account's total for the build window is
-11.7M input tokens (47.4% cached) and 11.4M output tokens, about $6.34 at list prices. The page counts
-credits in tokens, not dollars.
+The Meta Model API usage page (checked Dec 2, Nov 23 – Dec 2) agrees, day by day (Pacific time):
+
+| Day | Model | Input tokens | Output tokens | At list prices |
+|---|---|---|---|---|
+| Nov 23 | muse-ember-1.0 | 88.2M (83.4M cached) | 2.1M | ~$1.86: Muse Code, building the app |
+| Nov 25 | muse-ember-1.0 | 10.8M (5.2M cached) | 11.4M | the ledger's national read |
+| Nov 24 – Dec 1 | muse-ember-1.0 | the rest, ~1.3M | ~0.1M | trial runs, saved answers, the app's own calls |
+| Dec 1 | muse-ember-1.0-long-context | 780.5k (260.1k cached) | 2k | ~$0.05: the video's live take, which reads 3.2 MB of PDFs |
+| **Total** | | **101.1M (88.4% cached)** | **13.5M** | **~$8.28** |
+
+The app asks for `muse-ember-1.0`; the API served the live take's large PDF calls on the long-context
+model by itself (its price is assumed the same). The page counts credits in tokens, not dollars.
 
 Where it went:
 

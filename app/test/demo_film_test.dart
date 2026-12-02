@@ -4,7 +4,7 @@
 //   FILM_OUT=/abs/dir FILM_SCENES=explore,brief flutter test test/demo_film_test.dart
 //
 // Skipped unless FILM_OUT is set. Every scene uses the real SAM.gov snapshot; the business
-// (Maria's Clean Co., Boston) is made up. Only the live scene makes real calls: the notice's
+// (Maria's Build & Repair, Washington, DC) is made up. Only the live scene makes real calls: the notice's
 // SAM.gov attachments and Muse Ember with the key in MODEL_API_KEY (read here only, never
 // written or shown). Each scene writes FILM_OUT/<scene>.mp4 (780x1688, 30 fps) for
 // tool/video/compose.py.
@@ -29,27 +29,34 @@ final _out = Platform.environment['FILM_OUT'];
 final _only = {for (final s in (Platform.environment['FILM_SCENES'] ?? '').split(',')) if (s.trim().isNotEmpty) s.trim()};
 bool _skip(String scene) => _out == null || (_only.isNotEmpty && !_only.contains(scene));
 
-/// The business in the film: made up, like the app's demo persona, but placed in Boston, where the
-/// real snapshot has open cleaning and grounds notices within 50 miles. Every notice is real.
+/// The business in the film: made up, like the app's demo persona, but a small building-trades
+/// contractor in Washington, DC, where the real snapshot has the most open trades work within 50 miles
+/// (25 notices she can bid on). Every notice is real.
 const kMaria = Profile(
   name: 'Maria',
-  business: "Maria's Clean Co.",
-  lines: {'Custodial', 'Grounds'},
-  city: 'Boston',
-  state: 'MA',
-  lat: 42.3386,
-  lon: -71.0183,
+  business: "Maria's Build & Repair",
+  lines: {'Construction and renovation', 'Plumbing and electrical', 'HVAC repair', 'Roofing and painting'},
+  city: 'Washington',
+  state: 'DC',
+  lat: 38.9072,
+  lon: -77.0369,
   radiusMi: 50,
   certs: {Cert.smallBusiness, Cert.wosb},
   largestJobUsd: 300000,
   setupDone: true,
 );
 
-/// The live scene's notice: janitorial cleaning at the Cape Cod Canal Field Office, Buzzards Bay, MA.
-const kLiveNotice = 's-c9062133331f';
+/// The live scene's notice: parking lots repair at the National Agricultural Library, Beltsville, MD.
+/// The notice is four sentences; the details are in its four PDFs.
+const kLiveNotice = 's-d0235d94c98c';
 
-/// Snow removal at a VA site in Lowell: Ember's reading of its scale couldn't be matched to the text.
-const kCheckNotice = 's-2a88c3a259e5';
+/// People named in the live notice's PDFs (USDA staff) and any email address: public, but people, so
+/// covered word by word wherever Ember's answers or the notice show them.
+final kPeople = RegExp(r'\b(Erin\s+)?Riffey\b|\b(Jermaine\s+)?Winstead\b|\b(Stan\s+)?Kosec?ki\b|\b(Cal\s+)?Mather\b|'
+    r'\bHolly\s+Wood\b|[\w.+-]+@[\w-]+(\.[\w-]+)+', caseSensitive: false);
+
+/// The film's "today": the day the live take was filmed, so every scene counts days the same way.
+final kFilmDay = DateTime(2026, 11, 30, 10);
 
 /// Opens the app on a debug link, the way the web build does, and waits for its data.
 Future<(Film, AppState)> _open(WidgetTester tester, String scene, Map<String, String> link,
@@ -61,7 +68,7 @@ Future<(Film, AppState)> _open(WidgetTester tester, String scene, Map<String, St
   final film = Film(tester, '$_out/$scene.mp4');
   await film.start();
   final l = DebugLink(params: link);
-  final s = AppState(store: LocalStore(MemoryKeyValue()), persist: false, httpClient: client);
+  final s = AppState(store: LocalStore(MemoryKeyValue()), persist: false, httpClient: client, clock: () => kFilmDay);
   s.loadMemoryNow();
   l.applyTo(s);
   await tester.pumpWidget(film.stage(PublicPurseApp(state: s, link: l)));
@@ -98,8 +105,9 @@ void main() {
     await film.finish();
   });
 
-  // 0:44-1:37, no Ember calls: Maria's morning from her side. What's new (Review the 2), then
-  // everything within 50 miles, the other views, and the Cape Cod Canal job from Best bets.
+  // 0:41-1:43: Maria's evening from her side. Her good fits (Review the 25), a search in plain English
+  // (one small live Ember call), construction near her, a week's deadlines, the other views, and the
+  // Beltsville job from Best bets.
   testWidgets('film: the opening on real data', timeout: long, skip: _skip('opening'), (tester) async {
     HttpOverrides.global = null; // before the client: the notice lists its files from SAM.gov, as on a phone
     final sem = tester.ensureSemantics();
@@ -107,41 +115,59 @@ void main() {
     final (film, s) =
         await _open(tester, 'opening', {'skin': 'pro', 'screen': 'explore', 'data': 'live'}, client: client, profile: kMaria);
     film.redact.add((find.textContaining('@', findRichText: true), 'name & email hidden')); // the contracting officer
-    // With a key the brief button shows its live price, as in the live scene that follows. Nothing here calls Ember.
-    await s.saveKeys(Keys(ember: Platform.environment['MODEL_API_KEY'] ?? 'no-calls-in-this-scene'));
+    // With a key, search asks Ember to turn the words into filters, and the brief button shows its live price.
+    await s.saveKeys(Keys(ember: Platform.environment['MODEL_API_KEY'] ?? 'keywords-only-without-a-key'));
 
-    await film.hold(5);
-    await film.tap(_label(r'^Review the \d+')); // what's new: her good fits
-    await film.until(9.5);
+    await film.hold(5.5); // "25 notices worth your evening"
+    await film.tap(_label(r'^Review the \d+')); // her good fits, easiest first
+    await film.until(7.6);
+    await film.scrollBy(240, 1.2);
+    await film.until(10.0);
     await film.tap(_label(r'^Back$').first);
-    await film.until(10);
-    await film.scrollTo(_label(r'^Custodial: '), 560, secs: 1.2);
-    await film.until(11.4);
-    await film.tap(_label(r'^Custodial: '));
-    await film.until(12.4);
-    await film.tap(find.text('Near you').first); // everything within her 50 miles
-    await film.until(15.4);
+    await film.until(10.8);
+    // 11-20 s: a search in plain English. Ember turns the words into filters; code finds the matches.
+    final search = find.byType(TextField).first;
+    await film.tap(search);
+    await film.type(search, 'easy paving jobs, no clearance', seconds: 1.6);
+    await film.until(12.7);
+    await film.tap(find.byTooltip('Search').first);
+    await film.skipUntil(() => _text('Ember turned your words').evaluate().isNotEmpty || _text('keywords').evaluate().isNotEmpty,
+        showFirst: 0.6);
+    await film.until(19.5);
+    await film.tap(_label(r'^Back$').first);
+    await film.until(20.1);
+    // 20-40 s: construction near her, a week's notices, the country, Best bets.
+    await film.scrollTo(_label(r'^Construction and renovation: '), 560, secs: 1.0);
+    await film.until(21.4);
+    await film.tap(_label(r'^Construction and renovation: '));
+    await film.until(22.2);
+    await film.tap(find.text('Near you').first); // the map, Frederick to Quantico
+    await film.until(25.0);
     await film.tap(find.text('Due when').first);
-    await film.until(17.6);
+    await film.until(26.6);
+    await film.tap(_label(r'^Due next week: ')); // every notice due that week
+    await film.until(29.6);
+    await film.tap(_label(r'^Back$').first);
+    await film.until(30.3);
     await film.tap(find.text('Across US').first);
-    await film.until(19.9);
+    await film.until(32.6);
     await film.tap(find.text('Best bets').first);
-    await film.until(27.6);
-    await film.tap(_label('Cape Cod Canal')); // its dot in the sweet spot
-    // 28-53 s: the notice: what Ember marked, past awards, then its attachments (what Ember will read).
-    await film.until(31.5);
-    await film.scrollTo(_text(RegExp('watch out', caseSensitive: false)), 330); // the catch, in Ember's pencil
-    await film.until(39.5);
-    await film.scrollTo(_text('Similar work running nearby'), 250);
-    await film.until(46);
+    await film.until(39.4);
+    await film.tap(_label('^Parking lots repair')); // its dot in the sweet spot, 11 miles away
+    // 41-62 s: the notice: at a glance, what Ember marked, past awards, then its four PDFs.
+    await film.until(44.8);
+    await film.scrollTo(find.text('What Ember marked').first, 250);
+    await film.until(50.6);
+    await film.scrollTo(find.text('Past awards like this').first, 130);
+    await film.until(56.6);
     await film.scrollTo(find.text('Attachments').first, 170, secs: 1.8);
-    await film.until(53);
+    await film.until(62.5);
     await film.finish();
     sem.dispose();
     client.close();
   });
 
-  // 1:37-2:28, live: from the Cape Cod notice where the opening ends, a live brief, then live
+  // 1:43-2:44, live: from the Beltsville notice where the opening ends, a live brief, then live
   // questions, with their real cost. Real calls: the notice's SAM.gov attachments and Muse Ember
   // with the key in MODEL_API_KEY (read here only, never written or shown).
   testWidgets('film: live brief and questions (real Ember)', timeout: long, skip: _skip('live'), (tester) async {
@@ -153,19 +179,19 @@ void main() {
     final (film, s) = await _open(tester, 'live', {'skin': 'pro', 'screen': 'notice', 'id': kLiveNotice, 'data': 'live'},
         client: client, profile: kMaria);
     await s.saveKeys(Keys(ember: key)); // in memory only: this state never persists
-    film.redact.add((find.textContaining('@', findRichText: true), 'name & email hidden')); // the contracting officer
+    film.redactWords.add((kPeople, 'hidden')); // the officer and staff named in the PDFs; answers stay readable
     await film.jumpTo(find.text('Attachments').first, 170); // off camera: where the opening ends
 
-    // 0-15 s: a live brief.
+    // A long take, trimmed in tool/video/compose.py: the brief, then live questions.
     await film.tap(_label(r'^Get bid brief'));
     await film.skipUntil(() => _text('This read cost').evaluate().isNotEmpty, showFirst: 1.2);
     await film.hold(4);
-    await film.scrollBy(520, 2.5);
-    await film.until(15);
-
-    // 15-51 s: its cost, then live questions.
-    await film.scrollTo(_text('This read cost'), 470, secs: 2);
-    await film.hold(1.2);
+    for (var i = 0; i < 4; i++) {
+      await film.scrollBy(420, 2);
+      await film.hold(2.5);
+    }
+    await film.scrollTo(_text('This read cost'), 470, secs: 1.5);
+    await film.hold(2);
     await film.tap(find.text('Ask Ember').first);
     await film.hold(1.2);
     final afterBrief = s.ledger.length;
@@ -173,36 +199,30 @@ void main() {
     await film.skipUntil(() => s.ledger.length > afterBrief, showFirst: 0.8);
     await film.scrollTo(find.text("What's the catch?").last, 150, secs: 1.2); // the answer, from the top
     await film.hold(4);
+    for (var i = 0; i < 2; i++) {
+      await film.scrollBy(380, 2);
+      await film.hold(3);
+    }
     final field = find.byType(TextField);
     await film.tap(field.last);
-    await film.type(field.last, 'Is there parking for my crew at night?', seconds: 1.8);
+    await film.type(field.last, "What's the budget for this job?", seconds: 1.6); // not in the notice or its PDFs
     final afterQ1 = s.ledger.length;
     await film.tap(_label(r'^Ask$').last);
     await film.skipUntil(() => s.ledger.length > afterQ1, showFirst: 0.6);
-    await film.hold(3);
+    await film.hold(4);
     final draft = _label(r'^Draft a question for the contracting officer');
     if (draft.evaluate().isNotEmpty) {
       final afterQ2 = s.ledger.length;
       await film.tap(draft);
       await film.skipUntil(() => s.ledger.length > afterQ2, showFirst: 0.5);
+      await film.hold(3);
+      await film.scrollBy(300, 1.5);
     }
-    await film.until(51);
+    await film.hold(5);
     await film.finish();
     // What each real call cost, for the live panel and for checking the narration (no key in it).
     File('$_out/live_ledger.json').writeAsStringSync(jsonEncode([for (final e in s.ledger) e.toJson()]));
     sem.dispose();
     client.close();
-  });
-
-  // A real notice where Ember's reading of the job's size couldn't be matched: "Check this".
-  testWidgets('film: check this (real notice)', timeout: long, skip: _skip('checkthis'), (tester) async {
-    final (film, _) =
-        await _open(tester, 'checkthis', {'skin': 'pro', 'screen': 'notice', 'id': kCheckNotice, 'data': 'live'}, profile: kMaria);
-    // A past award there names a sole proprietor: public, but a person, so not in the film.
-    film.redact.add((find.textContaining('Michael William Guest', findRichText: true), 'name hidden'));
-    await film.hold(2.5);
-    await film.scrollTo(_text("Check this: Ember's reading"), 640, secs: 3); // low on screen: the past awards stay below
-    await film.until(20.5);
-    await film.finish();
   });
 }
