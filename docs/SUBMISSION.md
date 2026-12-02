@@ -6,7 +6,7 @@ Text to paste into the submission form (`https://cerebralvalley.ai/e/muse-ember-
 - The video is on YouTube: https://youtu.be/jr-RbBvCrJU. Set it to Unlisted or Public, not Private, so it plays when signed out. The spend is filled in from the usage page (Dec 2, Nov 23 – Dec 2, all models: 101.1M input, 13.5M output tokens).
 - Attach the usage screenshot (Nov 23 – Dec 2, All models: both are Muse Ember) with the token totals and the spend. Muse Code wasn't used, so there's no trajectory to attach.
 - Make the repo public first, so the links work when signed out. The file links point at `main`, so merge this branch first.
-- If the form has a length limit, use the short description and keep the headings in the long one.
+- The form's Project Description box takes 3,000 characters: paste the section just below (2,876).
 
 ---
 
@@ -22,7 +22,32 @@ The bid team a small business can't afford. Public Purse reads over 10,000 open 
 
 Public Purse helps a small business find federal contracts it can actually win. Muse Ember read 10,229 of the 10,257 open SAM.gov notices for $5.72 (the rest were declined by its content filter or had no text), pulling out the details that decide whether you can bid, each backed by a quote that code checks word for word. The app turns that into a short list, a go/no-go brief with dated next steps, and answers to follow-up questions, live on a phone, usually for under a cent each.
 
+## Project description (the form's box takes 3,000 characters)
+
+3,583 open federal notices on SAM.gov are set aside for small businesses, but what decides whether an owner can bid (a mandatory site visit, a clearance, bonding, a set-aside she qualifies for) is buried in long notices and PDF attachments. Big contractors pay people to read every notice. A small business that has never won a contract can't.
+
+Public Purse is a phone app that does that reading for it. Muse Ember read 10,229 of the 10,257 open notices in the US for $5.72, under a tenth of a cent each, and pulled out the deal-breakers, each with an exact quote.
+
+- Discover: a morning bulletin of the notices worth her evening, a chart of easy wins with time to prepare, a map, and search in plain English.
+- Understand: Ember's red pencil marks the catch in the notice's own words. Past awards like it come from USAspending.gov and SAM.gov (code only, no cost).
+- Decide: a bid brief (BID, MAYBE or PASS) read from the notice and its PDFs, with quoted findings, risks and dated action items.
+- Ask: follow-up questions answered only from the notice. When it doesn't say, Ember says so and drafts a question for the contracting officer.
+
+Impact: every open notice in the US, any state, any line of work. No account and no server; the user's key stays on the phone, and demo mode works offline with no key. It fits both problem statements: "Cheap enough to run on everything" and "Beyond text" (it reads the PDF attachments).
+
+Use of Meta AI tooling: every model call goes to Muse Ember through the Meta Model API. PDFs go in natively as file parts. Prompt caching makes follow-ups cheap: in the live take, $0.0264 for the first question and $0.0012 for the next. Reasoning effort is set per job (minimal for sorting and search, low for reading), with JSON mode throughout.
+
+Technical depth: Ember reads, code counts. Every count, rank, distance, chart and date difference is computed in Dart or Python. Every quote is checked word for word against the source, in the pipeline and again in the app; a quote that isn't found is dropped and its item says "Check this". Every action shows its price before and its cost after. Tests pass, analyze is clean, and it's accessible as built (44 px targets, 4.5:1 contrast, screen-reader labels on every chart and map).
+
+Demo: https://youtu.be/jr-RbBvCrJU. Every notice is real (SAM.gov, Nov 25); Maria is an example business owner. The live part makes real Ember calls on a real notice and its four PDFs, with the cost on screen.
+
+Built Nov 23 – Dec 2, 2026 (first commit Nov 25). Total Ember use: about $8.28 of the $10 credit (101.1M input tokens, 88.4% cached; 13.5M output), including about $1.86 on an earlier idea I dropped for this one. Code and details: https://github.com/littlepaprikalab/publicpurse
+
+An independent tool, not affiliated with SAM.gov or any agency. Not legal or pricing advice: you decide, price and submit.
+
 ## Description
+
+The full version, for the README or a form without a limit.
 
 3,583 open federal notices on SAM.gov are set aside for small businesses. But for an owner who has never won a contract, what decides whether she can bid (a mandatory site visit, a clearance, bonding, a set-aside she qualifies for) is buried in long notices and PDF attachments.
 
