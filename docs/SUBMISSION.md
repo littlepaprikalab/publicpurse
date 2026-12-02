@@ -116,9 +116,8 @@ key. Paste a Meta Model API key in Settings for live briefs and questions.
 Everything was built during the build window (Nov 23 – Dec 2, 2026); the first commit is Nov 25. Total
 Muse Ember use: 101.1M input tokens (88.4% cached) and 13.5M output tokens, about $8.28 of the $10 credit at
 list prices (usage page screenshot attached). Reading every open notice across the US was the biggest item
-($5.72), and the app's own calls were about $0.17. The page also shows about $1.86 dated Nov 23, two days
-before this project began; nothing in the project made those calls, but the total includes them. About
-$1.72 was left.
+($5.72), and the app's own calls were about $0.17. The rest, about $1.86 on Nov 23, went to an earlier
+hackathon idea, dropped for this one. About $1.72 was left.
 
 ### Where to look
 
