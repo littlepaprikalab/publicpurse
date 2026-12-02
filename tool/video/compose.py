@@ -74,7 +74,7 @@ PANELS = {
     "live": dict(
         rail=({0, 1, 2}, 3), tag="Demo · live on a real notice",
         head="Live, with its real cost on screen",
-        body=["\"What's the catch?\" From the PDFs: two recent, verifiable projects, bonds, and the lowest acceptable price wins. No federal track record counts as neutral.",
+        body=["\"What's the catch?\" From the PDFs: two recent, verifiable projects, bonds, and the lowest acceptable price wins. Being new to federal work doesn't count against her.",
               "\"What's the budget?\" Not in the notice or its PDFs, so Ember says so and drafts a question for the contracting officer.",
               "Follow-ups reuse Ember's prompt cache: in this take, 2.6¢ for the first question, 0.1¢ for the next."],
         src="docs/ARCHITECTURE.md → attachments and caching"),

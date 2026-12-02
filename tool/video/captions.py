@@ -15,7 +15,7 @@ from pathlib import Path
 
 import voice  # tool/video/voice.py: the script, and where each line sits
 
-MAX_CHARS = 58  # one caption line in the strip under the picture
+MAX_CHARS = 60  # one caption line in the strip under the picture
 SUNG, UNSUNG, NAVY = "&H004EC1F2", "&H00E0D3C9", "&H00472A0E"  # ASS colors are &HAABBGGRR
 
 
@@ -39,10 +39,15 @@ def heard(path, text, model):
         return [{"w": w.word.strip(), "s": w.start, "e": w.end} for s in segs for w in s.words]
 
     # Prompted with the script, the model spells names the script's way; but now and then it takes the
-    # prompt as already said and skips most of the clip. Then hear it again without the prompt.
+    # prompt as already said and skips part of the clip, often the first sentence. Then hear it again
+    # without the prompt, and keep whichever matches more of the script.
+    def matched(ws):
+        a, b = [norm(w) for w in voice.spoken(text).split()], [norm(x["w"]) for x in ws]
+        return sum(m.size for m in difflib.SequenceMatcher(None, a, b, autojunk=False).get_matching_blocks()) / len(a)
+
     words = run(voice.spoken(text))
-    if len(words) < 0.8 * len(text.split()):
-        words = run(None)
+    if matched(words) < 0.9:
+        words = max(words, run(None), key=matched)
     cache.write_text(json.dumps(words))
     return words
 
@@ -81,10 +86,16 @@ def chunks(words):
     out, cur = [], []
     for w in words:
         if cur and len(" ".join(x[0] for x in cur + [w])) > MAX_CHARS:
-            out.append(cur)
-            cur = []
+            # full: break after the last comma or colon outside a quote, if that leaves a line long enough
+            # to read, else here
+            k = max((i + 1 for i, x in enumerate(cur) if re.search(r"[,;:]$", x[0])
+                     and sum(y[0].startswith("'") - y[0].endswith("'") for y in cur[:i + 1]) == 0
+                     and len(" ".join(y[0] for y in cur[:i + 1])) >= 16), default=len(cur))
+            out.append(cur[:k])
+            cur = cur[k:]
         cur.append(w)
-        if re.search(r"[.?!;:]$", w[0]) and len(" ".join(x[0] for x in cur)) >= 24:
+        # a closing quote can follow the punctuation: 'What's the catch?'
+        if re.search(r"[.?!;:]['\"”’]?$", w[0]) and len(" ".join(x[0] for x in cur)) >= 24:
             out.append(cur)
             cur = []
     if cur:

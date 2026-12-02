@@ -26,9 +26,9 @@ SAY = {"SAM.gov": "SAM dot gov"}  # how a word is spoken, where the spelling mis
 
 
 # Lines that start before their cut (seconds), so they aren't sped up: "Next, a live call to Ember: the bid brief reads the
-# notice and all four PDFs" starts while the PDFs are still on screen, and "When I ask the budget" lands
-# as the question is typed.
-EARLY = {103: 0.9, 147: 0.9}  # 1:43, 2:27
+# notice and all four PDFs" starts while the PDFs are still on screen, "Maria wants more details on the notice"
+# leaves room before the budget line, and "When I ask the budget" lands as the question is typed.
+EARLY = {103: 0.9, 129: 0.9, 147: 0.9}  # 1:43, 2:09, 2:27
 
 
 def placement(line):
