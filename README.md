@@ -72,8 +72,8 @@ filter occasionally declines a notice; the app says so plainly and never invents
 ## Spend
 
 **About $8.28 of the $10 credit** in all, at list prices: $6.25 for the pipeline, about $0.17 for the app's
-own calls, and about $1.86 for the first prototype on Nov 23, a web page that called Ember straight from
-the browser (outside the pipeline's ledger). The usage page (Nov 23 – Dec 2, both
+own calls, and about $1.86 dated Nov 23, two days before this project began. The idea started on Nov 25,
+and nothing in the project made those calls. The usage page (Nov 23 – Dec 2, both
 Muse Ember models) shows 101.1M input tokens (88.4% cached) and 13.5M output tokens.
 
 The pipeline's **$6.25** (10,483 calls) is counted by its ledger,
@@ -86,7 +86,7 @@ The Meta Model API usage page (checked Dec 2, Nov 23 – Dec 2) agrees, day by d
 
 | Day | Model | Input tokens | Output tokens | At list prices |
 |---|---|---|---|---|
-| Nov 23 | muse-ember-1.0 | 88.2M (83.4M cached) | 2.1M | ~$1.86: the first prototype, a web page calling Ember from the browser (several hundred requests, mostly cached) |
+| Nov 23 | muse-ember-1.0 | 88.2M (83.4M cached) | 2.1M | ~$1.86: several hundred requests, not from this project (it began on Nov 25) |
 | Nov 25 | muse-ember-1.0 | 10.8M (5.2M cached) | 11.4M | the ledger's national read |
 | Nov 24 – Dec 1 | muse-ember-1.0 | the rest, ~1.3M | ~0.1M | trial runs, saved answers, the app's own calls |
 | Dec 1 | muse-ember-1.0-long-context | 780.5k (260.1k cached) | 2k | ~$0.05: the video's live take, which reads 3.2 MB of PDFs |
