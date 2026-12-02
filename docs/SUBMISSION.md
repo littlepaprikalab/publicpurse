@@ -5,7 +5,8 @@ Text to paste into the submission form
 four headings, in the same order, as the judging criteria and the video's end card.
 
 **Before you paste:**
-- Fill in `[VIDEO]`. The spend is filled in from the usage page (Dec 2, Nov 23 – Dec 2, all models:
+- The video is on YouTube: https://youtu.be/jr-RbBvCrJU. Set it to Unlisted or Public, not Private, so it plays
+  when signed out. The spend is filled in from the usage page (Dec 2, Nov 23 – Dec 2, all models:
   101.1M input, 13.5M output tokens).
 - Attach the usage screenshot (Nov 23 – Dec 2, All models: both are Muse Ember) with the token totals
   and the spend. Muse Code wasn't used, so there's no trajectory to attach.
@@ -105,7 +106,7 @@ Every model call goes to Muse Ember through the Meta Model API.
 
 ### Demo
 
-Video: [VIDEO]. Every notice in it is real (SAM.gov, Nov 25); Maria is an example business owner. The live
+Video: https://youtu.be/jr-RbBvCrJU. Every notice in it is real (SAM.gov, Nov 25); Maria is an example business owner. The live
 part makes real Ember calls on a real notice and its PDFs, with their cost on screen.
 
 Try it: https://github.com/littlepaprikalab/publicpurse. Run `cd app && flutter run`; demo mode needs no
