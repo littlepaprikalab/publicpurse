@@ -17,6 +17,10 @@
 | Extra: past awards | done | USAspending + SAM award notices per notice's trade and state, nationwide fallback, possible incumbents; no Ember, $0 |
 
 Nothing from the cut list was cut. Total Ember spend so far: $6.25 of $10 (ledger: `backend/data/ledger.json`).
+That ledger covers every call made from this repo (the pipeline and the saved demo answers). The account's
+total is higher: it also holds idea-exploration calls made before Public Purse, for an earlier app idea that
+was dropped in favor of this one, plus any live briefs or answers run in the app while testing. The $10
+budget covers all of it, exploration included.
 
 Deadline: **Wed Dec 2, 2026, 9 PM ET**. Budget: **$10** of Ember credits; aim to finish under $5 and keep
 the rest for the live demo. Do the milestones in order; each ends with the Definition of done in `CLAUDE.md`.
